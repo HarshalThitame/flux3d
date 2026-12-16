@@ -5,7 +5,11 @@ import ScrollReveal from "./ScrollReveal";
 
 import { faqs } from "@/lib/landing-faqs";
 
-export default function FAQSection() {
+export default function FAQSection({
+  questions = faqs,
+}: {
+  questions?: readonly { q: string; a: string }[];
+}) {
   const [open, setOpen] = useState<number | null>(null);
   return (
     <section className="premium-band studio-questions">
@@ -20,7 +24,7 @@ export default function FAQSection() {
           </ScrollReveal>
         </div>
         <div>
-          {faqs.map(({ q, a }, i) => (
+          {questions.map(({ q, a }, i) => (
             <ScrollReveal className="studio-question" key={q} distance={0}>
               <h3>
                 <button

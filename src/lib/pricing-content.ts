@@ -1,42 +1,8 @@
-export type QuoteDriver = {
-  title: string;
-  description: string;
-};
-
-export const quoteDrivers: QuoteDriver[] = [
-  {
-    title: "Material",
-    description:
-      "PLA, PLA+, PETG, Silk PLA, and specialty filaments are priced by consumption and availability.",
-  },
-  {
-    title: "Geometry",
-    description:
-      "Wall thickness, supports, infill, and part orientation shape machine time and material use.",
-  },
-  {
-    title: "Finish",
-    description:
-      "Sanding, priming, painting, smoothing, and assembly are quoted as controlled add-ons.",
-  },
-  {
-    title: "Timeline",
-    description:
-      "Standard, priority, and batch runs are planned around quality checks and delivery dates.",
-  },
-];
-
 export const workflowSteps = [
   "Upload your STL, STEP, OBJ, or reference files.",
   "Choose material, finish, quantity, and delivery priority.",
   "Receive a clear quote with print, finish, and shipping details.",
   "Approve the order and track production through dispatch.",
-] as const;
-
-export const assuranceItems = [
-  "No hidden finishing charges",
-  "Material and print-time review",
-  "Pan-India shipping support",
 ] as const;
 
 export type PricingFaq = {
@@ -46,24 +12,28 @@ export type PricingFaq = {
 
 export const pricingFaqs: PricingFaq[] = [
   {
-    question: "How is the cost of a 3D print calculated?",
-    answer:
-      "Every quote starts from material consumption (weight × rate per gram) plus machine time driven by geometry — wall thickness, infill, supports, and orientation. Finishing, assembly, and delivery are added as transparent line items before you approve anything.",
+    question: "How do I get a quote for my part?",
+    answer: workflowSteps.join(" "),
   },
   {
-    question: "Why is there no fixed price list for finished parts?",
+    question: "Why is my quote higher than the material cost?",
     answer:
-      "Two parts with identical weight can demand very different machine time and finishing. Instead of misleading flat rates, we publish live material rates per gram and confirm the exact quote after reviewing your file — the rate is locked before printing begins.",
+      "The weight calculator shows the base filament cost. Your quote also accounts for printer time, workshop costs, any finishing you choose and the minimum charge. Check delivery and applicable taxes before paying.",
   },
   {
-    question: "Do bulk or batch orders get better pricing?",
+    question: "Can two parts of the same weight cost different amounts?",
     answer:
-      "Yes. Batch production shares setup and machine preparation across units, which lowers the effective per-part cost. Corporate gifting and repeat business orders are quoted with volume-based pricing on request.",
+      "Yes. A detailed surface may need finer layers and more printer time. Materials also have different hourly rates, even when the price per gram is the same.",
   },
   {
-    question: "Are there any hidden charges?",
+    question: "Can I save on a batch?",
     answer:
-      "No. Material review, print-time planning, and standard quality checks are included in every quote. Finishing, assembly, and shipping are quoted separately so you always see the full breakdown before approving the order.",
+      "Enter your quantity in the quote tool to see eligible discounts. For repeat orders or corporate gifts, send us the design, quantity and deadline for a batch quote.",
+  },
+  {
+    question: "Do these rates apply to the 3D Shop?",
+    answer:
+      "The calculator is for custom prints. Ready-made products have their own listed prices. Choose your options on the product page and check shipping at checkout.",
   },
 ];
 

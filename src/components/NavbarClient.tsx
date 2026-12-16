@@ -85,7 +85,8 @@ export default function NavbarClient({
 }: NavbarClientProps) {
   const { profile: liveProfile, loading } = useProfile(user, { enabled: true });
   const pathname = usePathname();
-  const studioNav = pathname === "/" || pathname === "/services";
+  const studioNav =
+    pathname === "/" || pathname === "/services" || pathname === "/pricing";
   const [isOpen, setIsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);

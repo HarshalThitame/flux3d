@@ -1,3 +1,5 @@
+"use client";
+
 import { useRef } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -5,7 +7,7 @@ import { motion, useScroll, useSpring, useTransform } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import ScrollReveal from "./ScrollReveal";
 
-const steps = [
+const defaultSteps = [
   [
     "Share your design",
     "Upload a model or send a sketch with dimensions. Tell us what the part needs to do.",
@@ -48,7 +50,13 @@ const contours = Array.from({ length: 96 }, (_, i) => {
   return "M" + points.join("L") + "Z";
 });
 
-export default function HowItWorksSection() {
+export default function HowItWorksSection({
+  steps = defaultSteps,
+  pricing = false,
+}: {
+  steps?: string[][];
+  pricing?: boolean;
+}) {
   const ref = useRef<HTMLElement>(null);
   const reduced = useReducedMotion();
   const { scrollYProgress } = useScroll({
@@ -62,11 +70,13 @@ export default function HowItWorksSection() {
     <section className="premium-band studio-process" ref={ref}>
       <div className="studio-wrap studio-columns">
         <div className="studio-model">
-          <p className="studio-label">How it works</p>
+          <p className="studio-label">
+            {pricing ? "Custom prints" : "How it works"}
+          </p>
           <h2>
-            From file
+            {pricing ? "Inside" : "From file"}
             <br />
-            to finish.
+            {pricing ? "your quote." : "to finish."}
           </h2>
           <svg viewBox="0 0 400 410" aria-hidden="true">
             <defs>
@@ -118,8 +128,12 @@ export default function HowItWorksSection() {
               </div>
             </ScrollReveal>
           ))}
-          <Link href="/contact" className="studio-link">
-            Discuss your project <ArrowUpRight size={16} />
+          <Link
+            href={pricing ? "/instant-quote" : "/contact"}
+            className="studio-link"
+          >
+            {pricing ? "Price my part" : "Discuss your project"}{" "}
+            <ArrowUpRight size={16} />
           </Link>
         </div>
       </div>

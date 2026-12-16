@@ -11,12 +11,14 @@ import {
   pricingPageMeta,
   workflowSteps,
 } from "@/lib/pricing-content";
+import "../landing/printer-studio.css";
+import "../landing/studio-sections.css";
 import PricingHero from "./PricingHero";
 import QuoteDrivers from "./QuoteDrivers";
-import MaterialRates from "./MaterialRates";
-import HowItPriced from "./HowItPriced";
-import PricingFAQ from "./PricingFAQ";
-import BottomCTA from "./BottomCTA";
+import type { MaterialRate } from "./MaterialRates";
+import FAQSection from "../landing/FAQSection";
+import FinalCTASection from "../landing/FinalCTASection";
+import FooterSection from "../landing/FooterSection";
 
 export const metadata: Metadata = {
   title: {
@@ -50,18 +52,12 @@ export const metadata: Metadata = {
   },
 };
 
-type MaterialRate = {
-  name: string;
-  price_per_gram: number;
-  density: number;
-};
-
 async function getMaterialRates(): Promise<MaterialRate[]> {
   try {
     const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase
       .from("materials")
-      .select("name, price_per_gram, density")
+      .select("name, price_per_gram, density, machine_rate")
       .order("price_per_gram", { ascending: true });
 
     if (error) {
@@ -71,7 +67,9 @@ async function getMaterialRates(): Promise<MaterialRate[]> {
 
     return ((data ?? []) as MaterialRate[]).filter(
       (material) =>
-        material.name && typeof material.price_per_gram === "number",
+        material.name &&
+        Number.isFinite(material.price_per_gram) &&
+        material.price_per_gram > 0,
     );
   } catch (error) {
     console.error("[pricing] Failed to load material rates:", error);
@@ -163,10 +161,6 @@ function buildPricingJsonLd(materials: MaterialRate[]) {
 // prerender would either fail on cookies() or serve stale rates.
 export const dynamic = "force-dynamic";
 
-function sanitizeWhatsApp(value: string | undefined | null) {
-  return (value || "+919623023480").replace(/[^0-9]/g, "");
-}
-
 export default async function PricingPage() {
   const [materials, settings, nonce] = await Promise.all([
     getMaterialRates(),
@@ -174,11 +168,8 @@ export default async function PricingPage() {
     getCspNonce(),
   ]);
 
-  const whatsappNumber = sanitizeWhatsApp(settings.whatsappNumber);
-  const lowestRate = materials.length > 0 ? materials[0].price_per_gram : null;
-
   return (
-    <div className="min-h-screen bg-[var(--lux-bg-base,#FDFCF8)] text-[var(--lux-text-primary)]">
+    <div className="public-shell studio-home">
       <Navbar transparent />
       <script
         nonce={nonce}
@@ -191,12 +182,24 @@ export default async function PricingPage() {
           ),
         }}
       />
-      <PricingHero lowestRate={lowestRate} />
-      <QuoteDrivers />
-      <MaterialRates materials={materials} />
-      <HowItPriced />
-      <PricingFAQ whatsappNumber={whatsappNumber} />
-      <BottomCTA whatsappNumber={whatsappNumber} />
+      <main className="studio-sections">
+        <PricingHero materials={materials} />
+        <QuoteDrivers
+          minimum={settings.minimumOrderValue}
+          threshold={settings.deliveryChargeThreshold}
+          delivery={settings.defaultDeliveryCharge}
+        />
+        <FAQSection
+          questions={pricingFaqs.map(({ question, answer }) => ({
+            q: question,
+            a: answer,
+          }))}
+        />
+        <FinalCTASection quote />
+      </main>
+      <div className="studio-sections">
+        <FooterSection />
+      </div>
     </div>
   );
 }

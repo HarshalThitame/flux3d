@@ -1,81 +1,150 @@
-import Link from 'next/link'
-import { assuranceItems } from '@/lib/pricing-content'
-import Reveal from '@/components/Reveal'
+"use client";
 
-export default function PricingHero({ lowestRate }: { lowestRate: number | null }) {
+import Image from "next/image";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import {
+  useScroll,
+  useMotionValueEvent,
+  useSpring,
+  motion,
+} from "framer-motion";
+import { ArrowDown, ArrowUpRight, ChevronDown } from "lucide-react";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import MaterialRates, { price, type MaterialRate } from "./MaterialRates";
+import s from "./pricing.module.css";
+
+export default function PricingHero({
+  materials,
+}: {
+  materials: MaterialRate[];
+}) {
+  const story = useRef<HTMLElement>(null);
+  const reduced = useReducedMotion();
+  const [index, select] = useState(0);
+  const [manual, setManual] = useState<number | null>(null);
+  const [example, setExample] = useState(75);
+  const { scrollYProgress } = useScroll({
+    target: story,
+    offset: ["start 54px", "end end"],
+  });
+  const progress = useSpring(scrollYProgress, { stiffness: 240, damping: 32 });
+  useMotionValueEvent(progress, "change", (value) => {
+    if (
+      !reduced &&
+      manual === null &&
+      story.current &&
+      story.current.offsetHeight > window.innerHeight
+    )
+      setExample(75 + Math.round(Math.min(1, Math.max(0, value)) * 100));
+  });
+  const grams = manual ?? (reduced ? 100 : example);
+  const material = materials[index];
   return (
-    <section className="lux-band-ivory relative overflow-hidden px-6 pb-16 pt-32 md:pb-20 md:pt-40">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-64"
-        style={{ background: 'radial-gradient(60% 100% at 50% 0%, rgba(201,169,98,0.10), transparent 70%)' }}
-      />
-      <div className="relative mx-auto max-w-[1200px]">
-        <Reveal>
-          <nav aria-label="Breadcrumb" className="mb-8 text-xs font-medium text-[var(--lux-text-muted)]">
-            <ol className="flex items-center gap-2">
-              <li>
-                <Link href="/" className="transition hover:text-[var(--lux-gold)]">Home</Link>
-              </li>
-              <li aria-hidden>/</li>
-              <li aria-current="page" className="text-[var(--lux-text-primary)]">Pricing</li>
-            </ol>
-          </nav>
-
-          <p className="lux-eyebrow mb-5">Transparent pricing</p>
-          <h1 className="lux-heading-1 max-w-3xl">
-            Pricing engineered before{' '}
-            <span className="text-[var(--lux-gold)]">production starts.</span>
-          </h1>
-          <p className="lux-body mt-6 max-w-2xl text-base md:text-lg">
-            Live material rates per gram, geometry-driven machine time, and an itemised quote you
-            approve before anything is printed. No hidden charges — ever.
-          </p>
-
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Link href="/instant-quote" className="lux-btn-primary justify-center text-center sm:justify-start">
-              Get instant quote
-            </Link>
-            <Link href="/materials" className="lux-btn-secondary justify-center text-center sm:justify-start">
-              Explore materials
-            </Link>
+    <>
+      <section
+        ref={story}
+        className={s.story}
+        data-static={reduced || !material}
+      >
+        <div className={s.stage}>
+          <header>
+            <h1>3D printing prices.</h1>
+            <a href="#material-rates" onClick={() => setManual(grams)}>
+              Compare rates <ArrowDown size={16} />
+            </a>
+          </header>
+          <div className={s.scene}>
+            <div className={s.visual}>
+              <motion.div
+                className={s.object}
+                animate={{
+                  scale:
+                    reduced || !material ? 0.9 : Math.pow(grams / 250, 0.24),
+                }}
+                transition={{ duration: reduced ? 0 : 0.12 }}
+              >
+                <Image
+                  src="/studio/price-vase.webp"
+                  alt="Amber spiral vase illustrating how print size affects material use"
+                  width={1000}
+                  height={1347}
+                  unoptimized
+                  preload
+                />
+              </motion.div>
+            </div>
+            <div className={s.controls}>
+              {material ? (
+                <>
+                  <p className="studio-label">Material cost only</p>
+                  <output
+                    className={s.total}
+                    aria-live={manual === null ? "off" : "polite"}
+                  >
+                    {price(grams * material.price_per_gram)}
+                  </output>
+                  <div className={s.formula}>
+                    <label>
+                      {material.name} <ChevronDown size={16} />
+                      <select
+                        aria-label="Print material"
+                        value={index}
+                        onChange={(e) => select(Number(e.target.value))}
+                      >
+                        {materials.map((m, i) => (
+                          <option key={m.name} value={i}>
+                            {m.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <span>
+                      {price(material.price_per_gram)}/g × <b>{grams} g</b>
+                    </span>
+                  </div>
+                  <input
+                    aria-label="Example weight in grams"
+                    type="range"
+                    min="10"
+                    max="250"
+                    value={grams}
+                    onChange={(e) => setManual(e.currentTarget.valueAsNumber)}
+                  />
+                  <p>
+                    Change the weight or material to see the cost. A full quote
+                    adds printer time, finishing and delivery where applicable.
+                  </p>
+                </>
+              ) : (
+                <p>
+                  Upload your design for a custom price based on weight, print
+                  time and finish.
+                </p>
+              )}
+              <Link href="/instant-quote">
+                Get a quote <ArrowUpRight size={18} />
+              </Link>
+            </div>
           </div>
-        </Reveal>
-
-        <Reveal delay={120}>
-          <dl className="mt-14 grid grid-cols-1 gap-y-8 border-t border-[var(--lux-border-light,#E7E5E0)] pt-8 sm:grid-cols-3">
-            <div>
-              <dd className="[font-family:var(--lux-font-display)] text-3xl font-semibold text-[var(--lux-text-primary)] md:text-4xl">
-                {lowestRate !== null ? `₹${lowestRate.toFixed(2)}` : '—'}
-                <span className="ml-1.5 text-base font-normal text-[var(--lux-text-muted)]">/ gram</span>
-              </dd>
-              <dt className="mt-1 block text-[11px] uppercase tracking-[0.18em] text-[var(--lux-text-muted)]">
-                Starting rate · live materials
-              </dt>
-            </div>
-            <div className="sm:border-l sm:border-[var(--lux-border-light,#E7E5E0)] sm:px-6">
-              <dd className="[font-family:var(--lux-font-display)] text-3xl font-semibold text-[var(--lux-text-primary)] md:text-4xl">
-                4
-              </dd>
-              <dt className="mt-1 block text-[11px] uppercase tracking-[0.18em] text-[var(--lux-text-muted)]">
-                Quote inputs · rate locked before print
-              </dt>
-            </div>
-            <div className="sm:border-l sm:border-[var(--lux-border-light,#E7E5E0)] sm:px-6">
-              <ul className="space-y-1.5">
-                {assuranceItems.map((item) => (
-                  <li key={item} className="flex items-center gap-2 text-sm font-medium text-[var(--lux-text-secondary)]">
-                    <svg viewBox="0 0 24 24" aria-hidden className="h-4 w-4 shrink-0 text-[var(--lux-gold)]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </dl>
-        </Reveal>
-      </div>
-    </section>
-  )
+          <div className="studio-footline">
+            <span>Spiral vase / Example print</span>
+            <span>
+              {manual === null && material && !reduced
+                ? "Scroll to scale"
+                : "Explore rates"}{" "}
+              <ArrowDown size={15} />
+            </span>
+          </div>
+        </div>
+      </section>
+      <MaterialRates
+        materials={materials}
+        selected={index}
+        onSelect={select}
+        grams={grams}
+        changeWeight={setManual}
+      />
+    </>
+  );
 }

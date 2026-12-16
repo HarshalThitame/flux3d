@@ -9,7 +9,11 @@ import WhatsAppIcon from "@/components/ui/WhatsAppIcon";
 import { useBusinessSettings } from "@/lib/settings-context";
 import ScrollReveal from "./ScrollReveal";
 
-export default function FinalCTASection() {
+export default function FinalCTASection({
+  quote = false,
+}: {
+  quote?: boolean;
+}) {
   const ref = useRef<HTMLElement>(null);
   const reduced = useReducedMotion();
   const { scrollYProgress } = useScroll({
@@ -51,8 +55,11 @@ export default function FinalCTASection() {
             Have a file ready? Send it for a quote. If you’re still working on
             the design, a sketch and rough dimensions are enough to start.
           </p>
-          <Link className="studio-link" href="/contact">
-            Contact us <ArrowUpRight size={16} />
+          <Link
+            className="studio-link"
+            href={quote ? "/instant-quote" : "/contact"}
+          >
+            {quote ? "Get a quote" : "Contact us"} <ArrowUpRight size={16} />
           </Link>
           <a
             className="studio-link"
