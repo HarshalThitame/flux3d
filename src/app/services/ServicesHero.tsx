@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { ArrowDown, Plus } from "lucide-react";
+import { ArrowDown, Plus, ArrowUpRight } from "lucide-react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { useRef } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -43,6 +43,7 @@ export default function ServicesHero() {
             preload
             unoptimized
           />
+          <div className={s.scan} aria-hidden="true" />
           {markers.map(({ image, x, y }) => {
             const item = projects.find((p) => p.image === image)!;
             return (
@@ -62,6 +63,17 @@ export default function ServicesHero() {
             );
           })}
         </motion.div>
+        <a className={s.teaser} href="#lighting-decor">
+          <Image
+            src="/services/bloom-warm.webp"
+            alt=""
+            width={46}
+            height={46}
+            unoptimized
+          />
+          <span>Explore lighting</span>
+          <ArrowUpRight size={17} />
+        </a>
       </div>
     </header>
   );

@@ -31,7 +31,7 @@ const TEMPLATES: TemplateDef[] = [
       {
         name: "Material",
         type: "swatch_color",
-        values: ["PLA", "PETG", "Resin", "Wood Fill"],
+        values: ["PLA", "PETG", "Wood Fill"],
         metadata: {
           PLA: {
             hex_color: "#4A9E8E",
@@ -42,11 +42,6 @@ const TEMPLATES: TemplateDef[] = [
             hex_color: "#3E8CC4",
             description: "Heat & moisture resistant — lamp-safe",
             price_modifier: 150,
-          },
-          Resin: {
-            hex_color: "#B76E79",
-            description: "Premium glossy resin, ultra-fine detail",
-            price_modifier: 300,
           },
           "Wood Fill": {
             hex_color: "#A9745A",
@@ -192,17 +187,12 @@ const TEMPLATES: TemplateDef[] = [
       {
         name: "Material",
         type: "swatch_color",
-        values: ["PLA", "Resin", "TPU"],
+        values: ["PLA", "TPU"],
         metadata: {
           PLA: {
             hex_color: "#4A9E8E",
             description: "Kid-safe, vivid colours",
             price_modifier: 0,
-          },
-          Resin: {
-            hex_color: "#B76E79",
-            description: "Museum-grade fine detail",
-            price_modifier: 500,
           },
           TPU: {
             hex_color: "#7B68EE",

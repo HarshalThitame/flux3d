@@ -31,11 +31,15 @@ const materialHighlights = [
     value: "Heat-ready parts",
     meta: "Built for demanding jobs",
   },
-  { label: "Resin", value: "Fine detail", meta: "Presentation-grade finish" },
+  {
+    label: "Silk PLA",
+    value: "Glossy finish",
+    meta: "Sculptural display pieces",
+  },
 ];
 
 const heroStats = [
-  { icon: Layers, label: "10+ stocked materials", value: "FDM + resin" },
+  { icon: Layers, label: "Printing process", value: "Filament (FDM)" },
   { icon: ShieldCheck, label: "Dried, tested batches", value: "QC logged" },
   { icon: Ruler, label: "Material guidance", value: "Per part" },
 ];
@@ -109,7 +113,7 @@ function MaterialsPremiumFX() {
       window.removeEventListener("scroll", scheduleProgress);
       window.removeEventListener("resize", scheduleProgress);
     };
-  }, []);
+  }, [isFinePointer]);
 
   return (
     <>
@@ -289,7 +293,7 @@ export default function MaterialsHero() {
               </p>
               <p className="mt-2 text-sm leading-6 text-[#374151]">
                 Strong parts start with PETG, ABS, ASA, or Nylon. Display pieces
-                start with PLA+, Silk PLA, or Resin.
+                start with PLA+ or Silk PLA.
               </p>
             </div>
           </motion.div>

@@ -12,11 +12,16 @@ import {
 } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { STUDIO_REVEAL_TRANSITION } from "../landing/studio-motion";
+import LampStudio from "./LampStudio";
 import ScrollReveal from "../landing/ScrollReveal";
 import { projects } from "./examples";
 import s from "./services.module.css";
 
-function Sample({ item }: { item: (typeof projects)[number] }) {
+function Sample({
+  item,
+}: {
+  item: Extract<(typeof projects)[number], { point: number[] }>;
+}) {
   const ref = useRef<HTMLElement>(null);
   const reduced = useReducedMotion();
   const { scrollYProgress } = useScroll({
@@ -91,44 +96,48 @@ export default function ServicesList({
           </a>
         ))}
       </nav>
-      {projects.map((item, i) => (
-        <article key={item.slug} id={item.slug} className={s.project}>
-          <Sample item={item} />
-          <ScrollReveal className={s.copy}>
-            <a href="#services" className={s.count}>
-              Services &nbsp; / &nbsp; 0{i + 1} of{" "}
-              {String(projects.length).padStart(2, "0")}
-            </a>
-            <h2>{item.title}.</h2>
-            <p>{item.copy}</p>
-            <div className={s.brief}>
-              <strong>What to send</strong>
-              {item.prepare}
-            </div>
-            <div className={s.actions}>
-              <Link className={s.button} href="/instant-quote">
-                Get a quote <ArrowUpRight size={18} />
-              </Link>
-              <a
-                href={
-                  "https://wa.me/" +
-                  whatsappNumber +
-                  "?text=" +
-                  encodeURIComponent(
-                    "Hi Flux3D, I’d like to discuss " +
-                      item.title.toLowerCase() +
-                      ".",
-                  )
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <MessageCircle size={18} /> WhatsApp
+      {projects.map((item, i) =>
+        !("point" in item) ? (
+          <LampStudio key={item.slug} item={item} />
+        ) : (
+          <article key={item.slug} id={item.slug} className={s.project}>
+            <Sample item={item} />
+            <ScrollReveal className={s.copy}>
+              <a href="#services" className={s.count}>
+                Services &nbsp; / &nbsp; 0{i + 1} of{" "}
+                {String(projects.length).padStart(2, "0")}
               </a>
-            </div>
-          </ScrollReveal>
-        </article>
-      ))}
+              <h2>{item.title}.</h2>
+              <p>{item.copy}</p>
+              <div className={s.brief}>
+                <strong>What to send</strong>
+                {item.prepare}
+              </div>
+              <div className={s.actions}>
+                <Link className={s.button} href="/instant-quote">
+                  Get a quote <ArrowUpRight size={18} />
+                </Link>
+                <a
+                  href={
+                    "https://wa.me/" +
+                    whatsappNumber +
+                    "?text=" +
+                    encodeURIComponent(
+                      "Hi Flux3D, I’d like to discuss " +
+                        item.title.toLowerCase() +
+                        ".",
+                    )
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <MessageCircle size={18} /> WhatsApp
+                </a>
+              </div>
+            </ScrollReveal>
+          </article>
+        ),
+      )}
     </>
   );
 }

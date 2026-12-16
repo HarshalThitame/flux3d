@@ -25,7 +25,6 @@ export async function generateMetadata(): Promise<Metadata> {
       "Flux3D blog",
       "additive manufacturing insights",
       "3D design tips",
-      "resin printing guide",
       "FDM printing tips",
     ],
     alternates: {

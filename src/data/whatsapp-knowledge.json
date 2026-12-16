@@ -64,9 +64,9 @@
   },
   {
     "sourceKey": "materials-resin",
-    "title": "Resin 4K guide",
-    "content": "Resin 4K is a high-resolution photopolymer for extremely fine detail, smooth surfaces, and precision-heavy visual parts. It is useful for miniatures, jewelry masters, and dental or fine-detail models, but it is more brittle and requires post-processing.",
-    "tags": ["material", "resin", "detail"],
+    "title": "Available printing process",
+    "content": "Flux3D offers filament printing (FDM) only. Resin and SLA printing are unavailable. If a customer asks for them, explain the limitation and offer to review whether their design is suitable for FDM.",
+    "tags": ["material", "resin", "availability"],
     "priority": 7
   },
   {

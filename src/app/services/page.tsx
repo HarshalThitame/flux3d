@@ -26,12 +26,11 @@ export const metadata: Metadata = {
   keywords: [
     "3D printing services India",
     "FDM printing services",
-    "resin SLA printing",
+    "3D printed lamps and home decor",
     "rapid prototyping India",
     "custom 3D printed parts",
     "spare parts 3D printing",
     "architecture scale models",
-    "medical dental 3D printing",
     "corporate gifting 3D printing",
     "student project 3D printing",
   ],

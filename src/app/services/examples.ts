@@ -1,6 +1,12 @@
 import { serviceVerticals } from "@/lib/services-content";
 
 const examples = {
+  "lighting-decor": {
+    label: "Lamps & décor",
+    title: "Lamps & home décor",
+    image: "lamp",
+    copy: "Choose a patterned table lamp for a bedside glow, a sculptural pendant for the dining table or a decorative piece for your shelf.",
+  },
   "spare-parts-prototypes": {
     label: "Parts & prototypes",
     title: "Spare parts & prototypes",
@@ -48,18 +54,6 @@ const examples = {
     copy: "Make a one-off desk organiser, a multi-colour sign or a collection of matching décor. Check the colour and surface finish on a sample before committing to a batch.",
     prepare:
       "A reference image or model, dimensions, preferred colours and quantity.",
-  },
-  "medical-dental-models": {
-    label: "Medical & dental",
-    title: "Medical & dental models",
-    image: "dental",
-    alt: "A resin dental arch on a turquoise base",
-    point: [58, 57],
-    trace: "M17 20 C12 44 31 58 50 58 S89 43 83 20",
-    feature: "Tooth contours",
-    copy: "We use fine-detail resin to turn a digital model into a physical dental arch or anatomical model for teaching, demonstration and visual review.",
-    prepare:
-      "A de-identified 3D file, the required scale and which features need to be visible. Leave out patient information.",
   },
   "props-cosplay": {
     label: "Props & cosplay",

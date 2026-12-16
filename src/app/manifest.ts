@@ -8,7 +8,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     short_name: settings.brandName || settings.businessName || "Flux3D",
     description:
       settings.businessDescription ||
-      "3D printing, rapid prototyping, resin printing, and custom CAD support across India.",
+      "3D printing, rapid prototyping, decorative lamps, and custom CAD support across India.",
     start_url: "/",
     display: "standalone",
     background_color: "#f9f7f4",
