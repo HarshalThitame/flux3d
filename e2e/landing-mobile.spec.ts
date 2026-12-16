@@ -138,7 +138,7 @@ test.describe("Flux3D homepage", () => {
     ).toBeAttached();
   });
 
-  test("reduced motion uses stacked scenes and a still printing shot", async ({
+  test("reduced motion keeps the printing shot still and allows desktop opt-in", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -149,10 +149,36 @@ test.describe("Flux3D homepage", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.reload();
     await expect(page.locator(".studio-card-reveal").first()).toBeAttached();
-    await expect(page.locator(".printer-story")).not.toHaveAttribute(
-      "data-motion",
-      "",
-    );
+    const story = page.locator(".printer-story");
+    if (await page.evaluate(() => innerWidth >= 800)) {
+      await expect(story).toHaveAttribute("data-motion", "");
+      const outcome = page.locator(".studio-outcome");
+      await page.evaluate(() =>
+        scrollTo({ top: innerHeight * 0.4, behavior: "instant" }),
+      );
+      await expect
+        .poll(() =>
+          outcome.evaluate((node) => Number(getComputedStyle(node).opacity)),
+        )
+        .toBeLessThan(0.8);
+      await expect(outcome).toHaveCSS("transform", "none");
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+      await page.getByRole("button", { name: "Enable full animation" }).click();
+      await page.reload();
+      await expect(story).toHaveAttribute("data-full-motion", "true");
+      await page.evaluate(() =>
+        scrollTo({ top: innerHeight * 0.5, behavior: "instant" }),
+      );
+      await expect
+        .poll(() =>
+          outcome.evaluate((node) => node.getBoundingClientRect().left),
+        )
+        .toBeGreaterThan(100);
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+      await page.getByRole("button", { name: "Use reduced motion" }).click();
+    } else {
+      await expect(story).not.toHaveAttribute("data-motion", "");
+    }
     const film = page.locator(".studio-quality video");
     await film.scrollIntoViewIfNeeded();
     await expect(film).toHaveAttribute("poster", "/studio/a1-print.webp");

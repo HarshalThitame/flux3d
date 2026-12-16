@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import "./printer-studio.css";
 import {
@@ -45,6 +45,28 @@ export default function HeroSection() {
   const video = useRef<HTMLVideoElement>(null);
   const quality = useRef<HTMLElement>(null);
   const prefersReducedMotion = useReducedMotion();
+  const [fullMotion, setFullMotion] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("flux3d-printer-motion") === "full")
+        queueMicrotask(() => setFullMotion(true));
+    } catch {
+      // The control also works when storage is unavailable.
+    }
+  }, []);
+
+  function toggleMotion() {
+    setFullMotion(!fullMotion);
+    try {
+      localStorage.setItem(
+        "flux3d-printer-motion",
+        fullMotion ? "system" : "full",
+      );
+    } catch {
+      // Keep the preference for this page only.
+    }
+  }
 
   useEffect(() => {
     const element = story.current;
@@ -53,72 +75,119 @@ export default function HeroSection() {
     const stage = element?.querySelector<HTMLElement>(".studio-stage");
     const intro = element?.querySelector<HTMLElement>(".studio-intro");
     const assembly = element?.querySelector<HTMLElement>(".studio-assembly");
-    if (!element || !film || !finalSection) return;
+    if (!element || !film || !finalSection || !stage || !intro || !assembly)
+      return;
     const cinematicMotion = matchMedia("(min-height: 460px)");
+    const desktop = matchMedia("(min-width: 800px)");
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const reduced = () =>
+      reducedMotion.matches && !(desktop.matches && fullMotion);
+    const active = () =>
+      cinematicMotion.matches && (desktop.matches || !reduced());
     let frame = 0;
     let filmVisible = false;
+    let previousTime = 0;
+    let position = 0;
+    let velocity = 0;
 
-    function draw() {
-      frame = 0;
-      if (
-        !element ||
-        !stage ||
-        !intro ||
-        !assembly ||
-        !finalSection ||
-        !cinematicMotion.matches ||
-        reducedMotion.matches
-      )
-        return;
+    // Measure only when geometry changes. Scroll frames only need the story origin.
+    const measure = () => {
+      const origin = element.getBoundingClientRect().top;
       const height = stage.offsetHeight;
-      const top = element.getBoundingClientRect().top;
-      const introBox = intro.getBoundingClientRect();
-      const qualityTop = finalSection.getBoundingClientRect().top;
-      const progress = (54 - top) / (height + 54);
-      // Follow the actual service row, including wrapped text and mobile browser chrome.
-      const rise = 1 - (introBox.top - 54) / height;
-      const compact = ramp(rise, 0, 0.55);
-      const stacked = window.innerWidth < 800;
+      const row = intro.getBoundingClientRect();
+      const stacked = !desktop.matches;
       const scale = Math.min(
         1,
         (stage.offsetWidth * (stacked ? 0.48 : 0.225)) / assembly.offsetWidth,
-        (stacked ? height * 0.28 : introBox.height * 0.85) /
-          assembly.offsetHeight,
+        (stacked ? height * 0.28 : row.height * 0.85) / assembly.offsetHeight,
       );
-      const target =
-        introBox.top -
-        54 +
-        (stacked
+      return {
+        height,
+        rowTop: row.top - origin,
+        qualityTop: finalSection.getBoundingClientRect().top - origin,
+        center: stacked
           ? (-assembly.offsetHeight * scale) / 2 - 8
-          : introBox.height / 2);
-      const lift = Math.min(0, target - height / 2);
-      element.style.setProperty("--exit", String(ramp(progress, 0.04, 0.77)));
-      element.style.setProperty("--compact", String(compact));
-      element.style.setProperty("--lift", lift + "px");
-      element.style.setProperty("--scale", String(1 - (1 - scale) * compact));
-      element.style.setProperty("--paper", ramp(rise, 0.44, 0.76) * 100 + "%");
-      element.style.setProperty(
-        "--wipe",
-        String(ramp(1 - qualityTop / window.innerHeight, 0, 0.86)),
+          : row.height / 2,
+        scale,
+      };
+    };
+    let layout = measure();
+
+    const draw = (time: number) => {
+      frame = 0;
+      if (!element || !active()) return;
+      const { height, rowTop, qualityTop, center, scale } = layout;
+      const offset = Math.min(
+        qualityTop + 54,
+        54 - element.getBoundingClientRect().top,
       );
-    }
+      // Ease wheel steps and touch flings without intercepting native scrolling.
+      const elapsed = time - previousTime;
+      const dt = elapsed > 50 ? 16 : Math.max(1, elapsed);
+      previousTime = time;
+      const delta = offset - position;
+      if (
+        reduced() ||
+        Math.abs(delta) < 0.5 ||
+        Math.abs(delta) > height * 1.5
+      ) {
+        position = offset;
+        velocity = 0;
+      } else {
+        // Critically damped spring, integrated in milliseconds across refresh rates.
+        const omega = 1 / (desktop.matches ? 40 : 32);
+        const decay = Math.exp(-omega * dt);
+        if (velocity * delta < 0) velocity = 0;
+        const change = velocity - omega * delta;
+        const remaining = (delta - change * dt) * decay;
+        position = remaining * delta > 0 ? offset - remaining : offset;
+        velocity = (velocity - omega * change * dt) * decay;
+        schedule();
+      }
+      const progress = position / (height + 54);
+      const rise = 1 - (rowTop - position) / height;
+      const compact = reduced() ? ramp(rise, -0.08, 0.23) : ramp(rise, 0, 0.55);
+      // The service row still moves at native speed. Keep its text clear during a fling.
+      const lift = Math.max(
+        -height,
+        Math.min(0, rowTop - offset + center - height / 2),
+      );
+      stage.style.setProperty(
+        "--outcome-visibility",
+        progress >= 0.78 ? "hidden" : "visible",
+      );
+      element.style.setProperty("--exit", String(ramp(progress, 0.02, 0.78)));
+      stage.style.setProperty("--compact", String(compact));
+      stage.style.setProperty("--lift", lift + "px");
+      stage.style.setProperty("--scale", String(1 - (1 - scale) * compact));
+      intro.style.setProperty("--paper", ramp(rise, 0.44, 0.76) * 100 + "%");
+      finalSection.style.setProperty(
+        "--wipe",
+        String(
+          ramp(1 - (qualityTop + 54 - position) / window.innerHeight, 0, 0.86),
+        ),
+      );
+    };
     function schedule() {
-      if (cinematicMotion.matches && !reducedMotion.matches && !frame)
-        frame = requestAnimationFrame(draw);
+      if (active() && !frame) frame = requestAnimationFrame(draw);
     }
     function updatePlayback() {
       if (!film) return;
-      if (reducedMotion.matches || !filmVisible) film.pause();
+      if (reduced() || !filmVisible) film.pause();
       else void film.play().catch(() => {});
+    }
+    function refresh() {
+      layout = measure();
+      schedule();
     }
     function configure() {
       if (!element) return;
-      element.toggleAttribute(
-        "data-motion",
-        cinematicMotion.matches && !reducedMotion.matches,
-      );
-      draw();
+      cancelAnimationFrame(frame);
+      frame = 0;
+      element.toggleAttribute("data-motion", active());
+      position = 54 - element.getBoundingClientRect().top;
+      layout = measure();
+      draw(performance.now());
       updatePlayback();
     }
     const observer =
@@ -132,13 +201,16 @@ export default function HeroSection() {
             { threshold: 0.45 },
           );
     observer?.observe(film);
-    const resize = new ResizeObserver(schedule);
-    if (intro) resize.observe(intro);
-    if (assembly) resize.observe(assembly);
+    const resize = new ResizeObserver(refresh);
+    resize.observe(element);
+    resize.observe(stage);
+    resize.observe(intro);
+    resize.observe(assembly);
     cinematicMotion.addEventListener("change", configure);
     reducedMotion.addEventListener("change", configure);
     window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
+    desktop.addEventListener("change", configure);
+    window.addEventListener("resize", refresh);
     configure();
     return () => {
       observer?.disconnect();
@@ -146,13 +218,18 @@ export default function HeroSection() {
       cinematicMotion.removeEventListener("change", configure);
       reducedMotion.removeEventListener("change", configure);
       window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
+      desktop.removeEventListener("change", configure);
+      window.removeEventListener("resize", refresh);
       cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [fullMotion]);
 
   return (
-    <div ref={story} className="printer-story">
+    <div
+      ref={story}
+      className="printer-story"
+      data-full-motion={fullMotion || undefined}
+    >
       <div className="studio-runway">
         <div className="studio-stage">
           <section className="studio-outcome" aria-labelledby="outcome-title">
@@ -212,6 +289,14 @@ export default function HeroSection() {
             </figure>
             <div className="studio-footline">
               <span>Flux3D / Print studio</span>
+              <button
+                type="button"
+                className="studio-motion-toggle"
+                onClick={toggleMotion}
+                aria-pressed={fullMotion}
+              >
+                {fullMotion ? "Use reduced motion" : "Enable full animation"}
+              </button>
               <span>
                 Scroll to explore <ArrowDown size={14} />
               </span>

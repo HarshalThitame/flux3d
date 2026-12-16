@@ -372,7 +372,8 @@ body:has(.studio-home) {
 }
 
 /* Keep the same geometry before hydration and during reverse scrolling. */
-@media (min-height: 460px) and (prefers-reduced-motion: no-preference) {
+@media (min-height: 460px) and (prefers-reduced-motion: no-preference),
+  (min-height: 460px) and (min-width: 800px) {
   .studio-stage {
     position: sticky;
     top: 54px;
@@ -394,12 +395,6 @@ body:has(.studio-home) {
     height: 100%;
     min-height: 0;
     transform: translate3d(calc(-100% + 100% * var(--exit)), 0, 0);
-  }
-  @media (pointer: fine) {
-    .studio-outcome,
-    .studio-reveal {
-      transition: transform 140ms ease-out;
-    }
   }
   .studio-watermark {
     opacity: calc(1 - var(--compact));
@@ -552,6 +547,35 @@ body:has(.studio-home) {
   }
   .studio-quality-copy {
     padding: 40px var(--studio-pad);
+  }
+}
+
+.studio-motion-toggle {
+  display: none;
+}
+@media (min-width: 800px) and (min-height: 460px) and (prefers-reduced-motion: reduce) {
+  .studio-motion-toggle {
+    display: inline-flex;
+    pointer-events: auto;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .printer-story:not([data-full-motion]) .studio-outcome {
+    transform: none;
+    opacity: calc(1 - var(--exit));
+    visibility: var(--outcome-visibility, visible);
+  }
+  .printer-story:not([data-full-motion]) .studio-reveal {
+    transform: none;
+    opacity: calc(var(--exit) * (1 - var(--compact)));
+  }
+  .printer-story:not([data-full-motion])
+    :is(.studio-assembly, .studio-watermark, .studio-quality figure) {
+    transform: none;
+  }
+  .printer-story[data-full-motion] .studio-carriage {
+    animation: studio-toolpath 2.8s ease-in-out infinite;
   }
 }
 
