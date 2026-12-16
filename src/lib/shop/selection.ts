@@ -8,6 +8,12 @@ import type { ShopPublicProduct } from "@/lib/shop/public-types";
 
 export type ShopSelectedOptions = Record<string, string | boolean | null>;
 
+// These public Storage objects are missing from the bucket and return NoSuchKey.
+const MISSING_SHOP_IMAGE_OBJECTS = new Set([
+  "/storage/v1/object/public/shop-images/shop/products/7d2cf327-40cb-4044-a630-e9a7040567f6/1792267798114-image-20261018-013325-make-card-even-slimmer-more-vertical-1-.jpg",
+  "/storage/v1/object/public/shop-images/shop/products/973e0125-0c6d-4919-aa9b-7f485c75d289/1792178352226-image-20261016-231428.jpg",
+]);
+
 export function formatShopPrice(value: number | null | undefined) {
   return `₹${Math.round(Number(value ?? 0)).toLocaleString("en-IN")}`;
 }
@@ -22,7 +28,13 @@ export function normalizeShopNumber(value: unknown, fallback = 0) {
 export function isValidImageUrl(url: string | null | undefined): url is string {
   if (!url || !url.trim()) return false;
   try {
-    new URL(url);
+    const parsed = new URL(url);
+    if (
+      parsed.hostname === "jqgaebdtuasenyojvbsi.supabase.co" &&
+      MISSING_SHOP_IMAGE_OBJECTS.has(parsed.pathname)
+    ) {
+      return false;
+    }
     return true;
   } catch {
     return false;

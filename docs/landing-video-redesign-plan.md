@@ -21,7 +21,7 @@ The source uses controlled scroll timing, a pale-to-black transition, oversized 
 - Use the Bambu Lab X2D in the opening hero, with a yellow sample and restrained colour spools.
 - Use the complete Bambu Lab A1 Combo cutout, including its four-spool AMS lite, for the cream reveal.
 - Use an A1 multicolour printing close-up for the final quality scene.
-- Keep the desktop sticky scroll sequence. At narrow widths, stack the scenes in document order and disable the cinematic scroll motion. Honor reduced-motion preferences.
+- Keep the sticky scroll sequence on desktop and phone-sized screens. At short viewport heights and when reduced motion is requested, stack the scenes in document order. Honor reduced-motion preferences.
 - Keep the existing shop and lower-page content reachable after the reference sequence. Preserve the quote and service destinations.
 - Do not include any robotic-arm printer imagery or substitute another printer model.
 

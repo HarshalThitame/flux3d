@@ -41,6 +41,7 @@ export default function ProductCard({
   displayMode?: "standard" | "home-shelf";
 }) {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [failedImage, setFailedImage] = useState<string | null>(null);
   const [modelOpen, setModelOpen] = useState(false);
   const [modelRequested, setModelRequested] = useState(false);
   const [added, setAdded] = useState(false);
@@ -187,7 +188,7 @@ export default function ProductCard({
           data-testid="product-card-link"
         >
           <div className="relative aspect-square overflow-hidden bg-[var(--shop-bg-muted)]">
-            {images[0] ? (
+            {images[0] && failedImage !== images[0] ? (
               <Image
                 src={images[0]}
                 alt={product.image_alt?.[images[0]] || product.name}
@@ -198,6 +199,7 @@ export default function ProductCard({
                     : "(min-width: 1024px) 25vw, 50vw"
                 }
                 className="object-cover transition duration-700 ease-out group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none"
+                onError={() => setFailedImage(images[0] ?? null)}
               />
             ) : (
               <div className="grid h-full place-items-center">

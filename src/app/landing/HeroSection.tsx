@@ -44,8 +44,8 @@ export default function HeroSection() {
     const film = video.current;
     const finalSection = quality.current;
     if (!element || !film || !finalSection) return;
-    const desktopMotion = matchMedia(
-      "(min-width: 800px) and (min-height: 520px) and (prefers-reduced-motion: no-preference)",
+    const cinematicMotion = matchMedia(
+      "(min-height: 520px) and (prefers-reduced-motion: no-preference)",
     );
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
@@ -53,7 +53,7 @@ export default function HeroSection() {
 
     function draw() {
       frame = 0;
-      if (!element || !finalSection || !desktopMotion.matches) return;
+      if (!element || !finalSection || !cinematicMotion.matches) return;
       const bounds = element.getBoundingClientRect();
       const height = window.innerHeight;
       if (bounds.bottom < -height || bounds.top > height) return;
@@ -72,7 +72,8 @@ export default function HeroSection() {
       );
     }
     function schedule() {
-      if (desktopMotion.matches && !frame) frame = requestAnimationFrame(draw);
+      if (cinematicMotion.matches && !frame)
+        frame = requestAnimationFrame(draw);
     }
     function updatePlayback() {
       if (!film) return;
@@ -81,7 +82,7 @@ export default function HeroSection() {
     }
     function configure() {
       if (!element) return;
-      element.toggleAttribute("data-motion", desktopMotion.matches);
+      element.toggleAttribute("data-motion", cinematicMotion.matches);
       draw();
       updatePlayback();
     }
@@ -93,14 +94,14 @@ export default function HeroSection() {
       { threshold: 0.45 },
     );
     observer.observe(film);
-    desktopMotion.addEventListener("change", configure);
+    cinematicMotion.addEventListener("change", configure);
     reducedMotion.addEventListener("change", updatePlayback);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     configure();
     return () => {
       observer.disconnect();
-      desktopMotion.removeEventListener("change", configure);
+      cinematicMotion.removeEventListener("change", configure);
       reducedMotion.removeEventListener("change", updatePlayback);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);

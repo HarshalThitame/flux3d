@@ -32,6 +32,31 @@ test.describe("Flux3D homepage", () => {
     ).toHaveAttribute("href", "/instant-quote");
   });
 
+  test("phone scrolling animates the opening scene", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const story = page.locator(".printer-story");
+    const outcome = page.locator(".studio-outcome");
+    await expect
+      .poll(() => story.evaluate((node) => node.hasAttribute("data-motion")))
+      .toBe(true);
+    const initialTransform = await outcome.evaluate(
+      (node) => getComputedStyle(node).transform,
+    );
+    await page.evaluate(() =>
+      scrollTo({ top: innerHeight * 0.65, behavior: "instant" }),
+    );
+    await expect
+      .poll(() =>
+        story.evaluate((node) =>
+          Number(getComputedStyle(node).getPropertyValue("--exit")),
+        ),
+      )
+      .toBeGreaterThan(0.8);
+    await expect
+      .poll(() => outcome.evaluate((node) => getComputedStyle(node).transform))
+      .not.toBe(initialTransform);
+  });
+
   test("shows the A1 Combo and returns to the X2D on reverse scroll", async ({
     page,
   }) => {
