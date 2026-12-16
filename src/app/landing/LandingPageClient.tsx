@@ -12,9 +12,6 @@ const ProblemSection = dynamic(() => import("./ProblemSection"), {
 const SizeSection = dynamic(() => import("./SizeSection"), {
   ssr: false,
 });
-const ServicesSection = dynamic(() => import("./ServicesSection"), {
-  ssr: false,
-});
 const HowItWorksSection = dynamic(() => import("./HowItWorksSection"), {
   ssr: false,
 });
@@ -98,9 +95,6 @@ export default function LandingPageClient() {
       </LazySection>
       <LazySection minHeight={560} className="premium-band premium-band-panel">
         <SizeSection />
-      </LazySection>
-      <LazySection minHeight={760} className="premium-band premium-band-panel">
-        <ServicesSection />
       </LazySection>
       <LazySection minHeight={720} className="premium-band premium-band-ink">
         <HowItWorksSection />

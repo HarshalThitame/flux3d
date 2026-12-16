@@ -66,8 +66,40 @@ const PRECONNECT_ORIGINS = [
   "https://www.googletagmanager.com",
 ];
 
+const ROOT_SETTINGS_BUDGET_MS = 350;
+let rootSettingsInFlight: ReturnType<typeof getSettings> | null = null;
+
+function getRootSettingsRequest() {
+  if (rootSettingsInFlight) return rootSettingsInFlight;
+  const request = getSettings().catch(() => FALLBACK_SETTINGS);
+  rootSettingsInFlight = request;
+  void request.finally(() => {
+    if (rootSettingsInFlight === request) rootSettingsInFlight = null;
+  });
+  return request;
+}
+
+async function getRootSettings() {
+  const request = getRootSettingsRequest();
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const fallback = new Promise<Awaited<ReturnType<typeof getSettings>>>(
+    (resolve) => {
+      timeoutId = setTimeout(
+        () => resolve(FALLBACK_SETTINGS),
+        ROOT_SETTINGS_BUDGET_MS,
+      );
+    },
+  );
+
+  try {
+    return await Promise.race([request, fallback]);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+}
+
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSettings().catch(() => null);
+  const settings = await getRootSettings();
   const name = settings?.brandName || settings?.businessName || "Flux3D";
   const description =
     settings?.metaDescription ||
@@ -159,7 +191,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export async function generateViewport(): Promise<Viewport> {
-  const settings = await getSettings().catch(() => null);
+  const settings = await getRootSettings();
   return {
     width: "device-width",
     initialScale: 1,
@@ -179,7 +211,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const nonce = await getCspNonce();
-  const settings = await getSettings();
+  const settings = await getRootSettings();
   const orgJsonLd = makeOrganizationJsonLd(settings);
   const webJsonLd = makeWebsiteJsonLd(settings);
 

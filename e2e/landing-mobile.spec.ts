@@ -1,65 +1,122 @@
-import { test, expect } from '@playwright/test'
+import { expect, test } from "@playwright/test";
 
-test.describe('Landing page — mobile', () => {
-  test('has no horizontal scrollbar', async ({ page }) => {
-    await page.goto('/')
-    await page.waitForLoadState('networkidle')
-    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth)
-    const viewportWidth = await page.evaluate(() => window.innerWidth)
-    expect(scrollWidth).toBeLessThanOrEqual(viewportWidth + 1)
-  })
+test.describe("Flux3D homepage", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "flux3d_cookie_consent_v1",
+        JSON.stringify({ essential: true, analytics: false, marketing: false }),
+      );
+    });
+    await page.goto("/");
+  });
 
-  test('hero section renders all key elements', async ({ page }) => {
-    await page.goto('/')
-    await expect(page.locator('h1')).toContainText('Flux3D')
-    await expect(page.getByRole('button', { name: 'Previous product' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Next product' })).toBeVisible()
-    await expect(page.locator('text=Drag to explore').first()).toBeVisible({
-      timeout: 15_000,
-    })
-  })
+  test("opens on the X2D and fits the viewport", async ({ page }) => {
+    await expect(
+      page.getByRole("heading", { level: 1, name: /the outcome/i }),
+    ).toBeInViewport();
+    const image = page.getByRole("img", { name: /Bambu Lab X2D/ });
+    await expect(image).toBeInViewport();
+    await expect
+      .poll(() =>
+        image.evaluate((img) => (img as HTMLImageElement).naturalWidth),
+      )
+      .toBeGreaterThan(0);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
+    await expect(
+      page.getByRole("link", { name: "Get a quote", exact: true }),
+    ).toHaveAttribute("href", "/instant-quote");
+  });
 
-  test('navbar mobile menu opens and closes', async ({ page }) => {
-    await page.goto('/')
-    const menuButton = page.locator('summary[aria-label*="Open navigation"]')
-    await expect(menuButton).toBeVisible()
-    await menuButton.click()
-    const panel = page.locator('#navbar-mobile-menu')
-    await expect(panel).toBeVisible()
-    await expect(panel.locator('a:has-text("Services")')).toBeVisible()
-    const closeButton = page.locator('summary[aria-label*="Close navigation"]')
-    await expect(closeButton).toBeVisible()
-    await closeButton.click()
-    await expect(panel).not.toBeVisible()
-  })
-
-  test('mobile menu closes on Escape key', async ({ page }) => {
-    await page.goto('/')
-    await page.locator('summary[aria-label*="Open navigation"]').click()
-    await expect(page.locator('#navbar-mobile-menu')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.locator('#navbar-mobile-menu')).not.toBeVisible()
-  })
-
-  test('mobile menu link navigates and closes menu', async ({ page }) => {
-    await page.goto('/')
-    await page.locator('summary[aria-label*="Open navigation"]').click()
-    await page.locator('#navbar-mobile-menu a:has-text("Services")').click()
-    await expect(page).toHaveURL(/\/services/)
-  })
-
-  test('all lazy sections are reachable on scroll', async ({ page }) => {
-    await page.goto('/')
-    await page.waitForLoadState('networkidle')
-    const sections = ['Services', 'Pricing', 'FAQ']
-    for (const heading of sections) {
-      await page.locator(`h2:has-text("${heading}")`).first().scrollIntoViewIfNeeded()
-      await expect(page.locator(`h2:has-text("${heading}")`).first()).toBeInViewport()
+  test("shows the A1 Combo and returns to the X2D on reverse scroll", async ({
+    page,
+  }) => {
+    const assembly = page.getByRole("img", { name: /Full-size Bambu Lab A1/ });
+    const story = page.locator(".printer-story");
+    if (await story.evaluate((node) => node.hasAttribute("data-motion"))) {
+      await page.evaluate(() =>
+        scrollTo({ top: innerHeight, behavior: "instant" }),
+      );
+      await expect
+        .poll(() =>
+          story.evaluate((node) =>
+            getComputedStyle(node).getPropertyValue("--exit").trim(),
+          ),
+        )
+        .toBe("1");
+    } else {
+      await assembly.scrollIntoViewIfNeeded();
     }
-  })
+    await expect(assembly).toBeInViewport();
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    await expect(page.locator(".studio-plate")).toBeInViewport();
+  });
 
-  test('Floating WhatsApp button is visible', async ({ page }) => {
-    await page.goto('/')
-    await expect(page.locator('a[aria-label="Chat with Flux 3D on WhatsApp"]')).toBeVisible()
-  })
-})
+  test("menu opens, closes with Escape, and links to services", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const toggle = page.getByRole("button", { name: "Open menu" });
+    const menu = page.getByRole("dialog", { name: "Navigation menu" });
+    await toggle.click();
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await toggle.click();
+    await menu.getByRole("link", { name: "Services", exact: true }).click();
+    await expect(page).toHaveURL(/\/services$/);
+    await expect(menu).toBeHidden();
+  });
+
+  test("service cards, printing shot and lower homepage remain reachable", async ({
+    page,
+  }) => {
+    const cards = page.locator(".studio-card");
+    await expect(cards).toHaveCount(3);
+    await expect(cards.nth(0)).toHaveAttribute(
+      "href",
+      "/services#custom-products",
+    );
+    await expect(cards.nth(1)).toHaveAttribute(
+      "href",
+      "/services#spare-parts-prototypes",
+    );
+    await expect(cards.nth(2)).toHaveAttribute("href", "/instant-quote");
+    await page.locator(".studio-quality video").scrollIntoViewIfNeeded();
+    await expect(page.locator(".studio-quality video")).toBeInViewport();
+    await page.locator(".landing-deferred-shell").scrollIntoViewIfNeeded();
+    await expect(
+      page.getByRole("link", { name: "Chat with Flux 3D on WhatsApp" }),
+    ).toBeVisible();
+    const sections = page.locator(".landing-premium > .premium-band");
+    for (const section of await sections.all()) {
+      await section.scrollIntoViewIfNeeded();
+    }
+    await expect(
+      page.getByRole("heading", { name: /clear pricing starts/i }),
+    ).toBeAttached();
+    await expect(
+      page.getByRole("heading", { name: /questions.*clear answers/i }),
+    ).toBeAttached();
+  });
+
+  test("reduced motion uses stacked scenes and a still printing shot", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator(".printer-story")).not.toHaveAttribute(
+      "data-motion",
+      "",
+    );
+    const film = page.locator(".studio-quality video");
+    await film.scrollIntoViewIfNeeded();
+    await expect(film).toHaveAttribute("poster", "/studio/a1-print.webp");
+    await expect
+      .poll(() => film.evaluate((node) => (node as HTMLVideoElement).paused))
+      .toBe(true);
+  });
+});

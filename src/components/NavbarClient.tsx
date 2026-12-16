@@ -89,6 +89,7 @@ export default function NavbarClient({
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const previousPathnameRef = useRef(pathname);
   const navRef = useRef<HTMLElement | null>(null);
   const navBoundsRef = useRef<DOMRect | null>(null);
   const navPointerFrameRef = useRef(0);
@@ -132,7 +133,7 @@ export default function NavbarClient({
       setIsOpen(false);
       setIsProfileOpen(false);
       setIsMoreOpen(false);
-      
+
       // router.refresh() followed by router.push() can be racey.
       // A hard navigation ensures the Next.js router cache is bypassed
       // and the server is forced to re-evaluate the auth state without cookies.
@@ -153,6 +154,10 @@ export default function NavbarClient({
     ],
     [],
   );
+  const menuLinks =
+    pathname === "/" && !currentUser
+      ? [...navLinks, { href: "/cart", label: "Custom print cart" }]
+      : navLinks;
   const moreLinks = useMemo(
     () => [
       { href: "/materials", label: "Materials" },
@@ -296,12 +301,11 @@ export default function NavbarClient({
   }, [isMoreOpen]);
 
   useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      setIsOpen(false);
-      setIsProfileOpen(false);
-      setIsMoreOpen(false);
-    }, 0);
-    return () => clearTimeout(timeoutId);
+    if (previousPathnameRef.current === pathname) return;
+    previousPathnameRef.current = pathname;
+    setIsOpen(false);
+    setIsProfileOpen(false);
+    setIsMoreOpen(false);
   }, [pathname]);
 
   return (
@@ -339,15 +343,19 @@ export default function NavbarClient({
             className="navbar-logo-link group flex min-h-[56px] items-center px-2"
             aria-label={`${businessName} home`}
           >
-            <Image
-              src={logoSrc}
-              alt={`${businessName} logo`}
-              width={1160}
-              height={478}
-              sizes="(min-width: 640px) 260px, 220px"
-              priority
-              className="h-9 w-auto max-w-[160px] object-contain transition-transform duration-300 group-hover:scale-[1.02] sm:h-10 sm:max-w-[180px]"
-            />
+            {pathname === "/" ? (
+              <span className="studio-brand">Flux3D</span>
+            ) : (
+              <Image
+                src={logoSrc}
+                alt={`${businessName} logo`}
+                width={1160}
+                height={478}
+                sizes="(min-width: 640px) 260px, 220px"
+                priority
+                className="h-9 w-auto max-w-[160px] object-contain transition-transform duration-300 group-hover:scale-[1.02] sm:h-10 sm:max-w-[180px]"
+              />
+            )}
           </Link>
 
           <ul className="navbar-link-cluster hidden list-none items-center gap-0 lg:flex">
@@ -577,7 +585,7 @@ export default function NavbarClient({
       {isOpen && typeof document !== "undefined"
         ? createPortal(
             <div
-              className="navbar-mobile-overlay fixed inset-0 z-[110] lg:hidden"
+              className={`navbar-mobile-overlay fixed inset-0 z-[110] ${pathname === "/" ? "" : "lg:hidden"}`}
               role="dialog"
               aria-modal="true"
               aria-label="Navigation menu"
@@ -645,7 +653,7 @@ export default function NavbarClient({
                       Main Menu
                     </p>
                     <ul className="space-y-1">
-                      {navLinks.map((link) => {
+                      {menuLinks.map((link) => {
                         const active = isActive(link.href);
                         return (
                           <li key={link.href}>

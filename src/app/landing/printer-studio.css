@@ -1,0 +1,489 @@
+/* The desktop film uses the page's native scroll container for both sticky layers. */
+body:has(.studio-home) {
+  overflow-x: clip;
+}
+.studio-home {
+  --studio-paper: #f3efe5;
+  --studio-ink: #101111;
+  --studio-pad: clamp(18px, 3vw, 64px);
+}
+.studio-home .navbar {
+  inset: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  height: 54px;
+  min-height: 54px;
+  margin: 0;
+  padding: 0 var(--studio-pad);
+  gap: 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--studio-paper);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.studio-home .navbar::before,
+.studio-home .navbar::after,
+.studio-home .navbar > .pointer-events-none,
+.studio-home .navbar-actions {
+  display: none;
+}
+.studio-home .navbar-left {
+  flex: 1;
+  justify-content: space-between;
+}
+.studio-home .navbar-logo-link {
+  padding: 0;
+  min-height: 44px;
+}
+.studio-brand {
+  font:
+    700 29px/1 var(--font-space),
+    Arial,
+    sans-serif;
+  color: #111;
+  letter-spacing: -0.08em;
+}
+.studio-home .navbar .nav-link {
+  text-transform: uppercase;
+  font:
+    650 11px/1 var(--font-space),
+    Arial,
+    sans-serif;
+  letter-spacing: 0.06em;
+  color: #202020;
+  background: none;
+  box-shadow: none;
+}
+.studio-home .navbar .nav-link::after {
+  display: none;
+}
+.studio-home .navbar .nav-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.studio-home .navbar-menu-button {
+  display: inline-flex;
+  color: #111;
+  background: none;
+  box-shadow: none;
+  border: 0;
+}
+@media (min-width: 1024px) {
+  .studio-home .navbar-menu-button {
+    display: none;
+  }
+}
+.printer-story {
+  --exit: 0;
+  --compact: 0;
+  --vanish: 0;
+  --wipe: 1;
+  position: relative;
+  isolation: isolate;
+  color: var(--studio-ink);
+  background: var(--studio-ink);
+  font-family: var(--font-space), Arial, sans-serif;
+}
+.printer-story :is(h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: -0.063em;
+  line-height: 0.97;
+}
+.printer-story figure {
+  margin: 0;
+}
+.printer-story figcaption,
+.studio-footline {
+  font:
+    600 11px/1.35 var(--font-space),
+    Arial,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.095em;
+}
+.studio-tab-rail {
+  position: sticky;
+  top: 43svh;
+  height: 0;
+  z-index: 8;
+}
+.studio-tab {
+  position: absolute;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 9px;
+  color: #fff;
+  background: #2536df;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  inline-size: max-content;
+  font-size: 12px;
+  font-weight: 650;
+}
+.printer-story a:focus-visible {
+  outline: 3px solid #566bff;
+  outline-offset: -3px;
+}
+.studio-runway,
+.studio-outcome,
+.studio-quality {
+  background: var(--studio-paper);
+}
+.studio-outcome {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 12px var(--studio-pad) 0;
+  height: max(440px, calc(100svh - 54px));
+}
+.studio-outcome h1 {
+  font-size: clamp(44px, 5.1vw, 88px);
+  margin-bottom: 0.18em;
+}
+.studio-plate {
+  position: relative;
+  overflow: hidden;
+  background: #d2d1d6;
+}
+.studio-plate img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.studio-plate figcaption {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  color: #171719;
+  background: #f3efe5ed;
+  padding: 6px 10px;
+}
+.studio-footline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 0;
+}
+.studio-footline span:last-child,
+.studio-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.studio-reveal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: clip;
+  min-height: min(78svh, 820px);
+}
+.studio-watermark {
+  position: absolute;
+  inset: auto 0 11%;
+  color: #e7e2d8;
+  text-align: center;
+  font-size: 30vw;
+  font-weight: 700;
+  letter-spacing: -0.09em;
+  line-height: 0.85;
+  user-select: none;
+}
+.studio-assembly {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.studio-assembly img {
+  display: block;
+  width: min(56vw, 80svh);
+  height: auto;
+}
+.studio-assembly figcaption span,
+.studio-quality figcaption span {
+  margin-inline: 0.4em;
+  color: #726d64;
+}
+.studio-services {
+  position: relative;
+  scroll-margin-top: 54px;
+}
+.studio-intro {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  min-height: 45svh;
+  padding: clamp(32px, 6vw, 96px) var(--studio-pad);
+  background: var(--studio-ink);
+  color: var(--studio-paper);
+}
+.studio-intro h2 {
+  max-width: 11.8em;
+  font-size: clamp(36px, 4.2vw, 78px);
+}
+.studio-intro h2 span {
+  opacity: 0.65;
+  white-space: nowrap;
+}
+.printer-story :is(h1, h2, h3) span {
+  font: inherit;
+  letter-spacing: inherit;
+}
+.studio-intro-copy {
+  width: min(25%, 320px);
+  margin-right: 2vw;
+}
+.studio-intro-copy p,
+.studio-quality-copy p {
+  margin: 0;
+  font-size: clamp(15px, 1.25vw, 19px);
+  line-height: 1.45;
+}
+.studio-link {
+  margin-top: 20px;
+  min-height: 42px;
+  padding: 8px 17px;
+  border: 1px solid currentColor;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.studio-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.studio-cards {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(12px, 1.6vw, 25px);
+  padding: clamp(32px, 5vw, 80px) max(var(--studio-pad), 9vw);
+  background: var(--studio-ink);
+  color: var(--studio-paper);
+}
+.studio-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: clamp(22px, 2.6vw, 44px);
+  background: #202121;
+}
+.studio-card:hover,
+.studio-card:focus-visible {
+  background: #2a2b2b;
+}
+.studio-symbol {
+  flex: 1;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  padding-bottom: 22px;
+}
+.studio-symbol img {
+  width: auto;
+  height: clamp(82px, 9vw, 160px);
+  max-width: 100%;
+  object-fit: contain;
+}
+.studio-card h3 {
+  max-width: 9em;
+  padding-right: 16px;
+  font-size: clamp(21px, 2.15vw, 40px);
+}
+.studio-card p {
+  margin: 12px 0 0;
+  max-width: 28ch;
+  color: #c2c2bd;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.studio-card > svg {
+  position: absolute;
+  right: 17px;
+  top: 17px;
+}
+.studio-quality {
+  display: grid;
+  grid-template-columns: 40% 60%;
+  padding: var(--studio-pad);
+}
+.studio-quality-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 4vw 3vw 2vw 0;
+}
+.studio-quality-copy h2 {
+  font-size: clamp(40px, 5.1vw, 88px);
+}
+.studio-quality-copy h2 span {
+  color: #746f66;
+}
+.studio-quality-copy p {
+  max-width: 27ch;
+}
+.studio-quality video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.4;
+  object-fit: cover;
+}
+.studio-quality figcaption {
+  padding-top: 10px;
+}
+
+/* Only the photographic layers are pinned. All links remain in document order. */
+.printer-story[data-motion] .studio-stage {
+  position: sticky;
+  top: 54px;
+  z-index: 2;
+  height: calc(100svh - 54px);
+  overflow: clip;
+  pointer-events: none;
+}
+.printer-story[data-motion] .studio-outcome {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  height: 100%;
+  transform-origin: 100% 42%;
+  transform: translateX(calc(102% * var(--exit)))
+    scale(calc(1 - 0.36 * var(--exit)));
+}
+.printer-story[data-motion] .studio-reveal {
+  height: 100%;
+  min-height: 0;
+  opacity: calc(1 - var(--vanish));
+}
+.printer-story[data-motion] .studio-watermark {
+  opacity: max(0, calc(1 - 4 * var(--compact)));
+}
+.printer-story[data-motion] .studio-assembly {
+  transform: translate(
+      calc(4vw * var(--compact)),
+      calc(-27svh * var(--compact))
+    )
+    scale(calc(1 - 0.64 * var(--compact)));
+}
+.printer-story[data-motion] .studio-assembly figcaption {
+  opacity: calc(1 - var(--compact));
+}
+.printer-story[data-motion] .studio-services {
+  margin-top: 92svh;
+}
+.printer-story[data-motion][data-paper] .studio-intro {
+  color: var(--studio-ink);
+  background: var(--studio-paper);
+}
+.printer-story[data-motion] .studio-intro h2 {
+  width: 40%;
+  font-size: clamp(34px, 3.8vw, 72px);
+}
+.printer-story[data-motion] .studio-quality {
+  border-top-right-radius: calc((1 - var(--wipe)) * 30vw);
+  overflow: clip;
+}
+
+@media (max-width: 799px) {
+  .studio-outcome {
+    height: auto;
+    padding-top: 14px;
+  }
+  .studio-outcome h1 {
+    font-size: clamp(44px, 10.2vw, 74px);
+  }
+  .studio-plate {
+    aspect-ratio: 1.53;
+  }
+  .studio-plate img {
+    object-position: 90% center;
+  }
+  .studio-plate figcaption {
+    bottom: 10px;
+    left: 10px;
+    font-size: 9px;
+  }
+  .studio-footline {
+    padding: 12px 0;
+    font-size: 9px;
+  }
+  .studio-reveal {
+    min-height: 53svh;
+    padding: 38px 14px;
+  }
+  .studio-assembly img {
+    width: min(89vw, 590px);
+  }
+  .studio-watermark {
+    inset: auto 0 20%;
+  }
+  .studio-tab {
+    padding: 12px 5px;
+    font-size: 11px;
+  }
+  .studio-intro {
+    align-items: flex-start;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .studio-intro h2 {
+    font-size: clamp(38px, 8vw, 60px);
+  }
+  .studio-intro-copy {
+    width: min(92%, 42ch);
+  }
+  .studio-cards {
+    grid-template-columns: 1fr;
+    padding: 4px var(--studio-pad) 36px;
+    gap: 10px;
+  }
+  .studio-card {
+    display: grid;
+    grid-template-columns: 30% 1fr;
+    gap: 8px 18px;
+    padding: 22px;
+    align-content: center;
+  }
+  .studio-symbol {
+    grid-row: span 2;
+    padding: 0;
+  }
+  .studio-symbol img {
+    width: 92%;
+    height: 80px;
+  }
+  .studio-card p {
+    margin: 0;
+  }
+  .studio-card > svg {
+    width: 14px;
+    top: 10px;
+    right: 10px;
+  }
+  .studio-quality {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding-block: 42px;
+  }
+  .studio-quality-copy {
+    padding: 0;
+    gap: 18px;
+  }
+  .studio-quality-copy h2 {
+    font-size: clamp(44px, 10vw, 72px);
+  }
+}

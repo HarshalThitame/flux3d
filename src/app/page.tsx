@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
 
 import { getSettings } from "@/lib/settings";
 import { buildPublicBusinessProfile } from "@/lib/public-business";
@@ -28,11 +30,19 @@ function toJsonLd(value: unknown) {
   return JSON.stringify(value).replace(/</g, "\\u003c");
 }
 
-export default async function Home() {
-  const nonce = await getCspNonce();
-  const settings = await getSettings();
+function ShopLink() {
+  return (
+    <section aria-label="3D Shop" className="px-6 py-14 text-center">
+      <Link className="studio-link" href="/3d-shop">
+        Explore the 3D shop
+      </Link>
+    </section>
+  );
+}
+
+async function HomeStructuredData() {
+  const [nonce, settings] = await Promise.all([getCspNonce(), getSettings()]);
   const profile = buildPublicBusinessProfile(settings);
-  const shopData = await getShopHomeData();
   const structuredData = {
     "@context": "https://schema.org",
     "@graph": [
@@ -50,11 +60,8 @@ export default async function Home() {
     ],
   };
 
-  // The hero carousel is server-rendered and its centered card uses
-  // next/image with `priority`, which emits an optimized
-  // <link rel="preload"> in the head — no manual preload needed.
   return (
-    <div className="public-shell">
+    <>
       <script
         nonce={nonce}
         type="application/ld+json"
@@ -67,11 +74,41 @@ export default async function Home() {
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: toJsonLd(faqPageJsonLd) }}
       />
-      <Navbar transparent />
-      <LuxuryOfferBanner />
+    </>
+  );
+}
+
+async function HomeShop() {
+  const data = await getShopHomeData().catch(() => null);
+  return data ? <LandingShopSection data={data} /> : <ShopLink />;
+}
+
+export default function Home() {
+  return (
+    <div className="public-shell studio-home">
+      <Suspense fallback={null}>
+        <HomeStructuredData />
+      </Suspense>
+      <Suspense
+        fallback={
+          <nav className="navbar" aria-label="Main navigation">
+            <Link className="studio-brand" href="/">
+              Flux3D
+            </Link>
+            <Link className="nav-link" href="/services">
+              Services
+            </Link>
+          </nav>
+        }
+      >
+        <Navbar transparent />
+      </Suspense>
       <main>
-        <HeroSection shopData={shopData} />
-        <LandingShopSection data={shopData} />
+        <HeroSection />
+        <LuxuryOfferBanner />
+        <Suspense fallback={<ShopLink />}>
+          <HomeShop />
+        </Suspense>
         <TestimonialsSection />
         <LandingPageBoundary />
       </main>

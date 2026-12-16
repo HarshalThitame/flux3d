@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from "next/link";
 import {
   Building2,
   Clapperboard,
@@ -8,26 +8,29 @@ import {
   HeartPulse,
   ShoppingBag,
   ArrowRight,
-} from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
-import { serviceVerticals, type ServiceVertical } from '@/lib/services-content'
-import Reveal from '@/components/Reveal'
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { serviceVerticals, type ServiceVertical } from "@/lib/services-content";
+import Reveal from "@/components/Reveal";
 
 const iconBySlug: Record<string, LucideIcon> = {
-  'spare-parts-prototypes': Factory,
-  'architecture-models': Building2,
-  'student-projects': GraduationCap,
-  'custom-products': ShoppingBag,
-  'medical-dental-models': HeartPulse,
-  'props-cosplay': Clapperboard,
-  'corporate-gifting': Gift,
-}
+  "spare-parts-prototypes": Factory,
+  "architecture-models": Building2,
+  "student-projects": GraduationCap,
+  "custom-products": ShoppingBag,
+  "medical-dental-models": HeartPulse,
+  "props-cosplay": Clapperboard,
+  "corporate-gifting": Gift,
+};
 
 function ServiceCard({ service }: { service: ServiceVertical }) {
-  const Icon = iconBySlug[service.slug] ?? Factory
+  const Icon = iconBySlug[service.slug] ?? Factory;
 
   return (
-    <article className="lux-card lux-card-gold-accent group relative flex h-full scroll-mt-24 flex-col p-7 md:p-8">
+    <article
+      id={service.slug}
+      className="lux-card lux-card-gold-accent group relative flex h-full scroll-mt-24 flex-col p-7 md:p-8"
+    >
       <div className="flex items-start justify-between gap-4">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--lux-border-gold,#E5D9B8)] bg-[var(--lux-gold-faint,#FAF6EB)]">
           <Icon className="h-5 w-5 text-[var(--lux-gold)] transition-transform duration-300 group-hover:scale-110" />
@@ -49,7 +52,10 @@ function ServiceCard({ service }: { service: ServiceVertical }) {
 
       <ul className="mt-5 space-y-2.5">
         {service.highlights.map((highlight) => (
-          <li key={highlight} className="flex items-center gap-2.5 text-sm font-medium text-[var(--lux-text-secondary)]">
+          <li
+            key={highlight}
+            className="flex items-center gap-2.5 text-sm font-medium text-[var(--lux-text-secondary)]"
+          >
             <svg
               viewBox="0 0 24 24"
               aria-hidden
@@ -77,12 +83,15 @@ function ServiceCard({ service }: { service: ServiceVertical }) {
         </Link>
       </div>
     </article>
-  )
+  );
 }
 
 export default function ServicesList() {
   return (
-    <section id="service-portfolio" className="lux-band-white relative px-6 py-20 md:py-28">
+    <section
+      id="service-portfolio"
+      className="lux-band-white relative px-6 py-20 md:py-28"
+    >
       <div className="mx-auto max-w-[1200px]">
         <Reveal>
           <div className="mb-12 grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(320px,0.45fr)] lg:items-end">
@@ -93,8 +102,9 @@ export default function ServicesList() {
               </h2>
             </div>
             <p className="text-sm leading-7 text-[var(--lux-text-muted)]">
-              Choose a specialization or upload your file directly — the workflow stays the same: material
-              fit, print strategy, finishing plan, QC, and dispatch.
+              Choose a specialization or upload your file directly — the
+              workflow stays the same: material fit, print strategy, finishing
+              plan, QC, and dispatch.
             </p>
           </div>
         </Reveal>
@@ -108,5 +118,5 @@ export default function ServicesList() {
         </div>
       </div>
     </section>
-  )
+  );
 }
