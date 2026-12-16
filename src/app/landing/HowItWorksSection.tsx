@@ -1,148 +1,128 @@
-"use client";
-
-import { memo } from "react";
-import {
-  Upload,
-  MessageSquare,
-  CreditCard,
-  Printer,
-  Package,
-  ArrowRight,
-} from "lucide-react";
-import { motion } from "framer-motion";
-import Reveal from "@/components/Reveal";
+import { useRef } from "react";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
+import { motion, useScroll, useSpring, useTransform } from "framer-motion";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import ScrollReveal from "./ScrollReveal";
 
 const steps = [
-  {
-    icon: Upload,
-    step: "01",
-    title: "Share Your Requirement",
-    description:
-      "Upload a design file or describe the part, product or model you need. We review the request before confirming the order.",
-  },
-  {
-    icon: MessageSquare,
-    step: "02",
-    title: "Receive a Quotation",
-    description:
-      "We confirm the material, colour, quantity, finish, shipping and production details, then send the final price or quote.",
-  },
-  {
-    icon: CreditCard,
-    step: "03",
-    title: "Pay Securely Online",
-    description:
-      "Payments are handled through the checkout flow with server-side verification before an order is marked paid.",
-  },
-  {
-    icon: Printer,
-    step: "04",
-    title: "Production and QC",
-    description:
-      "The order is manufactured, checked, and prepared for dispatch after the final approved specifications are locked in.",
-  },
-  {
-    icon: Package,
-    step: "05",
-    title: "Delivered to You",
-    description:
-      "The completed order is shipped to a serviceable location in India. Tracking is shared when available.",
-  },
+  [
+    "Share your design",
+    "Upload a file or describe the part you want to make. Include dimensions and anything it needs to fit.",
+  ],
+  [
+    "Review the quote",
+    "Confirm the material, colour, quantity and finish. We’ll share pricing, shipping and timing before you decide.",
+  ],
+  [
+    "Confirm and pay",
+    "Review the final details at checkout. We verify your payment before marking the order paid.",
+  ],
+  [
+    "Print and inspect",
+    "We print to the approved specifications and check the finished pieces before packing.",
+  ],
+  [
+    "Track your delivery",
+    "We ship to serviceable locations across India and share tracking when available.",
+  ],
 ];
 
-function HowItWorksSection() {
+// Horizontal slices of a twisted, fluted vessel, projected onto an inclined plane.
+const contours = Array.from({ length: 96 }, (_, i) => {
+  const t = i / 95;
+  const radius =
+    78 +
+    62 * Math.sin(Math.PI * Math.pow(t, 0.66)) -
+    32 * Math.sin(t * Math.PI * 0.8);
+  const points = Array.from({ length: 96 }, (_, j) => {
+    const angle = (j * Math.PI) / 48;
+    const r = radius * (1 + 0.115 * Math.cos(8 * angle - 9 * t));
+    return [
+      200 + Math.cos(angle) * r,
+      351 - t * 288 + Math.sin(angle) * r * 0.31,
+    ]
+      .map((n) => n.toFixed(1))
+      .join(",");
+  });
+  return "M" + points.join("L") + "Z";
+});
+
+export default function HowItWorksSection() {
+  const ref = useRef<HTMLElement>(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start 0.35", "end 0.88"],
+  });
+  const build = useSpring(scrollYProgress, { stiffness: 240, damping: 32 });
+  const edge = useTransform(build, [0, 1], ["80%", "0%"]);
+  const clip = useTransform(edge, (v) => "inset(" + v + " 0 0 0)");
   return (
-    <section className="relative overflow-hidden py-16 px-4 md:py-24 lg:py-32">
-      <div className="mx-auto max-w-5xl relative z-10">
-        <Reveal>
-          <div className="text-center mb-12 md:mb-16">
-            <p className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-[var(--shop-gold,#C9A962)]">
-              The Process
-            </p>
-            <h2 className="font-[var(--shop-font-heading)] text-[clamp(2rem,5vw,3.5rem)] font-semibold leading-[1.15] text-[var(--shop-text-primary,#1C1917)]">
-              From Requirement to Dispatch <br className="hidden md:block" />
-              <span className="text-[var(--shop-gold,#C9A962)]">
-                in 5 Steps.
-              </span>
-            </h2>
-          </div>
-        </Reveal>
-
-        {/* Enterprise Grade Wide Cards List */}
-        <div className="mx-auto max-w-4xl space-y-5">
-          {steps.map((step, i) => (
-            <Reveal key={step.step} delay={i * 0.1}>
-              <motion.div
-                whileHover={{ y: -4 }}
-                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                className="group flex flex-col md:flex-row items-start md:items-center gap-6 rounded-[var(--shop-radius-xl,24px)] border border-[var(--shop-border-light,#E7E5E0)] bg-[var(--shop-bg-elevated,#FFFFFF)] p-6 shadow-sm hover:border-[var(--shop-gold,#C9A962)] hover:shadow-md transition-colors sm:p-8"
-              >
-                {/* Icon Box */}
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[var(--shop-gold-faint,#FAF6EB)] border border-[var(--shop-border-gold)] transition-transform group-hover:scale-110">
-                  <step.icon className="h-7 w-7 text-[var(--shop-gold,#C9A962)]" />
-                </div>
-
-                {/* Content */}
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
-                    <span className="text-[11px] font-bold uppercase tracking-widest text-[var(--shop-gold,#C9A962)]">
-                      Step {step.step}
-                    </span>
-                    <div className="h-px flex-1 bg-[var(--shop-border-light,#E7E5E0)] md:hidden" />
-                  </div>
-                  <h3 className="font-[var(--shop-font-heading)] mb-2 text-xl font-semibold leading-tight text-[var(--shop-text-primary,#1C1917)] sm:text-2xl">
-                    {step.title}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-[var(--shop-text-secondary,#44403C)] sm:text-base sm:leading-relaxed max-w-2xl">
-                    {step.description}
-                  </p>
-                </div>
-              </motion.div>
-            </Reveal>
-          ))}
+    <section className="premium-band studio-process" ref={ref}>
+      <div className="studio-wrap studio-columns">
+        <div className="studio-model">
+          <p className="studio-label">How it works</p>
+          <h2>
+            From file
+            <br />
+            to finish.
+          </h2>
+          <svg viewBox="0 0 400 410" aria-hidden="true">
+            <defs>
+              <linearGradient id="layer-ink">
+                <stop stopColor="#a65c0b" />
+                <stop offset=".31" stopColor="#fff2aa" />
+                <stop offset=".62" stopColor="#ffbb24" />
+                <stop offset="1" stopColor="#bd6605" />
+              </linearGradient>
+              <g id="layer-shape">
+                {contours.map((path, i) => (
+                  <path d={path} key={i} />
+                ))}
+              </g>
+            </defs>
+            <path
+              d="M12 352 200 297 388 352 200 408Z M200 16V406 M12 352H388"
+              stroke="#55554c"
+              fill="none"
+              strokeDasharray="3 5"
+            />
+            <use
+              href="#layer-shape"
+              stroke="#69695f"
+              fill="#151616"
+              strokeWidth="0.8"
+            />
+            <motion.g style={reduced ? {} : { clipPath: clip }}>
+              <use
+                href="#layer-shape"
+                stroke="url(#layer-ink)"
+                fill="#6b3909"
+                strokeWidth="2.4"
+              />
+            </motion.g>
+          </svg>
+          <motion.div
+            className="studio-meter"
+            style={{ scaleX: reduced ? 1 : build }}
+          />
         </div>
-
-        {/* CTA */}
-        <Reveal>
-          <div className="mt-16 text-center md:mt-20">
-            <p className="mb-6 font-[var(--shop-font-heading)] text-2xl font-semibold text-[var(--shop-text-primary,#1C1917)]">
-              Ready to start?
-            </p>
-            <a
-              href="/contact"
-              className="inline-flex min-h-[56px] items-center gap-2 rounded-full bg-[var(--shop-text-primary,#1C1917)] px-10 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--shop-gold,#C9A962)] hover:shadow-md hover:-translate-y-0.5"
-            >
-              Request a Quote
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </a>
-
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-4 text-[11px] uppercase tracking-widest text-[var(--shop-text-muted,#78716C)]">
-              <span className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--shop-gold,#C9A962)]" />
-                Timeline shared before confirmation
-              </span>
-              <span className="hidden md:inline-block text-[var(--shop-border-medium)]">
-                |
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--shop-gold,#C9A962)]" />
-                Quality checked before dispatch
-              </span>
-              <span className="hidden md:inline-block text-[var(--shop-border-medium)]">
-                |
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--shop-gold,#C9A962)]" />
-                Support via email & phone
-              </span>
-            </div>
-          </div>
-        </Reveal>
+        <div className="studio-steps">
+          {steps.map(([title, copy], index) => (
+            <ScrollReveal key={title} className="studio-row" shift={35}>
+              <span>0{index + 1}</span>
+              <div>
+                <h3>{title}</h3>
+                <p>{copy}</p>
+              </div>
+            </ScrollReveal>
+          ))}
+          <Link href="/contact" className="studio-link">
+            Request a quote <ArrowUpRight size={16} />
+          </Link>
+        </div>
       </div>
     </section>
   );
 }
-
-export default memo(HowItWorksSection);
-
-export const _exports = { steps };

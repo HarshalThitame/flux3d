@@ -1,28 +1,14 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { startTransition, useEffect, useRef, useState } from "react";
 import WhatsAppIcon from "@/components/ui/WhatsAppIcon";
 import { useBusinessSettings } from "@/lib/settings-context";
-import ScrollReveal from "./ScrollReveal";
-
-const ProblemSection = dynamic(() => import("./ProblemSection"), {
-  ssr: false,
-});
-const SizeSection = dynamic(() => import("./SizeSection"), {
-  ssr: false,
-});
-const HowItWorksSection = dynamic(() => import("./HowItWorksSection"), {
-  ssr: false,
-});
-const PricingSection = dynamic(() => import("./PricingSection"), {
-  ssr: false,
-});
-const FAQSection = dynamic(() => import("./FAQSection"), { ssr: false });
-const FinalCTASection = dynamic(() => import("./FinalCTASection"), {
-  ssr: false,
-});
-const FooterSection = dynamic(() => import("./FooterSection"), { ssr: false });
+import ProblemSection from "./ProblemSection";
+import HowItWorksSection from "./HowItWorksSection";
+import PricingSection from "./PricingSection";
+import FAQSection from "./FAQSection";
+import FinalCTASection from "./FinalCTASection";
+import FooterSection from "./FooterSection";
+import "./studio-sections.css";
 
 function FloatingWhatsAppButton() {
   const { settings } = useBusinessSettings();
@@ -44,73 +30,16 @@ function FloatingWhatsAppButton() {
   );
 }
 
-function LazySection({
-  children,
-  className = "",
-  rootMargin = "320px",
-  minHeight = 0,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  rootMargin?: string;
-  minHeight?: number;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    if (mounted || !ref.current) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
-        startTransition(() => setMounted(true));
-        observer.disconnect();
-      },
-      { rootMargin },
-    );
-
-    observer.observe(ref.current);
-
-    return () => observer.disconnect();
-  }, [mounted, rootMargin]);
-
-  return (
-    <div
-      ref={ref}
-      className={className}
-      style={minHeight ? { minHeight } : undefined}
-    >
-      {mounted ? <ScrollReveal>{children}</ScrollReveal> : null}
-    </div>
-  );
-}
-
 export default function LandingPageClient() {
   return (
-    <div className="landing-premium relative">
+    <div className="studio-sections">
       <FloatingWhatsAppButton />
-      <LazySection minHeight={520} className="premium-band premium-band-ink">
-        <ProblemSection />
-      </LazySection>
-      <LazySection minHeight={560} className="premium-band premium-band-panel">
-        <SizeSection />
-      </LazySection>
-      <LazySection minHeight={720} className="premium-band premium-band-ink">
-        <HowItWorksSection />
-      </LazySection>
-      <LazySection minHeight={860} className="premium-band premium-band-panel">
-        <PricingSection />
-      </LazySection>
-      <LazySection minHeight={720} className="premium-band premium-band-panel">
-        <FAQSection />
-      </LazySection>
-      <LazySection minHeight={560} className="premium-band premium-band-black">
-        <FinalCTASection />
-      </LazySection>
-      <LazySection minHeight={640}>
-        <FooterSection />
-      </LazySection>
+      <ProblemSection />
+      <HowItWorksSection />
+      <PricingSection />
+      <FAQSection />
+      <FinalCTASection />
+      <FooterSection />
     </div>
   );
 }

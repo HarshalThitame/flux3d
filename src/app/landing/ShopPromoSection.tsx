@@ -14,8 +14,8 @@ const assurances = [
 export default function ShopPromoSection() {
   return (
     <section className="studio-shop-promo" aria-labelledby="studio-shop-title">
-      <ScrollReveal className="studio-shop-promo__inner">
-        <div className="studio-shop-promo__copy">
+      <div className="studio-shop-promo__inner">
+        <ScrollReveal className="studio-shop-promo__copy" shift={-42}>
           <p className="studio-shop-promo__eyebrow">Flux3D / 3D shop</p>
           <h2 id="studio-shop-title">
             Thoughtful prints.
@@ -40,14 +40,17 @@ export default function ShopPromoSection() {
               </li>
             ))}
           </ul>
-        </div>
-
-        <div className="studio-shop-promo__art">
+        </ScrollReveal>
+        <ScrollReveal
+          className="studio-shop-promo__art"
+          shift={60}
+          distance={84}
+        >
           <Image
-            src="/studio/a1-print.webp"
-            alt="Raised multicolour lettering being printed on a Bambu Lab A1"
-            width={1024}
-            height={730}
+            src="/pot.webp"
+            alt="Lavender 3D printed vase with a twisting lattice pattern"
+            width={480}
+            height={720}
             sizes="(min-width: 1000px) 48vw, 94vw"
           />
           <div className="studio-shop-promo__art-shade" />
@@ -56,10 +59,10 @@ export default function ShopPromoSection() {
             <strong>Flux3D</strong>
           </div>
           <p className="studio-shop-promo__art-caption">
-            A closer look at colour and finish
+            Lattice vase / Lavender
           </p>
-        </div>
-      </ScrollReveal>
+        </ScrollReveal>
+      </div>
     </section>
   );
 }

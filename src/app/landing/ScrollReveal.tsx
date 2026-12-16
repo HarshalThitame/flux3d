@@ -1,31 +1,40 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { motion } from "framer-motion";
+import { useRef, type ReactNode } from "react";
+import { motion, useScroll, useSpring, useTransform } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import {
-  STUDIO_REVEAL_TRANSITION,
-  STUDIO_REVEAL_VIEWPORT,
-} from "./studio-motion";
 
+// Drive each entrance from its own position so reverse scroll retraces it.
 export default function ScrollReveal({
   children,
   className,
-  delay = 0,
+  shift = 0,
+  distance = 48,
 }: {
   children: ReactNode;
   className?: string;
-  delay?: number;
+  shift?: number;
+  distance?: number;
 }) {
-  const reducedMotion = useReducedMotion();
-
+  const ref = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "start 0.64"],
+  });
+  const travel = useSpring(scrollYProgress, {
+    stiffness: 320,
+    damping: 36,
+    mass: 0.8,
+  });
+  const y = useTransform(travel, [0, 1], [distance, 0]);
+  const x = useTransform(travel, [0, 1], [shift, 0]);
+  const opacity = useTransform(travel, [0, 0.72], [0.35, 1]);
   return (
     <motion.div
+      ref={ref}
       className={className}
-      initial={reducedMotion ? { opacity: 0, y: 0 } : { opacity: 0, y: 28 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={STUDIO_REVEAL_VIEWPORT}
-      transition={{ ...STUDIO_REVEAL_TRANSITION, delay }}
+      style={reduced ? { x: 0, y: 0, opacity } : { x, y, opacity }}
     >
       {children}
     </motion.div>

@@ -126,7 +126,8 @@ test.describe("Flux3D homepage", () => {
     await expect(
       page.getByRole("link", { name: "Chat with Flux 3D on WhatsApp" }),
     ).toBeVisible();
-    const sections = page.locator(".landing-premium > .premium-band");
+    const sections = page.locator(".studio-sections > .premium-band");
+    await expect(sections).toHaveCount(5);
     for (const section of await sections.all()) {
       await section.scrollIntoViewIfNeeded();
     }
@@ -136,6 +137,45 @@ test.describe("Flux3D homepage", () => {
     await expect(
       page.getByRole("heading", { name: /questions.*clear answers/i }),
     ).toBeAttached();
+  });
+
+  test("the print builds in both directions and the FAQ and footer work", async ({
+    page,
+  }) => {
+    await page.locator(".landing-deferred-shell").scrollIntoViewIfNeeded();
+    const process = page.locator(".studio-process");
+    await expect(process).toBeVisible();
+    const scrollToProgress = (progress: number) =>
+      process.evaluate((section, fraction) => {
+        const rect = section.getBoundingClientRect();
+        scrollTo({
+          top: scrollY + rect.top + fraction * (rect.height - innerHeight),
+          behavior: "instant",
+        });
+      }, progress);
+    const fill = () =>
+      page
+        .locator(".studio-meter")
+        .evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).a);
+    await scrollToProgress(0);
+    await expect.poll(fill).toBeLessThan(0.55);
+    await scrollToProgress(1);
+    await expect.poll(fill).toBeGreaterThan(0.8);
+    await scrollToProgress(0);
+    await expect.poll(fill).toBeLessThan(0.55);
+    const question = page.getByRole("button", {
+      name: "How do I request a quote?",
+    });
+    await question.click();
+    await expect(question).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#studio-answer-0")).toBeVisible();
+    await question.click();
+    await expect(question).toHaveAttribute("aria-expanded", "false");
+    await page.getByRole("link", { name: "Back to top", exact: true }).click();
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeLessThan(5);
+    await expect(page.locator(".studio-plate")).toBeInViewport();
   });
 
   test("reduced motion keeps the printing shot still and allows desktop opt-in", async ({

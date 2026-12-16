@@ -675,7 +675,8 @@ body:has(.studio-home) {
   min-height: clamp(280px, 38vw, 550px);
   overflow: hidden;
   isolation: isolate;
-  background: #181817;
+  background: radial-gradient(ellipse at 64% 60%, #ede5fc, #c5bbd7);
+  border-radius: 0 0 0 9%;
 }
 .studio-shop-promo__art > img {
   position: absolute;
@@ -683,7 +684,7 @@ body:has(.studio-home) {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
+  object-position: center 39%;
   transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .studio-shop-promo__art:hover > img {
@@ -694,13 +695,13 @@ body:has(.studio-home) {
   z-index: 1;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(180deg, #11111108 45%, #111111bc 100%);
+  background: linear-gradient(180deg, transparent 73%, #261e39a8 100%);
 }
 .studio-shop-promo__stamp {
   position: absolute;
   z-index: 2;
   top: 18px;
-  right: 18px;
+  left: 18px;
   display: grid;
   gap: 8px;
   min-width: 128px;
@@ -765,5 +766,26 @@ body:has(.studio-home) {
   .studio-shop-promo__art {
     min-height: 54svh;
     max-height: 460px;
+  }
+}
+
+.studio-home .studio-testimonials :is(h2, h3, h4) {
+  font-family: var(--font-space), Arial, sans-serif;
+  letter-spacing: -0.035em;
+}
+.studio-home .studio-testimonials h2 {
+  font-size: clamp(38px, 4.7vw, 76px);
+  letter-spacing: -0.065em;
+}
+.studio-home .studio-testimonials {
+  font-family: var(--font-space), Arial, sans-serif;
+  border-top-right-radius: min(9vw, 140px);
+}
+.studio-testimonials article {
+  border-radius: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-shop-promo__art:hover > img {
+    transform: none;
   }
 }

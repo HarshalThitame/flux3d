@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import ScrollReveal from "@/app/landing/ScrollReveal";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import {
   STUDIO_REVEAL_TRANSITION,
@@ -221,12 +222,15 @@ export default function TestimonialsSection() {
     return () => controller.abort();
   }, []);
 
-  const scrollRail = useCallback((direction: "previous" | "next") => {
-    railRef.current?.scrollBy({
-      left: direction === "next" ? 374 : -374,
-      behavior: "smooth",
-    });
-  }, []);
+  const scrollRail = useCallback(
+    (direction: "previous" | "next") => {
+      railRef.current?.scrollBy({
+        left: direction === "next" ? 374 : -374,
+        behavior: prefersReducedMotion ? "instant" : "smooth",
+      });
+    },
+    [prefersReducedMotion],
+  );
 
   if (isLoading) return <TestimonialSkeleton />;
   if (testimonials.length === 0) return null;
@@ -252,17 +256,7 @@ export default function TestimonialsSection() {
 
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
         <div className="flex flex-col gap-8 border-b border-[#f3efe5]/12 pb-10 lg:flex-row lg:items-end lg:justify-between">
-          <motion.div
-            initial={
-              prefersReducedMotion
-                ? { opacity: 0, y: 0 }
-                : { opacity: 0, y: 28 }
-            }
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={STUDIO_REVEAL_VIEWPORT}
-            transition={STUDIO_REVEAL_TRANSITION}
-            className="max-w-2xl"
-          >
+          <ScrollReveal className="max-w-2xl" shift={-46}>
             <p className="inline-flex items-center gap-2 rounded-full border border-[#C9A962]/35 bg-[#C9A962]/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#e4cf96]">
               <Sparkles className="h-3.5 w-3.5" aria-hidden />
               Client outcomes
@@ -271,13 +265,12 @@ export default function TestimonialsSection() {
               id="testimonials-heading"
               className="mt-5 max-w-xl font-[var(--font-space),Arial,sans-serif] text-4xl font-semibold uppercase leading-[0.98] tracking-[-0.065em] text-[#f3efe5] sm:text-5xl"
             >
-              Trusted for work that needs to be right.
+              In their words.
             </h2>
             <p className="mt-5 max-w-xl text-base leading-7 text-stone-300 sm:text-lg">
-              A closer look at the makers, teams, and businesses who choose
-              FLUX3D for dependable execution and thoughtful support.
+              Hear from the people who brought their designs to Flux3D.
             </p>
-          </motion.div>
+          </ScrollReveal>
 
           <div className="grid grid-cols-2 divide-x divide-white/10 self-start rounded-2xl border border-white/10 bg-[#f3efe5]/[0.045] px-2 py-3 sm:self-auto">
             <div className="px-4 sm:px-6">
@@ -365,7 +358,7 @@ export default function TestimonialsSection() {
               The FLUX3D standard
             </p>
             <h3 className="mt-4 max-w-md text-2xl font-semibold leading-tight text-[#f3efe5]">
-              A premium experience from first file to final delivery.
+              What to expect from our team.
             </h3>
             <div className="mt-8 space-y-5">
               {[

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Mail, Phone, MapPin, Clock, Sparkles } from "lucide-react";
 import { useBusinessSettings } from "@/lib/settings-context";
-import Reveal from "@/components/Reveal";
+import ScrollReveal from "./ScrollReveal";
 
 const BrandInstagram = ({ className }: { className?: string }) => (
   <svg
@@ -103,8 +103,8 @@ export default function FooterSection() {
       {/* Subtle background glow */}
       <div className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[500px] w-[1000px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgba(201,169,98,0.03)] blur-[100px]" />
 
-      <Reveal className="relative z-10 mx-auto max-w-[1200px] px-6">
-        <div className="grid grid-cols-1 gap-12 md:grid-cols-2 lg:grid-cols-5 xl:gap-16">
+      <div className="studio-wrap">
+        <ScrollReveal className="grid grid-cols-1 gap-12 md:grid-cols-2 lg:grid-cols-5 xl:gap-16">
           <div className="lg:col-span-2">
             <div className="flex items-center gap-2 font-[var(--shop-font-heading)] text-2xl font-bold text-[#FFFFFF] mb-4">
               <Sparkles className="h-5 w-5 text-[var(--shop-gold,#C9A962)]" />
@@ -211,7 +211,7 @@ export default function FooterSection() {
               )}
             </ul>
           </div>
-        </div>
+        </ScrollReveal>
 
         <div className="mt-16 mb-8 border-t border-white/10 pt-8">
           <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
@@ -284,12 +284,17 @@ export default function FooterSection() {
           </div>
         </div>
 
-        <p className="mt-12 text-center text-[10px] leading-[1.8] text-[rgba(255,255,255,0.2)] max-w-3xl mx-auto">
+        <p className="mt-12 text-center text-[10px] leading-[1.8] text-[rgba(255,255,255,0.62)] max-w-3xl mx-auto">
           {settings.brandName || settings.businessName} provides custom 3D
           printing and manufacturing services. Ready-made products are shipped
           after order confirmation where applicable.
         </p>
-      </Reveal>
+      </div>
+      <ScrollReveal className="studio-signature" distance={86}>
+        <a href="#top" aria-label="Back to top">
+          Flux3D<span>↑</span>
+        </a>
+      </ScrollReveal>
     </footer>
   );
 }

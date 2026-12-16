@@ -58,6 +58,9 @@ export default function HeroSection() {
 
   function toggleMotion() {
     setFullMotion(!fullMotion);
+    window.dispatchEvent(
+      new CustomEvent("flux3d-motion", { detail: !fullMotion }),
+    );
     try {
       localStorage.setItem(
         "flux3d-printer-motion",
@@ -405,7 +408,7 @@ export default function HeroSection() {
               single build plate.
             </p>
             <Link className="studio-link" href="/instant-quote">
-              Quote your print <ArrowUpRight size={15} />
+              Get a quote <ArrowUpRight size={15} />
             </Link>
           </div>
         </motion.div>
