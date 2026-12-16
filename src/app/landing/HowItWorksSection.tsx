@@ -8,23 +8,23 @@ import ScrollReveal from "./ScrollReveal";
 const steps = [
   [
     "Share your design",
-    "Upload a file or describe the part you want to make. Include dimensions and anything it needs to fit.",
+    "Upload a model or send a sketch with dimensions. Tell us what the part needs to do.",
   ],
   [
     "Review the quote",
-    "Confirm the material, colour, quantity and finish. We’ll share pricing, shipping and timing before you decide.",
+    "Check the material, finish, quantity, price and delivery estimate before you approve.",
   ],
   [
     "Confirm and pay",
-    "Review the final details at checkout. We verify your payment before marking the order paid.",
+    "Approve the details and pay online in rupees. We’ll confirm your order once payment is verified.",
   ],
   [
-    "Print and inspect",
-    "We print to the approved specifications and check the finished pieces before packing.",
+    "Printing and inspection",
+    "We print your parts and check them against your approved design before packing.",
   ],
   [
     "Track your delivery",
-    "We ship to serviceable locations across India and share tracking when available.",
+    "We deliver to supported PIN codes across India and share a tracking link when available.",
   ],
 ];
 
@@ -119,7 +119,7 @@ export default function HowItWorksSection() {
             </ScrollReveal>
           ))}
           <Link href="/contact" className="studio-link">
-            Request a quote <ArrowUpRight size={16} />
+            Discuss your project <ArrowUpRight size={16} />
           </Link>
         </div>
       </div>

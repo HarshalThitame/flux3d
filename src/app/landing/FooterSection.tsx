@@ -112,7 +112,7 @@ export default function FooterSection() {
             </div>
             <p className="mb-8 max-w-[340px] text-sm leading-[1.8] text-[rgba(255,255,255,0.6)]">
               {settings.businessDescription ||
-                `Flux3D provides custom 3D printing, prototyping, model printing and related manufacturing services for individuals and businesses across India.`}
+                `Custom 3D printing, prototypes and ready-made products. Delivery across India.`}
             </p>
 
             {socialLinks.length > 0 && (
@@ -134,13 +134,13 @@ export default function FooterSection() {
           </div>
 
           <div>
-            <h3 className={footerHeadingClass}>Product</h3>
+            <h3 className={footerHeadingClass}>Explore</h3>
             <ul className="space-y-3">
               {[
                 { label: "Services", href: "/services" },
                 { label: "Pricing", href: "/pricing" },
                 { label: "3D Shop", href: "/3d-shop" },
-                { label: "Request a Quote", href: "/contact" },
+                { label: "Request a quote", href: "/contact" },
               ].map((item) => (
                 <li key={item.label}>
                   <Link href={item.href} className={footerLinkClass}>
@@ -155,8 +155,8 @@ export default function FooterSection() {
             <h3 className={footerHeadingClass}>Company</h3>
             <ul className="space-y-3">
               {[
-                { label: "About Us", href: "/about" },
-                { label: "Contact Us", href: "/contact" },
+                { label: "About us", href: "/about" },
+                { label: "Contact us", href: "/contact" },
               ].map((item) => (
                 <li key={item.label}>
                   <Link href={item.href} className={footerLinkClass}>
@@ -237,8 +237,8 @@ export default function FooterSection() {
           <div className="flex flex-col items-center gap-2 lg:items-start">
             <p className="text-xs text-[rgba(255,255,255,0.5)]">
               &copy; {businessYear}{" "}
-              {settings.brandName || settings.businessName}. All rights are
-              reserved and this application is developed by{" "}
+              {settings.brandName || settings.businessName}. All rights
+              reserved. Website by{" "}
               <a
                 href="https://www.instagram.com/harshal_thitame"
                 target="_blank"
@@ -285,9 +285,9 @@ export default function FooterSection() {
         </div>
 
         <p className="mt-12 text-center text-[10px] leading-[1.8] text-[rgba(255,255,255,0.62)] max-w-3xl mx-auto">
-          {settings.brandName || settings.businessName} provides custom 3D
-          printing and manufacturing services. Ready-made products are shipped
-          after order confirmation where applicable.
+          {settings.brandName || settings.businessName} ships ready-made
+          products after order confirmation. Custom orders follow the approved
+          quote.
         </p>
       </div>
       <ScrollReveal className="studio-signature" distance={86}>

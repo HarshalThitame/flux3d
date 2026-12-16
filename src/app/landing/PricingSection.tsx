@@ -4,36 +4,32 @@ import ScrollReveal from "./ScrollReveal";
 
 const pricingCards = [
   {
-    title: "Custom 3D Printing",
-    subtitle: "Quoted after file review",
+    title: "Custom prints",
+    subtitle: "Custom quote",
     description:
-      "Send your model or sketch. We’ll quote the material, finish and quantity you need.",
+      "Your price depends on the model, material, finish and number of parts.",
     points: [
-      "File review before payment",
-      "Suitable for prototypes and custom parts",
-      "No surprise finishing charges",
+      "Design review before payment",
+      "Single parts or batches",
+      "Finishing costs included in your quote",
     ],
   },
   {
-    title: "Ready-Made Products",
-    subtitle: "Price shown on the product page",
+    title: "Shop orders",
+    subtitle: "Listed prices",
     description:
-      "Browse finished designs in the shop. Each listing shows the product price before checkout.",
-    points: [
-      "Order directly from the shop",
-      "Shipping shown before payment",
-      "Payment confirmation at checkout",
-    ],
+      "Each product page shows the price for that design. Choose your options and check the total.",
+    points: ["Order online", "Shipping shown at checkout", "Pay in INR"],
   },
   {
-    title: "Shipping and Support",
-    subtitle: "Shared before dispatch",
+    title: "Delivery",
+    subtitle: "Shipping costs",
     description:
-      "Shipping charges and delivery estimates are displayed before payment or included in the approved quotation.",
+      "Check the delivery estimate and shipping cost in your quote or at checkout.",
     points: [
-      "Delivery to serviceable PIN codes in India",
+      "Supported PIN codes in India",
       "Tracking shared when available",
-      "Contact support by email or phone",
+      "Email and phone support",
     ],
   },
 ];
@@ -44,11 +40,7 @@ export default function PricingSection() {
       <div className="studio-wrap">
         <ScrollReveal shift={-40}>
           <p className="studio-label">Pricing</p>
-          <h2>
-            Clear pricing starts
-            <br />
-            with your order.
-          </h2>
+          <h2>What you’ll pay.</h2>
         </ScrollReveal>
         <div className="studio-rates">
           {pricingCards.map((card, i) => (
@@ -75,11 +67,11 @@ export default function PricingSection() {
         </div>
         <div className="studio-terms">
           <p>
-            Review the price, taxes, delivery charges and refund terms before
-            payment.
+            You can review taxes, delivery charges and refund terms before you
+            pay.
           </p>
           <Link className="studio-link" href="/contact">
-            Request a quote <ArrowUpRight size={16} />
+            Ask about pricing <ArrowUpRight size={16} />
           </Link>
         </div>
       </div>

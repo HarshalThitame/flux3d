@@ -4,16 +4,16 @@ import ScrollReveal from "./ScrollReveal";
 
 const checks = [
   [
-    "Geometry",
-    "We check wall thickness, overhangs and print orientation before the first layer.",
+    "Design review",
+    "We check thin walls, unsupported edges and the best angle for printing.",
   ],
   [
-    "Material",
-    "Tell us how the part will be used. We’ll help you choose the right balance of strength, flexibility and finish.",
+    "Material selection",
+    "We’ll recommend a material based on how strong, flexible or smooth the part needs to be.",
   ],
   [
-    "Fit",
-    "Start with one prototype. Check the fit and refine the design before ordering a batch.",
+    "Fit testing",
+    "Try one part first. Adjust the fit before you order a batch.",
   ],
 ];
 export default function ProblemSection() {
@@ -23,13 +23,12 @@ export default function ProblemSection() {
         <ScrollReveal shift={-42}>
           <p className="studio-label">Why Flux3D</p>
           <h2>
-            One part
+            Get the
             <br />
-            before a<br />
-            full run.
+            details right.
           </h2>
           <Link href="/instant-quote" className="studio-link">
-            Start with one file <ArrowUpRight size={16} />
+            Upload a model <ArrowUpRight size={16} />
           </Link>
         </ScrollReveal>
         <div>

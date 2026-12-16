@@ -7,7 +7,7 @@ import ScrollReveal from "./ScrollReveal";
 
 const assurances = [
   { icon: BadgeCheck, label: "Quality checked" },
-  { icon: Truck, label: "Ready to ship" },
+  { icon: Truck, label: "Delivery in India" },
   { icon: Box, label: "3D previews" },
 ];
 
@@ -16,18 +16,18 @@ export default function ShopPromoSection() {
     <section className="studio-shop-promo" aria-labelledby="studio-shop-title">
       <div className="studio-shop-promo__inner">
         <ScrollReveal className="studio-shop-promo__copy" shift={-42}>
-          <p className="studio-shop-promo__eyebrow">Flux3D / 3D shop</p>
+          <p className="studio-shop-promo__eyebrow">3D Shop</p>
           <h2 id="studio-shop-title">
-            Thoughtful prints.
+            Ready-made
             <br />
-            Ready for real life.
+            prints.
           </h2>
           <p className="studio-shop-promo__description">
-            Explore useful, characterful 3D printed pieces made in small runs.
-            Preview selected products in 3D and find something worth keeping.
+            Shop finished pieces for your desk or home. Rotate selected products
+            in 3D to see the details before you buy.
           </p>
           <Link className="studio-shop-promo__button" href="/3d-shop">
-            Explore the 3D shop <ArrowUpRight size={16} aria-hidden="true" />
+            Browse the shop <ArrowUpRight size={16} aria-hidden="true" />
           </Link>
           <ul
             className="studio-shop-promo__assurances"
@@ -55,7 +55,7 @@ export default function ShopPromoSection() {
           />
           <div className="studio-shop-promo__art-shade" />
           <div className="studio-shop-promo__stamp" aria-hidden="true">
-            <span>Made layer by layer</span>
+            <span>Printed by</span>
             <strong>Flux3D</strong>
           </div>
           <p className="studio-shop-promo__art-caption">

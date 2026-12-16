@@ -16,10 +16,10 @@ import LuxuryOfferBanner from "@/components/offers/LuxuryOfferBanner";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "Flux3D — 3D Shop and Custom 3D Printing Services in India",
+    absolute: "Flux3D | Custom 3D Printing and Ready-Made Products in India",
   },
   description:
-    "Shop ready-made 3D printed products with live 3D previews, or order custom 3D printing, prototyping, and manufacturing services in India.",
+    "Upload a model for a custom 3D printing quote, order a prototype or shop ready-made prints. Delivery to supported PIN codes across India.",
   alternates: {
     canonical: "https://flux3d.in",
   },

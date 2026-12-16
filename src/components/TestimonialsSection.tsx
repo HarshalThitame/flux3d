@@ -94,7 +94,7 @@ function CustomerIdentity({
   testimonial: Testimonial;
   compact?: boolean;
 }) {
-  const name = testimonial.customer_name ?? "FLUX3D client";
+  const name = testimonial.customer_name ?? "Flux3D customer";
 
   return (
     <div className="flex min-w-0 items-center gap-3">
@@ -110,7 +110,7 @@ function CustomerIdentity({
           {testimonial.is_verified_purchase ? (
             <span className="inline-flex items-center gap-1 font-medium text-[#e4cf96]">
               <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
-              Verified client
+              Verified purchase
             </span>
           ) : null}
           <span className="text-stone-400">
@@ -130,8 +130,6 @@ function ReviewCard({
   index: number;
 }) {
   const prefersReducedMotion = useReducedMotion();
-  const reviewText =
-    testimonial.body || testimonial.title || "A trusted FLUX3D client.";
 
   return (
     <motion.article
@@ -157,11 +155,13 @@ function ReviewCard({
           {testimonial.title}
         </h3>
       ) : null}
-      <p
-        className={`text-sm leading-6 text-stone-300 ${testimonial.title ? "mt-2" : "mt-5"}`}
-      >
-        &ldquo;{reviewText}&rdquo;
-      </p>
+      {testimonial.body && (
+        <p
+          className={`text-sm leading-6 text-stone-300 ${testimonial.title ? "mt-2" : "mt-5"}`}
+        >
+          &ldquo;{testimonial.body}&rdquo;
+        </p>
+      )}
       <div className="mt-auto border-t border-white/10 pt-4">
         <CustomerIdentity testimonial={testimonial} compact />
       </div>
@@ -259,7 +259,7 @@ export default function TestimonialsSection() {
           <ScrollReveal className="max-w-2xl" shift={-46}>
             <p className="inline-flex items-center gap-2 rounded-full border border-[#C9A962]/35 bg-[#C9A962]/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#e4cf96]">
               <Sparkles className="h-3.5 w-3.5" aria-hidden />
-              Client outcomes
+              Customer reviews
             </p>
             <h2
               id="testimonials-heading"
@@ -268,7 +268,8 @@ export default function TestimonialsSection() {
               In their words.
             </h2>
             <p className="mt-5 max-w-xl text-base leading-7 text-stone-300 sm:text-lg">
-              Hear from the people who brought their designs to Flux3D.
+              See what customers say about their prints, from the first
+              prototype to the finished piece.
             </p>
           </ScrollReveal>
 
@@ -287,10 +288,10 @@ export default function TestimonialsSection() {
             </div>
             <div className="px-4 sm:px-6">
               <p className="text-lg font-semibold text-[#f3efe5]">
-                {visibleCount.toLocaleString("en-IN")}+
+                {visibleCount.toLocaleString("en-IN")}
               </p>
               <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.12em] text-stone-400">
-                Client reviews
+                Reviews
               </p>
             </div>
           </div>
@@ -318,7 +319,7 @@ export default function TestimonialsSection() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A962]/25 bg-[#C9A962]/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[#e4cf96]">
                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-                  Featured client story
+                  Featured review
                 </span>
                 <StarRow rating={featured.rating} />
               </div>
@@ -328,15 +329,15 @@ export default function TestimonialsSection() {
                   {featured.title}
                 </h3>
               ) : null}
-              <blockquote
-                className={`max-w-2xl text-xl leading-8 text-[#f3efe5] sm:text-2xl sm:leading-9 ${featured.title ? "mt-3" : "mt-5"}`}
-              >
-                &ldquo;
-                {featured.body ||
-                  featured.title ||
-                  "FLUX3D delivers with care, clarity, and precision."}
-                &rdquo;
-              </blockquote>
+              {featured.body && (
+                <blockquote
+                  className={`max-w-2xl text-xl leading-8 text-[#f3efe5] sm:text-2xl sm:leading-9 ${featured.title ? "mt-3" : "mt-5"}`}
+                >
+                  &ldquo;
+                  {featured.body}
+                  &rdquo;
+                </blockquote>
+              )}
               <div className="mt-9 border-t border-[#f3efe5]/12 pt-5">
                 <CustomerIdentity testimonial={featured} />
               </div>
@@ -355,24 +356,24 @@ export default function TestimonialsSection() {
             className="rounded-[1.25rem] border border-white/10 bg-[#f3efe5]/[0.045] p-7 sm:p-9"
           >
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#e4cf96]">
-              The FLUX3D standard
+              Working with Flux3D
             </p>
             <h3 className="mt-4 max-w-md text-2xl font-semibold leading-tight text-[#f3efe5]">
-              What to expect from our team.
+              What to expect
             </h3>
             <div className="mt-8 space-y-5">
               {[
                 [
-                  "Clear communication",
-                  "Thoughtful guidance before production begins.",
+                  "A clear quote",
+                  "We confirm the price and timeline before you approve.",
                 ],
                 [
-                  "Precision-focused process",
-                  "Every detail is reviewed with the intended use in mind.",
+                  "Practical advice",
+                  "We help you choose a material that suits the job.",
                 ],
                 [
-                  "Reliable follow-through",
-                  "A dedicated team stays close to the outcome.",
+                  "Order support",
+                  "Reach us by phone or email if you have a question.",
                 ],
               ].map(([heading, detail], index) => (
                 <motion.div
@@ -421,11 +422,9 @@ export default function TestimonialsSection() {
               className="mb-5 flex items-center justify-between gap-4"
             >
               <div>
-                <p className="text-sm font-semibold text-white">
-                  More client perspectives
-                </p>
+                <p className="text-sm font-semibold text-white">More reviews</p>
                 <p className="mt-1 text-sm text-stone-400">
-                  Scroll to explore verified experiences.
+                  Scroll sideways to read more.
                 </p>
               </div>
               <div className="hidden items-center gap-2 sm:flex">

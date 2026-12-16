@@ -22,7 +22,7 @@ import {
 import WhatsAppIcon from "@/components/ui/WhatsAppIcon";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import type { AppUserProfile } from "@/lib/auth/server";
 import { useProfile } from "@/hooks/useProfile";
 import { lockBodyScroll, unlockBodyScroll } from "@/lib/scroll-lock";
@@ -61,6 +61,8 @@ function CartButton() {
     <div>
       <Link
         href="/cart"
+        aria-label="Custom print cart"
+        title="Custom print cart"
         prefetch={false}
         className="navbar-action-button group relative flex min-h-[40px] items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition"
       >
@@ -82,7 +84,6 @@ export default function NavbarClient({
   categories,
 }: NavbarClientProps) {
   const { profile: liveProfile, loading } = useProfile(user, { enabled: true });
-  const router = useRouter();
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -312,6 +313,7 @@ export default function NavbarClient({
     <>
       <nav
         ref={navRef}
+        aria-label="Main navigation"
         className="navbar"
         data-elevated={navIsElevated ? "true" : "false"}
         data-transparent={transparent ? "true" : "false"}
@@ -359,40 +361,49 @@ export default function NavbarClient({
           </Link>
 
           <ul className="navbar-link-cluster hidden list-none items-center gap-0 lg:flex">
-            {navLinks.map((link) => {
-              const active = isActive(link.href);
-              return (
-                <li
-                  key={link.href}
-                  className={link.label === "3D Shop" ? "group relative" : ""}
-                >
-                  <Link
-                    href={link.href}
-                    prefetch={false}
-                    onNavigate={() => {
-                      setIsOpen(false);
-                      setIsProfileOpen(false);
-                      setIsMoreOpen(false);
-                    }}
-                    className={`nav-link relative flex items-center whitespace-nowrap px-4 py-2 text-sm transition-all duration-200 ${
-                      active ? "nav-link-active" : ""
-                    }`}
+            {(pathname === "/" ? [...navLinks, ...moreLinks] : navLinks).map(
+              (link) => {
+                const active = isActive(link.href);
+                return (
+                  <li
+                    key={link.href}
+                    className={
+                      link.label === "3D Shop"
+                        ? "group relative"
+                        : moreLinks.includes(link)
+                          ? "studio-extra-link"
+                          : ""
+                    }
                   >
-                    <span>{link.label}</span>
-                  </Link>
-                  {link.label === "3D Shop" &&
-                    categories &&
-                    categories.length > 0 && (
-                      <div className="invisible absolute top-full left-1/2 -translate-x-1/2 pt-2 opacity-0 transition-all group-hover:visible group-hover:opacity-100 z-50">
-                        <ShopMegaMenu
-                          categories={categories}
-                          onClose={() => {}}
-                        />
-                      </div>
-                    )}
-                </li>
-              );
-            })}
+                    <Link
+                      href={link.href}
+                      aria-current={active ? "page" : undefined}
+                      prefetch={false}
+                      onNavigate={() => {
+                        setIsOpen(false);
+                        setIsProfileOpen(false);
+                        setIsMoreOpen(false);
+                      }}
+                      className={`nav-link relative flex items-center whitespace-nowrap px-4 py-2 text-sm transition-all duration-200 ${
+                        active ? "nav-link-active" : ""
+                      }`}
+                    >
+                      <span>{link.label}</span>
+                    </Link>
+                    {link.label === "3D Shop" &&
+                      categories &&
+                      categories.length > 0 && (
+                        <div className="studio-categories invisible absolute top-full left-1/2 -translate-x-1/2 pt-2 opacity-0 transition-all group-hover:visible group-hover:opacity-100 z-50">
+                          <ShopMegaMenu
+                            categories={categories}
+                            onClose={() => {}}
+                          />
+                        </div>
+                      )}
+                  </li>
+                );
+              },
+            )}
           </ul>
         </div>
 
@@ -408,6 +419,8 @@ export default function NavbarClient({
               href={`https://wa.me/${whatsappHrefNumber}`}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label="WhatsApp"
+              title="WhatsApp"
               className="navbar-action-button navbar-whatsapp-button flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-all duration-300"
             >
               <span className="relative flex h-2 w-2">
@@ -415,7 +428,7 @@ export default function NavbarClient({
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
               </span>
               <WhatsAppIcon className="h-4 w-4" />
-              WhatsApp
+              <span className="studio-action-label">WhatsApp</span>
             </a>
           </div>
 
@@ -425,7 +438,9 @@ export default function NavbarClient({
               prefetch={false}
               className="navbar-quote-button relative flex min-h-[40px] items-center gap-2 overflow-hidden whitespace-nowrap rounded-full px-5 text-sm font-semibold transition-all duration-300 active:scale-[0.97]"
             >
-              <span className="relative z-10">Get Instant Quote</span>
+              <span className="relative z-10">
+                {pathname === "/" ? "Get a quote" : "Get Instant Quote"}
+              </span>
               <ArrowUpRight className="relative z-10 h-4 w-4" />
             </Link>
           </div>
@@ -436,6 +451,8 @@ export default function NavbarClient({
             <div ref={profileMenuRef} className="relative">
               <button
                 type="button"
+                aria-label="Account menu"
+                aria-expanded={isProfileOpen}
                 onClick={() => setIsProfileOpen((current) => !current)}
                 className="navbar-profile-button flex min-h-[40px] items-center gap-2 rounded-full px-2 py-1 pr-3 transition-all duration-200"
               >
@@ -524,35 +541,37 @@ export default function NavbarClient({
             </div>
           ) : (
             <>
-              <div ref={moreMenuRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setIsMoreOpen((current) => !current)}
-                  className="navbar-action-button flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full transition-all duration-200"
-                  aria-label="More navigation"
-                  aria-expanded={isMoreOpen}
-                >
-                  <MoreVertical className="h-5 w-5" />
-                </button>
+              {pathname !== "/" && (
+                <div ref={moreMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsMoreOpen((current) => !current)}
+                    className="navbar-action-button flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full transition-all duration-200"
+                    aria-label="More navigation"
+                    aria-expanded={isMoreOpen}
+                  >
+                    <MoreVertical className="h-5 w-5" />
+                  </button>
 
-                {isMoreOpen && (
-                  <div className="navbar-more-menu absolute right-0 top-[calc(100%+0.75rem)] w-[210px] overflow-hidden rounded-2xl p-1.5 backdrop-blur-2xl transition-all duration-200">
-                    <div className="p-1">
-                      {moreLinks.map((item) => (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          prefetch={false}
-                          onClick={() => setIsMoreOpen(false)}
-                          className="flex w-full items-center rounded-xl px-3 py-2.5 text-sm font-medium text-purple-700/70 transition-colors hover:bg-purple-50/80 hover:text-purple-900"
-                        >
-                          {item.label}
-                        </Link>
-                      ))}
+                  {isMoreOpen && (
+                    <div className="navbar-more-menu absolute right-0 top-[calc(100%+0.75rem)] w-[210px] overflow-hidden rounded-2xl p-1.5 backdrop-blur-2xl transition-all duration-200">
+                      <div className="p-1">
+                        {moreLinks.map((item) => (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            prefetch={false}
+                            onClick={() => setIsMoreOpen(false)}
+                            className="flex w-full items-center rounded-xl px-3 py-2.5 text-sm font-medium text-purple-700/70 transition-colors hover:bg-purple-50/80 hover:text-purple-900"
+                          >
+                            {item.label}
+                          </Link>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
 
               <div>
                 <Link
@@ -567,6 +586,15 @@ export default function NavbarClient({
           )}
         </div>
 
+        {pathname === "/" && (
+          <Link
+            href="/instant-quote"
+            prefetch={false}
+            className="studio-mobile-quote"
+          >
+            Get a quote <ArrowUpRight size={14} aria-hidden />
+          </Link>
+        )}
         {/* Mobile Menu Button */}
         <button
           type="button"
@@ -732,7 +760,7 @@ export default function NavbarClient({
                       onClick={() => setIsOpen(false)}
                       className="navbar-quote-button flex w-full min-h-[50px] items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-semibold text-white transition-all active:scale-[0.98]"
                     >
-                      Get Instant Quote
+                      {pathname === "/" ? "Get a quote" : "Get Instant Quote"}
                       <ArrowUpRight className="h-4 w-4" />
                     </Link>
 

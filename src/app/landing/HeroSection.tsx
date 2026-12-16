@@ -15,21 +15,20 @@ import {
 const services = [
   {
     title: "Multi-colour 3D printing",
-    description:
-      "Build colour into the part, from lettering to display pieces.",
+    description: "Print signs, logos and display models in multiple colours.",
     image: "colour",
     href: "/services#custom-products",
   },
   {
     title: "Rapid prototyping",
-    description:
-      "Test the shape, fit and feel of your design in a working prototype.",
+    description: "Check how a part fits and works before making more.",
     image: "prototype",
     href: "/services#spare-parts-prototypes",
   },
   {
-    title: "On-demand production",
-    description: "Order a single replacement part or a repeatable small batch.",
+    title: "Small batches",
+    description:
+      "Order the quantity you need, from one spare part to a short run.",
     image: "production",
     href: "/instant-quote",
   },
@@ -237,7 +236,7 @@ export default function HeroSection() {
         <div className="studio-stage">
           <section className="studio-outcome" aria-labelledby="outcome-title">
             <h1 id="outcome-title">
-              The outcome<span>.</span>
+              Custom 3D printing<span>.</span>
             </h1>
             <figure className="studio-plate">
               <div className="studio-camera">
@@ -291,7 +290,7 @@ export default function HeroSection() {
               <figcaption>Bambu Lab X2D</figcaption>
             </figure>
             <div className="studio-footline">
-              <span>Flux3D / Print studio</span>
+              <span>Made in India</span>
               <button
                 type="button"
                 className="studio-motion-toggle"
@@ -331,17 +330,17 @@ export default function HeroSection() {
         >
           <div className="studio-intro">
             <h2 id="studio-services-title">
-              Everything your 3D project needs.
+              One prototype.
               <br />
-              <span>Flux3D services.</span>
+              <span>Or a full batch.</span>
             </h2>
             <div className="studio-intro-copy">
               <p>
-                From the first fit test to the finished batch, we turn your
-                designs into parts you can use.
+                Send your design or sketch. We’ll help you choose a material and
+                finish for the job.
               </p>
               <Link className="studio-link" href="/services">
-                Our services <ArrowUpRight size={15} />
+                Explore services <ArrowUpRight size={15} />
               </Link>
             </div>
           </div>
@@ -396,19 +395,19 @@ export default function HeroSection() {
           transition={STUDIO_REVEAL_TRANSITION}
         >
           <h2 id="studio-quality-title">
-            <span>Precision &amp;</span>
+            <span>Colour,</span>
             <br />
-            quality at
+            layer by
             <br />
-            every layer.
+            layer.
           </h2>
           <div>
             <p>
-              Watch the A1 lay down raised lettering in three colours on a
-              single build plate.
+              Watch the Bambu Lab A1 print raised letters in three colours on a
+              single sign.
             </p>
             <Link className="studio-link" href="/instant-quote">
-              Get a quote <ArrowUpRight size={15} />
+              Upload your design <ArrowUpRight size={15} />
             </Link>
           </div>
         </motion.div>

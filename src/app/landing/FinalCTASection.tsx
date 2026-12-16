@@ -39,20 +39,20 @@ export default function FinalCTASection() {
     >
       <div className="studio-wrap">
         <ScrollReveal shift={-70}>
-          <p className="studio-label">Start a project</p>
+          <p className="studio-label">Custom orders</p>
           <h2>
-            What will
+            Let’s print
             <br />
-            you print?
+            your idea.
           </h2>
         </ScrollReveal>
         <ScrollReveal className="studio-contact-links" shift={50}>
           <p>
-            Send a model or a sketch. We’ll review the design, material and
-            quantity with you before production.
+            Have a file ready? Send it for a quote. If you’re still working on
+            the design, a sketch and rough dimensions are enough to start.
           </p>
           <Link className="studio-link" href="/contact">
-            Contact sales <ArrowUpRight size={16} />
+            Contact us <ArrowUpRight size={16} />
           </Link>
           <a
             className="studio-link"
@@ -60,7 +60,7 @@ export default function FinalCTASection() {
             target="_blank"
             rel="noopener noreferrer"
           >
-            WhatsApp us <WhatsAppIcon className="h-4 w-4" />
+            Chat on WhatsApp <WhatsAppIcon className="h-4 w-4" />
           </a>
           <a className="studio-email" href={"mailto:" + email}>
             {email}

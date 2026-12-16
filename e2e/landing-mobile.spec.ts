@@ -13,7 +13,7 @@ test.describe("Flux3D homepage", () => {
 
   test("opens on the X2D and fits the viewport", async ({ page }) => {
     await expect(
-      page.getByRole("heading", { level: 1, name: /the outcome/i }),
+      page.getByRole("heading", { level: 1, name: /custom 3d printing/i }),
     ).toBeInViewport();
     const image = page.getByRole("img", { name: /Bambu Lab X2D/ });
     await expect(image).toBeInViewport();
@@ -28,8 +28,51 @@ test.describe("Flux3D homepage", () => {
       ),
     ).toBeLessThanOrEqual(1);
     await expect(
-      page.getByRole("link", { name: "Get a quote", exact: true }),
+      page
+        .getByRole("navigation", { name: "Main navigation" })
+        .getByRole("link", { name: "Get a quote", exact: true }),
     ).toHaveAttribute("href", "/instant-quote");
+  });
+
+  test("desktop navigation stays centred and clear of the cart controls", async ({
+    page,
+  }) => {
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    for (const width of [1024, 1366, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const name of [
+        "Home",
+        "Services",
+        "3D Shop",
+        "Pricing",
+        "Materials",
+        "Gallery",
+        "Blog",
+        "Custom print cart",
+        "3D Shop Cart",
+        "WhatsApp",
+        "Get a quote",
+        "Log In",
+      ]) {
+        await expect(
+          nav.getByRole("link", { name, exact: true }),
+        ).toBeInViewport();
+      }
+      const layout = await nav.evaluate((el) => {
+        const links = el
+          .querySelector(".navbar-link-cluster")!
+          .getBoundingClientRect();
+        const actions = el
+          .querySelector(".navbar-actions")!
+          .getBoundingClientRect();
+        return {
+          center: links.x + links.width / 2,
+          gap: actions.left - links.right,
+        };
+      });
+      expect(Math.abs(layout.center - width / 2)).toBeLessThan(1);
+      expect(layout.gap).toBeGreaterThan(0);
+    }
   });
 
   test("phone scrolling animates the opening scene", async ({ page }) => {
@@ -98,6 +141,16 @@ test.describe("Flux3D homepage", () => {
     const menu = page.getByRole("dialog", { name: "Navigation menu" });
     await toggle.click();
     await expect(menu).toBeVisible();
+    for (const name of [
+      "Materials",
+      "Gallery",
+      "Blog",
+      "3D Shop Cart",
+      "Custom print cart",
+      "Get a quote",
+    ]) {
+      await expect(menu.getByRole("link", { name, exact: true })).toBeVisible();
+    }
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await toggle.click();
@@ -132,10 +185,10 @@ test.describe("Flux3D homepage", () => {
       await section.scrollIntoViewIfNeeded();
     }
     await expect(
-      page.getByRole("heading", { name: /clear pricing starts/i }),
+      page.getByRole("heading", { name: /what you’ll pay/i }),
     ).toBeAttached();
     await expect(
-      page.getByRole("heading", { name: /questions.*clear answers/i }),
+      page.getByRole("heading", { name: /common\s*questions/i }),
     ).toBeAttached();
   });
 
