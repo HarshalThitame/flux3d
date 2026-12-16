@@ -1,266 +1,316 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import dynamic from "next/dynamic";
-import RouteChunkLoader from "@/components/RouteChunkLoader";
+import Image from "next/image";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import {
+  motion,
+  useMotionValueEvent,
+  useScroll,
+  useTransform,
+} from "framer-motion";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import ScrollReveal from "../landing/ScrollReveal";
+import { STUDIO_REVEAL_TRANSITION } from "../landing/studio-motion";
+import { price, type MaterialRate } from "../pricing/MaterialRates";
+import { guide, reels } from "./guide";
+import s from "./materials.module.css";
 
-const NavbarClient = dynamic(() => import("@/components/NavbarClient"), {
-  ssr: false,
-});
-const MaterialsHero = dynamic(() => import("./MaterialsHero"), {
-  ssr: false,
-  loading: () => (
-    <RouteChunkLoader
-      className="text-[#6d28d9]"
-      minHeight="82svh"
-      label="Loading materials hero"
-    />
-  ),
-});
-const ComparisonTable = dynamic(() => import("./ComparisonTable"), {
-  ssr: false,
-  loading: () => (
-    <RouteChunkLoader
-      className="text-[#6d28d9]"
-      minHeight="420px"
-      label="Loading comparison table"
-    />
-  ),
-});
-const MaterialCards = dynamic(() => import("./MaterialCards"), {
-  ssr: false,
-  loading: () => (
-    <RouteChunkLoader
-      className="text-[#6d28d9]"
-      minHeight="640px"
-      label="Loading material cards"
-    />
-  ),
-});
-const MaterialSelectorTool = dynamic(() => import("./MaterialSelectorTool"), {
-  ssr: false,
-  loading: () => (
-    <RouteChunkLoader
-      className="text-[#6d28d9]"
-      minHeight="520px"
-      label="Loading material selector"
-    />
-  ),
-});
-const PostProcessing = dynamic(() => import("./PostProcessing"), {
-  ssr: false,
-  loading: () => (
-    <RouteChunkLoader
-      className="text-[#6d28d9]"
-      minHeight="420px"
-      label="Loading post-processing"
-    />
-  ),
-});
-const MaterialFAQ = dynamic(() => import("./MaterialFAQ"), {
-  ssr: false,
-  loading: () => (
-    <RouteChunkLoader
-      className="text-[#6d28d9]"
-      minHeight="360px"
-      label="Loading material FAQs"
-    />
-  ),
-});
-const MaterialsCTA = dynamic(() => import("./MaterialsCTA"), {
-  ssr: false,
-  loading: () => (
-    <RouteChunkLoader
-      className="text-[#6d28d9]"
-      minHeight="320px"
-      label="Loading material call to action"
-    />
-  ),
-});
+type Props = { rates: MaterialRate[] };
+function rateFor(rates: MaterialRate[], name: string) {
+  return rates.find((r) => r.name.trim().toUpperCase() === name.toUpperCase());
+}
 
-type MaterialProperties = {
-  strength?: string;
-  flexibility?: string;
-  tempResistance?: string;
-  difficulty?: string;
-};
-
-type Material = {
-  id: string;
-  name: string;
-  type?: string;
-  pricePerGram?: number;
-  price_per_gram?: number;
-  properties?: MaterialProperties;
-  keyProperties?: string[];
-  bestFor?: string[] | string;
-  difficultyLevel?: string;
-  heatResistance?: string;
-  strengthRating?: string;
-  finishQuality?: string;
-  recommendedFor?: string;
-  summary?: string;
-  icon?: string;
-  samplePhoto?: string;
-  density?: number;
-  stock?: string | boolean;
-  [key: string]: unknown;
-};
-
-export default function MaterialsPageClient() {
-  const [materials, setMaterials] = useState<Material[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function fetchMaterials() {
-      try {
-        const res = await fetch("/api/materials", {
-          next: { revalidate: 3600 },
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setMaterials(data.materials || data || []);
-        }
-      } catch (error) {
-        console.error("Failed to fetch materials:", error);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchMaterials();
-  }, []);
-
-  const fallbackMaterials: Material[] = [
-    {
-      id: "1",
-      name: "PLA",
-      pricePerGram: 3,
-      price_per_gram: 3,
-      type: "FDM",
-      strengthRating: "Medium",
-      finishQuality: "Good",
-      heatResistance: "Low",
-      bestFor: ["Prototypes", "Models"],
-      properties: { strength: "Medium", flexibility: "Low" },
-      icon: "🧩",
-    },
-    {
-      id: "2",
-      name: "ABS",
-      pricePerGram: 5,
-      price_per_gram: 5,
-      type: "FDM",
-      strengthRating: "High",
-      finishQuality: "Good",
-      heatResistance: "High",
-      bestFor: ["Functional parts"],
-      properties: { strength: "High", flexibility: "Medium" },
-      icon: "⚙️",
-    },
-  ];
-
-  const displayMaterials = materials.length > 0 ? materials : fallbackMaterials;
-
-  const displayComparisonMaterials = displayMaterials.map((m) => ({
-    name: m.name,
-    type: m.type || "FDM",
-    price: Number(m.pricePerGram || m.price_per_gram || 0),
-    strength:
-      m.strengthRating === "High" ? 5 : m.strengthRating === "Medium" ? 3 : 1,
-    flex:
-      m.properties?.flexibility === "High"
-        ? 5
-        : m.properties?.flexibility === "Medium"
-          ? 3
-          : 1,
-    heat:
-      m.heatResistance === "High" ? 5 : m.heatResistance === "Medium" ? 3 : 1,
-    detail:
-      m.finishQuality === "Excellent" ? 5 : m.finishQuality === "Good" ? 3 : 1,
-    bestFor: Array.isArray(m.bestFor)
-      ? m.bestFor
-      : m.bestFor
-        ? [m.bestFor]
-        : ["General printing"],
-    difficultyLevel: m.difficultyLevel || "Easy",
-    heatResistance: m.heatResistance || "Low",
-    strengthRating: m.strengthRating || "Medium",
-    finishQuality: m.finishQuality || "Good",
-    stock: m.stock || true,
-  }));
-
-  const displayMaterialCardsData = displayMaterials.map((m) => {
-    const bestFor = Array.isArray(m.bestFor)
-      ? m.bestFor
-      : m.bestFor
-        ? [m.bestFor]
-        : [];
-
-    return {
-      id: m.id,
-      name: m.name,
-      icon: m.icon || "🧩",
-      description: m.summary || m.recommendedFor || "3D printing material",
-      color: m.properties?.strength === "High" ? "orange" : "blue",
-      gradient:
-        m.properties?.strength === "High"
-          ? "from-[#4c1d95] to-[#a855f7]"
-          : "from-[#6d28d9] to-[#7c3aed]",
-      properties: {
-        strength: m.properties?.strength || m.strengthRating || "Medium",
-        flexibility: m.properties?.flexibility || "Low",
-        tempResistance:
-          m.properties?.tempResistance || m.heatResistance || "Low",
-        difficulty: m.properties?.difficulty || m.difficultyLevel || "Easy",
-      },
-      useCases: bestFor,
-      keyProperties: m.keyProperties || [],
-      bestFor,
-      difficultyLevel: m.difficultyLevel || "Easy",
-      heatResistance: m.heatResistance || "Low",
-      strengthRating: m.strengthRating || "Medium",
-      finishQuality: m.finishQuality || "Good",
-      samplePhoto: m.samplePhoto || "",
-      pricePerGram: Number(m.pricePerGram || m.price_per_gram || 0),
-      density: m.density || 1.24,
-    };
+function ReelStory({ rates }: Props) {
+  const story = useRef<HTMLElement>(null);
+  const reduced = useReducedMotion();
+  const [index, setIndex] = useState(0);
+  const { scrollYProgress } = useScroll({
+    target: story,
+    offset: ["start 54px", "end end"],
   });
-
-  if (loading) {
-    return (
-      <div className="materials-premium-shell min-h-screen overflow-hidden">
-        <NavbarClient transparent user={null} />
-        <main className="px-4 py-32 md:px-8 lg:px-16">
-          <div className="mx-auto max-w-[1200px]">
-            <div className="mb-5 h-4 w-40 animate-pulse rounded-full bg-purple-200" />
-            <div className="mb-4 h-12 w-full max-w-xl animate-pulse rounded-lg bg-purple-100" />
-            <div className="mb-12 h-5 w-full max-w-2xl animate-pulse rounded-full bg-purple-100" />
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div
-                  key={i}
-                  className="h-72 animate-pulse rounded-lg border border-purple-200 bg-purple-50 shadow-sm"
+  const turn = useTransform(scrollYProgress, [0, 1], [0, 35]);
+  const lift = useTransform(scrollYProgress, [0, 0.5, 1], [0, -16, 0]);
+  const isPinned = () =>
+    story.current &&
+    getComputedStyle(story.current.firstElementChild!).position === "sticky";
+  useMotionValueEvent(scrollYProgress, "change", (value) => {
+    if (!reduced && isPinned())
+      setIndex(Math.round(value * (reels.length - 1)));
+  });
+  function choose(i: number) {
+    const el = story.current;
+    if (el && isPinned()) {
+      const travel = el.offsetHeight - window.innerHeight + 54;
+      window.scrollBy({
+        top:
+          el.getBoundingClientRect().top -
+          54 +
+          (travel * i) / (reels.length - 1),
+        behavior: "instant",
+      });
+    }
+    setIndex(i);
+  }
+  const reel = reels[index];
+  const material = guide.find((item) => item.name === reel.name)!;
+  const rate = rateFor(rates, reel.name);
+  const transition = reduced ? { duration: 0 } : STUDIO_REVEAL_TRANSITION;
+  return (
+    <section ref={story} className={s.story} data-static={reduced}>
+      <div className={s.stage}>
+        <header>
+          <h1>3D printing materials.</h1>
+          <a href="#compare">
+            Compare prices <ArrowDown size={16} />
+          </a>
+        </header>
+        <div className={s.scene}>
+          <div className={s.visual}>
+            <svg className={s.strand} viewBox="0 0 800 600" aria-hidden="true">
+              <motion.path
+                key={reel.file}
+                d="M400 302 C 638 308 778 519 610 521 S 487 378 769 427 Q 933 457 990 244"
+                fill="none"
+                stroke={reel.color}
+                strokeWidth="5"
+                initial={{ pathLength: reduced ? 1 : 0 }}
+                animate={{ pathLength: 1 }}
+                transition={transition}
+              />
+            </svg>
+            <motion.div
+              className={s.spool}
+              style={reduced ? undefined : { rotate: turn, y: lift }}
+            >
+              <motion.div
+                key={reel.file}
+                initial={
+                  reduced
+                    ? false
+                    : {
+                        x: reel.x,
+                        y: reel.y,
+                        rotate: reel.angle,
+                        opacity: 0.1,
+                        scale: 0.78,
+                      }
+                }
+                animate={{ x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }}
+                transition={transition}
+              >
+                <Image
+                  src={`/studio/materials/${reel.file}.webp`}
+                  alt={`Illustration of a ${reel.brand} ${reel.name} filament spool`}
+                  width={1200}
+                  height={1200}
+                  unoptimized
+                  loading="eager"
                 />
-              ))}
+              </motion.div>
+            </motion.div>
+            <div className={s.sample}>
+              <motion.div
+                key={material.file}
+                initial={reduced ? false : { clipPath: "inset(100% 0 0 0)" }}
+                animate={{ clipPath: "inset(0% 0 0 0)" }}
+                transition={
+                  reduced ? transition : { duration: 0.86, ease: "linear" }
+                }
+              >
+                <Image
+                  src={`/studio/materials/${material.file}.webp`}
+                  width={800}
+                  height={800}
+                  alt={`${material.name} example – ${material.object}`}
+                  unoptimized
+                  loading="eager"
+                />
+              </motion.div>
             </div>
           </div>
-        </main>
+          <motion.div
+            key={reel.name}
+            className={s.copy}
+            initial={reduced ? false : { opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={transition}
+          >
+            <p className="studio-label">
+              0{index + 1} / {reel.brand}
+            </p>
+            <h2>{reel.name}</h2>
+            <p>{material.title}</p>
+            <div className={s.cost}>
+              {rate ? (
+                <>
+                  <strong>
+                    {price(rate.price_per_gram)}
+                    <small>/g</small>
+                  </strong>
+                  <span>
+                    Example · 50 g × {price(rate.price_per_gram)} ={" "}
+                    <b>{price(50 * rate.price_per_gram)}</b>
+                  </span>
+                </>
+              ) : (
+                <Link href="/contact">Request a rate ↗</Link>
+              )}
+            </div>
+            <small>Material only · Printer time is extra</small>
+          </motion.div>
+        </div>
+        <div className={s.rail} role="group" aria-label="Filament examples">
+          {reels.map((r, i) => (
+            <button
+              key={r.brand}
+              aria-pressed={index === i}
+              onClick={() => choose(i)}
+            >
+              <i style={{ background: r.color }} />
+              {r.brand}
+              <span>{r.name}</span>
+            </button>
+          ))}
+        </div>
+        <div className="studio-footline">
+          <span>Illustrative reels · Confirm brand availability</span>
+          <a href="#guide">
+            Material guide <ArrowDown size={14} />
+          </a>
+        </div>
       </div>
-    );
-  }
+    </section>
+  );
+}
 
+function Comparison({ rates }: Props) {
+  const [grams, setGrams] = useState(50);
+  const max = Math.max(...rates.map((r) => r.price_per_gram));
   return (
-    <div className="materials-premium-shell min-h-screen overflow-hidden">
-      <NavbarClient transparent user={null} />
-      <main>
-        <MaterialsHero />
-        <ComparisonTable materials={displayComparisonMaterials} />
-        <MaterialCards materials={displayMaterialCardsData} />
-        <MaterialSelectorTool />
-        <PostProcessing />
-        <MaterialFAQ />
-        <MaterialsCTA />
-      </main>
-    </div>
+    <section id="compare" className={s.compare}>
+      <div className="studio-wrap studio-columns">
+        <ScrollReveal shift={-32}>
+          <p className="studio-label">Material cost / INR</p>
+          <h2>
+            Same weight.
+            <br />
+            Different prices.
+          </h2>
+          <p>
+            Move the slider to compare the cost of the plastic alone. Your file
+            determines printer time and the final quote.
+          </p>
+          <label className={s.weight}>
+            Print weight <strong>{grams} g</strong>
+            <input
+              type="range"
+              min="5"
+              max="500"
+              step="5"
+              aria-label="Print weight in grams"
+              value={grams}
+              onChange={(e) => setGrams(e.currentTarget.valueAsNumber)}
+            />
+          </label>
+          <Link className="studio-link" href="/pricing#material-rates">
+            Add printer time <ArrowUpRight size={16} />
+          </Link>
+        </ScrollReveal>
+        <div className={s.rows}>
+          {rates.map((r) => (
+            <div key={r.name}>
+              <div>
+                <b>{r.name}</b>
+                {r.machine_rate == null && <small>Enquiry</small>}
+                <span>{price(r.price_per_gram)}/g</span>
+                <strong>{price(grams * r.price_per_gram)}</strong>
+              </div>
+              <div className={s.track}>
+                <div
+                  style={{
+                    width: `${(100 * grams * r.price_per_gram) / (500 * max)}%`,
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+          <p>Enquiry materials need confirmation before ordering.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function MaterialsPageClient({ rates }: Props) {
+  const [category, filter] = useState("All");
+  return (
+    <>
+      <ReelStory rates={rates} />
+      <section className={s.guide} id="guide">
+        <ScrollReveal>
+          <p className="studio-label">Material guide</p>
+          <h2>What are you making?</h2>
+        </ScrollReveal>
+        <div className={s.filters} role="group" aria-label="Filter by use">
+          {["All", ...new Set(guide.map((item) => item.category))].map((c) => (
+            <button
+              key={c}
+              aria-pressed={category === c}
+              onClick={() => filter(c)}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+        <div className={s.grid}>
+          {guide
+            .filter((item) => category === "All" || category === item.category)
+            .map((item) => {
+              const rate = rateFor(rates, item.name);
+              return (
+                <ScrollReveal key={item.name}>
+                  <article>
+                    <figure>
+                      <Image
+                        src={`/studio/materials/${item.file}.webp`}
+                        alt={`${item.object} in ${item.name}`}
+                        width={800}
+                        height={800}
+                        unoptimized
+                      />
+                      <figcaption>{item.object}</figcaption>
+                    </figure>
+                    <div className={s.heading}>
+                      <h3>{item.name}</h3>
+                      <b>
+                        {rate
+                          ? price(rate.price_per_gram) + "/g"
+                          : "On request"}
+                      </b>
+                    </div>
+                    <p>{item.use}</p>
+                    <p>{item.limit}</p>
+                    <Link
+                      href={
+                        rate?.machine_rate == null
+                          ? "/contact"
+                          : "/instant-quote"
+                      }
+                    >
+                      {rate?.machine_rate == null
+                        ? "Enquire about"
+                        : "Get a quote for"}{" "}
+                      {item.name} <ArrowUpRight size={16} />
+                    </Link>
+                  </article>
+                </ScrollReveal>
+              );
+            })}
+        </div>
+      </section>
+      <Comparison rates={rates} />
+    </>
   );
 }

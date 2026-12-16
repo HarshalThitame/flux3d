@@ -1,0 +1,460 @@
+.story {
+  position: relative;
+}
+.stage {
+  padding: 12px var(--studio-pad) 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  min-height: calc(100svh - 54px);
+  background: var(--studio-paper);
+}
+@media (min-height: 690px) and (min-width: 360px) {
+  .story[data-static="false"] {
+    height: 270svh;
+  }
+  .story[data-static="false"] .stage {
+    position: sticky;
+    top: 54px;
+    height: calc(100svh - 54px);
+  }
+}
+.stage header,
+.stage a,
+.heading,
+.guide a,
+.weight,
+.rows > div > div:first-child,
+.rail button,
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stage header,
+.heading,
+.weight {
+  justify-content: space-between;
+}
+.stage header {
+  margin-bottom: 14px;
+}
+.stage header a,
+.guide a {
+  font-size: 15px;
+  font-weight: 650;
+  min-height: 44px;
+}
+.stage a:hover,
+.guide a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.stage header h1 {
+  font:
+    650 clamp(44px, 5.1vw, 88px)/0.97 var(--font-space),
+    Arial,
+    sans-serif;
+  letter-spacing: -0.063em;
+  text-transform: uppercase;
+  color: inherit;
+  margin: 0;
+}
+.scene {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 45% 55%;
+  align-items: center;
+  min-height: 360px;
+  background:
+    radial-gradient(ellipse at 61% 95%, #faf9f6, transparent 44%),
+    linear-gradient(112deg, #ecebe9, #d7d6d5 70%, #bdbdc1);
+}
+.visual {
+  position: relative;
+  grid-area: 1/2;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+.spool,
+.strand {
+  position: absolute;
+}
+.spool {
+  width: min(91cqh, 84cqw);
+  left: calc(55% - min(45.5cqh, 42cqw));
+  filter: drop-shadow(10px 19px 15px #16161c22);
+}
+.visual:before {
+  content: "";
+  position: absolute;
+  top: calc(50% + min(37cqh, 37cqw));
+  width: 54%;
+  height: 6%;
+  border-radius: 50%;
+  background: #241e2050;
+  filter: blur(13px);
+  transform: skewX(-50deg);
+}
+.strand {
+  width: 112%;
+  overflow: visible;
+}
+.copy {
+  grid-area: 1/1;
+  margin-left: 15%;
+  z-index: 1;
+}
+.scene .copy h2 {
+  font-size: clamp(68px, 8vw, 148px);
+  letter-spacing: -0.075em;
+}
+.copy h2 + p {
+  font-size: clamp(17px, 1.6vw, 27px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  margin: 14px 0 0;
+  max-width: 23ch;
+}
+.cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  align-items: center;
+  margin: clamp(16px, 4vh, 54px) 0 4px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.cost strong {
+  font-size: clamp(24px, 2.6vw, 48px);
+  letter-spacing: -0.05em;
+}
+.cost small {
+  font-size: 0.6em;
+}
+.copy > small {
+  font-size: 13px;
+  color: #504e49;
+}
+.rail {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid #10111135;
+}
+.rail button {
+  padding: 18px 1.6vw;
+  font-weight: 650;
+  font-size: clamp(14px, 1.4vw, 24px);
+  position: relative;
+}
+.rail button:before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s;
+}
+.rail button[aria-pressed="true"]:before {
+  transform: scaleX(1);
+}
+.rail button:hover {
+  background: #15141408;
+}
+.rail i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+}
+.rail span {
+  margin-left: auto;
+  font-size: 12px;
+  color: #595750;
+}
+.guide,
+.compare {
+  padding: clamp(68px, 8vw, 144px) var(--studio-pad);
+  scroll-margin-top: 54px;
+  overflow: clip;
+}
+.filters {
+  margin: 32px 0;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.filters button {
+  font-size: 14px;
+  border: 1px solid #17171266;
+  border-radius: 40px;
+  padding: 10px 19px;
+}
+.filters button:hover {
+  border-color: #111;
+}
+.filters button[aria-pressed="true"] {
+  background: #111;
+  color: white;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 54px 1.6vw;
+}
+.grid article {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.grid figure {
+  position: relative;
+  aspect-ratio: 1.2;
+  background: linear-gradient(135deg, #e7e6e3, #cccaca);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  margin: 0;
+}
+.grid img {
+  position: absolute;
+  width: 69%;
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(3px 14px 10px #2222);
+}
+.grid article:hover img {
+  transform: translateY(-3%) rotate(-6deg) scale(1.08);
+}
+.grid figcaption {
+  position: absolute;
+  bottom: 14px;
+  left: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 650;
+  font-size: 11px;
+}
+.heading {
+  margin: 22px 0 14px;
+}
+.grid p,
+.compare p:not(:first-child) {
+  font-size: 16px;
+  line-height: 1.48;
+  max-width: 48ch;
+}
+.grid p + p {
+  color: #56544c;
+  margin: 12px 0 15px;
+}
+.guide a {
+  margin-top: auto;
+  align-self: start;
+}
+.compare {
+  background: #141515;
+  color: var(--studio-paper);
+  padding-inline: 0;
+}
+.compare h2 + p {
+  margin: 24px 0;
+}
+.weight {
+  flex-wrap: wrap;
+}
+.weight strong {
+  font-size: 32px;
+  color: var(--accent);
+}
+.weight input {
+  width: 100%;
+  height: 32px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.rows > div {
+  padding: 14px 0;
+}
+.rows b {
+  font-size: 20px;
+}
+.rows small {
+  color: var(--accent);
+}
+.rows span {
+  margin-left: auto;
+  color: #cecdc8;
+}
+.rows strong {
+  min-width: 8ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.track {
+  background: #ffffff24;
+  margin-top: 12px;
+  height: 5px;
+}
+.track div {
+  background: var(--accent);
+  height: 100%;
+  transition: width 0.22s;
+}
+.rows p:last-child {
+  margin-top: 18px;
+  font-size: 14px;
+  color: #cecdc8;
+}
+@media (max-width: 960px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+  .rail span {
+    display: none;
+  }
+  .copy {
+    margin-left: 10%;
+  }
+  .stage header h1 {
+    font-size: 4.9vw;
+  }
+}
+@media (max-width: 740px) {
+  .stage header h1 {
+    font-size: clamp(28px, 6.7vw, 41px);
+    max-width: 13ch;
+  }
+  .stage header a {
+    font-size: 12px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .scene {
+    grid-template-columns: 100%;
+    grid-template-rows: 1fr auto;
+    min-height: 365px;
+  }
+  .visual {
+    grid-area: 1/1;
+  }
+  .copy {
+    grid-area: 2/1;
+    margin: 0;
+    padding: 12px 6% 18px;
+  }
+  .scene .copy h2 {
+    font-size: 46px;
+  }
+  .scene .copy p:first-child {
+    margin-bottom: 5px;
+  }
+  .copy h2 + p {
+    font-size: 16px;
+    max-width: none;
+    margin-top: 7px;
+    min-height: 2.4em;
+  }
+  .cost {
+    margin: 4px 0 0;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .copy > small {
+    font-size: 12px;
+  }
+  .rail button {
+    font-size: clamp(10px, 2.75vw, 15px);
+    padding: 14px 0;
+    gap: 4px;
+    justify-content: center;
+  }
+  .rail i {
+    width: 7px;
+    height: 7px;
+  }
+  .stage > div:last-child {
+    font-size: 9px;
+    gap: 12px;
+    padding: 11px 0;
+  }
+  .stage > div:last-child a {
+    white-space: nowrap;
+    gap: 4px;
+  }
+  .filters button {
+    font-size: 13px;
+    padding: 9px 13px;
+  }
+  .compare .rows > div > div {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .rows b {
+    font-size: 16px;
+  }
+}
+@media (max-width: 580px) {
+  .grid {
+    grid-template-columns: 1fr;
+    row-gap: 36px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grid article:hover img {
+    transform: none;
+  }
+  .grid img,
+  .rail button:before,
+  .track div {
+    transition: none;
+  }
+}
+
+.sample {
+  position: absolute;
+  width: min(39cqh, 33cqw);
+  left: calc(52% - min(60cqh, 52cqw));
+  top: calc(50% + min(7cqh, 8cqw));
+  filter: drop-shadow(3px 10px 7px #15141233);
+}
+@media (max-width: 1023px) {
+  .stage {
+    padding-bottom: calc(57px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 740px) {
+  .cost {
+    column-gap: 8px;
+    font-size: 12px;
+  }
+  .rail button {
+    min-height: 44px;
+  }
+  .sample {
+    left: calc(52% - min(55cqh, 51cqw));
+  }
+}
+@media (max-height: 740px) and (max-width: 740px) {
+  .scene {
+    min-height: 340px;
+  }
+  .stage header h1 {
+    font-size: 26px;
+  }
+  .stage header {
+    margin-bottom: 8px;
+  }
+  .copy {
+    padding-block: 6px 10px;
+  }
+  .scene .copy h2 {
+    font-size: 38px;
+  }
+  .copy h2 + p {
+    font-size: 14px;
+  }
+}
