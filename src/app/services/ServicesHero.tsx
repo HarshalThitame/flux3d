@@ -1,70 +1,68 @@
-import Link from 'next/link'
-import { heroStats } from '@/lib/services-content'
-import Reveal from '@/components/Reveal'
+"use client";
 
-export default function ServicesHero({ whatsappNumber }: { whatsappNumber: string }) {
+import Image from "next/image";
+import { ArrowDown, Plus } from "lucide-react";
+import { motion, useScroll, useTransform } from "framer-motion";
+import { useRef } from "react";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { projects } from "./examples";
+import s from "./services.module.css";
+
+const markers = [
+  { image: "vases", x: 36, y: 26 },
+  { image: "gear", x: 45, y: 60 },
+  { image: "villa", x: 65, y: 53 },
+];
+
+export default function ServicesHero() {
+  const ref = useRef<HTMLElement>(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start start", "end start"],
+  });
+  const scale = useTransform(scrollYProgress, [0, 1], [1, 1.23]);
+  const opacity = useTransform(scrollYProgress, [0.1, 0.45], [1, 0.65]);
   return (
-    <section className="lux-band-ivory relative overflow-hidden px-6 pb-16 pt-32 md:pb-20 md:pt-40">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-64"
-        style={{ background: 'radial-gradient(60% 100% at 50% 0%, rgba(201,169,98,0.10), transparent 70%)' }}
-      />
-      <div className="relative mx-auto max-w-[1200px]">
-        <Reveal>
-          <nav aria-label="Breadcrumb" className="mb-8 text-xs font-medium text-[var(--lux-text-muted)]">
-            <ol className="flex items-center gap-2">
-              <li>
-                <Link href="/" className="transition hover:text-[var(--lux-gold)]">Home</Link>
-              </li>
-              <li aria-hidden>/</li>
-              <li aria-current="page" className="text-[var(--lux-text-primary)]">Services</li>
-            </ol>
-          </nav>
-
-          <p className="lux-eyebrow mb-5">3D Printing Services</p>
-          <h1 className="lux-heading-1 max-w-3xl">
-            Services engineered for{' '}
-            <span className="text-[var(--lux-gold)]">premium output.</span>
-          </h1>
-          <p className="lux-body mt-6 max-w-2xl text-base md:text-lg">
-            From functional prototypes to architectural maquettes, every Flux3D job follows one disciplined
-            workflow — material fit, print strategy, finishing, QC, and dispatch across India.
-          </p>
-
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Link href="/instant-quote" className="lux-btn-primary justify-center text-center sm:justify-start">
-              Get instant quote
-            </Link>
-            <a
-              href={`https://wa.me/${whatsappNumber}?text=Hi%20Flux3D!%20I%27d%20like%20to%20discuss%20a%203D%20printing%20project.`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="lux-btn-secondary justify-center text-center sm:justify-start"
-            >
-              Talk to us on WhatsApp
-            </a>
-          </div>
-        </Reveal>
-
-        <Reveal delay={120}>
-          <dl className="mt-14 grid grid-cols-2 gap-y-8 border-t border-[var(--lux-border-light,#E7E5E0)] pt-8 md:grid-cols-4">
-            {heroStats.map((stat, index) => (
-              <div
-                key={stat.label}
-                className={`px-2 md:px-6 ${index > 0 ? 'md:border-l md:border-[var(--lux-border-light,#E7E5E0)]' : ''}`}
-              >
-                <dt className="order-2 mt-1 block text-[11px] uppercase tracking-[0.18em] text-[var(--lux-text-muted)]">
-                  {stat.label}
-                </dt>
-                <dd className="order-1 [font-family:var(--lux-font-display)] text-3xl font-semibold text-[var(--lux-text-primary)] md:text-4xl">
-                  {stat.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </Reveal>
+    <header ref={ref} className={s.hero}>
+      <div className={s.head}>
+        <h1>3D printing services.</h1>
+        <a className={s.button} href="#services">
+          Explore services <ArrowDown size={18} />
+        </a>
       </div>
-    </section>
-  )
+      <div className={s.frame}>
+        <motion.div
+          className={s.collection}
+          style={reduced ? undefined : { scale }}
+        >
+          <Image
+            src="/services/collection.webp"
+            alt="A blue fox sculpture, yellow spiral vase, gears and a model home"
+            fill
+            preload
+            unoptimized
+          />
+          {markers.map(({ image, x, y }) => {
+            const item = projects.find((p) => p.image === image)!;
+            return (
+              <motion.a
+                className={s.marker}
+                key={image}
+                href={"#" + item.slug}
+                style={{
+                  left: x + "%",
+                  top: y + "%",
+                  opacity: reduced ? 1 : opacity,
+                }}
+              >
+                <Plus size={20} />
+                <span>{item.label}</span>
+              </motion.a>
+            );
+          })}
+        </motion.div>
+      </div>
+    </header>
+  );
 }

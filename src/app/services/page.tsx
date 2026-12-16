@@ -13,7 +13,8 @@ import {
 import ServicesHero from "./ServicesHero";
 import ServicesList from "./ServicesList";
 import HowToOrder from "./HowToOrder";
-import WhyChooseUs from "./WhyChooseUs";
+import "../landing/printer-studio.css";
+import styles from "./services.module.css";
 import FAQSection from "./FAQSection";
 import BottomCTA from "./BottomCTA";
 
@@ -123,7 +124,7 @@ export default async function ServicesPage() {
   const whatsappNumber = sanitizeWhatsApp(settings.whatsappNumber);
 
   return (
-    <div className="min-h-screen bg-[var(--lux-bg-base,#FDFCF8)] text-[var(--lux-text-primary)]">
+    <div className="public-shell studio-home">
       <Navbar transparent />
       <script
         nonce={nonce}
@@ -136,12 +137,13 @@ export default async function ServicesPage() {
           ),
         }}
       />
-      <ServicesHero whatsappNumber={whatsappNumber} />
-      <ServicesList />
-      <HowToOrder />
-      <WhyChooseUs />
-      <FAQSection whatsappNumber={whatsappNumber} />
-      <BottomCTA whatsappNumber={whatsappNumber} />
+      <main className={styles.page}>
+        <ServicesHero />
+        <ServicesList whatsappNumber={whatsappNumber} />
+        <HowToOrder />
+        <FAQSection />
+        <BottomCTA whatsappNumber={whatsappNumber} />
+      </main>
     </div>
   );
 }

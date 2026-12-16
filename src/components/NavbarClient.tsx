@@ -85,6 +85,7 @@ export default function NavbarClient({
 }: NavbarClientProps) {
   const { profile: liveProfile, loading } = useProfile(user, { enabled: true });
   const pathname = usePathname();
+  const studioNav = pathname === "/" || pathname === "/services";
   const [isOpen, setIsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
@@ -156,7 +157,7 @@ export default function NavbarClient({
     [],
   );
   const menuLinks =
-    pathname === "/" && !currentUser
+    studioNav && !currentUser
       ? [...navLinks, { href: "/cart", label: "Custom print cart" }]
       : navLinks;
   const moreLinks = useMemo(
@@ -345,7 +346,7 @@ export default function NavbarClient({
             className="navbar-logo-link group flex min-h-[56px] items-center px-2"
             aria-label={`${businessName} home`}
           >
-            {pathname === "/" ? (
+            {studioNav ? (
               <span className="studio-brand">Flux3D</span>
             ) : (
               <Image
@@ -361,7 +362,7 @@ export default function NavbarClient({
           </Link>
 
           <ul className="navbar-link-cluster hidden list-none items-center gap-0 lg:flex">
-            {(pathname === "/" ? [...navLinks, ...moreLinks] : navLinks).map(
+            {(studioNav ? [...navLinks, ...moreLinks] : navLinks).map(
               (link) => {
                 const active = isActive(link.href);
                 return (
@@ -439,7 +440,7 @@ export default function NavbarClient({
               className="navbar-quote-button relative flex min-h-[40px] items-center gap-2 overflow-hidden whitespace-nowrap rounded-full px-5 text-sm font-semibold transition-all duration-300 active:scale-[0.97]"
             >
               <span className="relative z-10">
-                {pathname === "/" ? "Get a quote" : "Get Instant Quote"}
+                {studioNav ? "Get a quote" : "Get Instant Quote"}
               </span>
               <ArrowUpRight className="relative z-10 h-4 w-4" />
             </Link>
@@ -541,7 +542,7 @@ export default function NavbarClient({
             </div>
           ) : (
             <>
-              {pathname !== "/" && (
+              {!studioNav && (
                 <div ref={moreMenuRef} className="relative">
                   <button
                     type="button"
@@ -586,7 +587,7 @@ export default function NavbarClient({
           )}
         </div>
 
-        {pathname === "/" && (
+        {studioNav && (
           <Link
             href="/instant-quote"
             prefetch={false}
@@ -613,7 +614,7 @@ export default function NavbarClient({
       {isOpen && typeof document !== "undefined"
         ? createPortal(
             <div
-              className={`navbar-mobile-overlay fixed inset-0 z-[110] ${pathname === "/" ? "" : "lg:hidden"}`}
+              className={`navbar-mobile-overlay fixed inset-0 z-[110] ${studioNav ? "" : "lg:hidden"}`}
               role="dialog"
               aria-modal="true"
               aria-label="Navigation menu"
@@ -760,7 +761,7 @@ export default function NavbarClient({
                       onClick={() => setIsOpen(false)}
                       className="navbar-quote-button flex w-full min-h-[50px] items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-semibold text-white transition-all active:scale-[0.98]"
                     >
-                      {pathname === "/" ? "Get a quote" : "Get Instant Quote"}
+                      {studioNav ? "Get a quote" : "Get Instant Quote"}
                       <ArrowUpRight className="h-4 w-4" />
                     </Link>
 
