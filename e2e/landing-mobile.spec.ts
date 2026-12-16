@@ -62,7 +62,15 @@ test.describe("Flux3D homepage", () => {
   }) => {
     const assembly = page.getByRole("img", { name: /Full-size Bambu Lab A1/ });
     const story = page.locator(".printer-story");
-    if (await story.evaluate((node) => node.hasAttribute("data-motion"))) {
+    const animated = await page.evaluate(
+      () =>
+        matchMedia(
+          "(min-height: 460px) and (prefers-reduced-motion: no-preference)",
+        ).matches,
+    );
+    if (animated) {
+      await expect(story).toHaveAttribute("data-motion", "");
+      await expect(assembly).not.toBeInViewport();
       await page.evaluate(() =>
         scrollTo({ top: innerHeight, behavior: "instant" }),
       );
@@ -79,6 +87,7 @@ test.describe("Flux3D homepage", () => {
     await expect(assembly).toBeInViewport();
     await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
     await expect(page.locator(".studio-plate")).toBeInViewport();
+    if (animated) await expect(assembly).not.toBeInViewport();
   });
 
   test("menu opens, closes with Escape, and links to services", async ({
@@ -132,7 +141,14 @@ test.describe("Flux3D homepage", () => {
   test("reduced motion uses stacked scenes and a still printing shot", async ({
     page,
   }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload();
+    await expect(page.locator(".studio-card-reveal").first()).toBeAttached();
     await expect(page.locator(".printer-story")).not.toHaveAttribute(
       "data-motion",
       "",
@@ -143,5 +159,8 @@ test.describe("Flux3D homepage", () => {
     await expect
       .poll(() => film.evaluate((node) => (node as HTMLVideoElement).paused))
       .toBe(true);
+    expect(errors.join("\n")).not.toMatch(
+      /hydrat|missing supabase publishable key/i,
+    );
   });
 });

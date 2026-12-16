@@ -276,8 +276,12 @@ export default async function RootLayout({
           measurementId={GOOGLE_ANALYTICS_ID}
           nonce={nonce}
         />
-        <Analytics />
-        <SpeedInsights />
+        {process.env.NODE_ENV === "production" && (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        )}
         <WebVitalsReporter />
       </body>
     </html>

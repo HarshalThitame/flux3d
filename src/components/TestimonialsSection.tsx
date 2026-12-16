@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import {
-  STUDIO_EASE,
   STUDIO_REVEAL_TRANSITION,
   STUDIO_REVEAL_VIEWPORT,
 } from "@/app/landing/studio-motion";
