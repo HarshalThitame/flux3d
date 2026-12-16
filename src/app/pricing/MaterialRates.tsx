@@ -7,7 +7,7 @@ import s from "./pricing.module.css";
 export type MaterialRate = {
   name: string;
   price_per_gram: number;
-  density: number;
+  density: number | null;
   machine_rate: number | null;
 };
 
@@ -38,7 +38,7 @@ export default function MaterialRates({
     <section id="material-rates" className={`premium-band ${s.rates}`}>
       <div className="studio-wrap">
         <ScrollReveal shift={-36}>
-          <p className="studio-label">Live rates / INR</p>
+          <p className="studio-label">Material rates / INR</p>
           <h2>Compare materials.</h2>
         </ScrollReveal>
         {materials.length ? (
@@ -75,7 +75,7 @@ export default function MaterialRates({
                 {materials.map((m) => (
                   <tr key={m.name}>
                     <th scope="row">{m.name}</th>
-                    <td>{m.density} g/cm³</td>
+                    <td>{m.density == null ? "—" : m.density + " g/cm³"}</td>
                     <td>
                       {m.machine_rate == null
                         ? "On request"
@@ -96,7 +96,33 @@ export default function MaterialRates({
                 Material guide <ArrowUpRight size={16} />
               </Link>
             </div>
-            {material.machine_rate != null && (
+            {material.machine_rate == null ? (
+              <div className={s.breakdown}>
+                <div>
+                  <h3>Printing with {material.name}?</h3>
+                  <p>
+                    {grams} g costs {price(plastic)} in material. Send your file
+                    and quantity for printer time and a full quote.
+                  </p>
+                  <Link className="studio-link" href="/contact">
+                    Request a {material.name} quote <ArrowUpRight size={16} />
+                  </Link>
+                </div>
+                <div className={s.options}>
+                  <select
+                    aria-label="Example material"
+                    value={selected}
+                    onChange={(e) => onSelect(Number(e.target.value))}
+                  >
+                    {materials.map((m, i) => (
+                      <option key={m.name} value={i}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            ) : (
               <ScrollReveal className={s.breakdown}>
                 <div>
                   <p className="studio-label">Worked example</p>

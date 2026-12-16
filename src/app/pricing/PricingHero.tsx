@@ -122,8 +122,15 @@ export default function PricingHero({
                   time and finish.
                 </p>
               )}
-              <Link href="/instant-quote">
-                Get a quote <ArrowUpRight size={18} />
+              <Link
+                href={
+                  material?.machine_rate == null ? "/contact" : "/instant-quote"
+                }
+              >
+                {material?.machine_rate == null
+                  ? "Request a quote"
+                  : "Get a quote"}{" "}
+                <ArrowUpRight size={18} />
               </Link>
             </div>
           </div>

@@ -14,6 +14,7 @@ import {
 import "../landing/printer-studio.css";
 import "../landing/studio-sections.css";
 import PricingHero from "./PricingHero";
+import BulkDiscounts from "./BulkDiscounts";
 import QuoteDrivers from "./QuoteDrivers";
 import type { MaterialRate } from "./MaterialRates";
 import FAQSection from "../landing/FAQSection";
@@ -51,6 +52,29 @@ export const metadata: Metadata = {
     description: pricingPageMeta.description,
   },
 };
+
+// A listed material can be priced by enquiry before it has a machine profile.
+const publishedRates = [
+  ["PLA", 3.4],
+  ["PETG", 4],
+  ["ABS", 6],
+  ["ASA", 7],
+  ["TPU", 7.5],
+] as const;
+
+function includeEnquiryRates(rows: MaterialRate[]): MaterialRate[] {
+  const remaining = new Map(
+    rows.map((row) => [row.name.trim().toUpperCase(), row]),
+  );
+  const primary = publishedRates.map(([name, price_per_gram]) => {
+    const configured = remaining.get(name);
+    remaining.delete(name);
+    return (
+      configured ?? { name, price_per_gram, density: null, machine_rate: null }
+    );
+  });
+  return [...primary, ...remaining.values()];
+}
 
 async function getMaterialRates(): Promise<MaterialRate[]> {
   try {
@@ -162,12 +186,13 @@ function buildPricingJsonLd(materials: MaterialRate[]) {
 export const dynamic = "force-dynamic";
 
 export default async function PricingPage() {
-  const [materials, settings, nonce] = await Promise.all([
+  const [rows, settings, nonce] = await Promise.all([
     getMaterialRates(),
     getSettings(),
     getCspNonce(),
   ]);
 
+  const materials = includeEnquiryRates(rows);
   return (
     <div className="public-shell studio-home">
       <Navbar transparent />
@@ -184,6 +209,9 @@ export default async function PricingPage() {
       />
       <main className="studio-sections">
         <PricingHero materials={materials} />
+        {settings.cartDiscountEnabled && (
+          <BulkDiscounts tiers={settings.cartDiscountTiers} />
+        )}
         <QuoteDrivers
           minimum={settings.minimumOrderValue}
           threshold={settings.deliveryChargeThreshold}
