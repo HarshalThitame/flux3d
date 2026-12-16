@@ -2,9 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef } from "react";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import "./printer-studio.css";
+import {
+  STUDIO_REVEAL_TRANSITION,
+  STUDIO_REVEAL_VIEWPORT,
+} from "./studio-motion";
 
 const services = [
   {
@@ -38,15 +43,14 @@ export default function HeroSection() {
   const story = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const quality = useRef<HTMLElement>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     const element = story.current;
     const film = video.current;
     const finalSection = quality.current;
     if (!element || !film || !finalSection) return;
-    const cinematicMotion = matchMedia(
-      "(min-height: 520px) and (prefers-reduced-motion: no-preference)",
-    );
+    const cinematicMotion = matchMedia("(min-height: 460px)");
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     let filmVisible = false;
@@ -55,8 +59,7 @@ export default function HeroSection() {
       frame = 0;
       if (!element || !finalSection || !cinematicMotion.matches) return;
       const bounds = element.getBoundingClientRect();
-      const height = window.innerHeight;
-      if (bounds.bottom < -height || bounds.top > height) return;
+      const height = Math.max(1, window.innerHeight);
       const progress = (54 - bounds.top) / height;
       element.style.setProperty("--exit", String(ramp(progress, 0.08, 0.82)));
       element.style.setProperty(
@@ -83,26 +86,30 @@ export default function HeroSection() {
     function configure() {
       if (!element) return;
       element.toggleAttribute("data-motion", cinematicMotion.matches);
+      element.toggleAttribute("data-reduced-motion", reducedMotion.matches);
       draw();
       updatePlayback();
     }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        filmVisible = entry.isIntersecting;
-        updatePlayback();
-      },
-      { threshold: 0.45 },
-    );
-    observer.observe(film);
+    const observer =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver(
+            ([entry]) => {
+              filmVisible = entry.isIntersecting;
+              updatePlayback();
+            },
+            { threshold: 0.45 },
+          );
+    observer?.observe(film);
     cinematicMotion.addEventListener("change", configure);
-    reducedMotion.addEventListener("change", updatePlayback);
+    reducedMotion.addEventListener("change", configure);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     configure();
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       cinematicMotion.removeEventListener("change", configure);
-      reducedMotion.removeEventListener("change", updatePlayback);
+      reducedMotion.removeEventListener("change", configure);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       cancelAnimationFrame(frame);
@@ -111,11 +118,6 @@ export default function HeroSection() {
 
   return (
     <div ref={story} className="printer-story">
-      <div className="studio-tab-rail">
-        <Link className="studio-tab" href="/instant-quote">
-          Get a quote <ArrowUpRight size={15} />
-        </Link>
-      </div>
       <div className="studio-runway">
         <div className="studio-stage">
           <section className="studio-outcome" aria-labelledby="outcome-title">
@@ -163,7 +165,17 @@ export default function HeroSection() {
           id="services"
           aria-labelledby="studio-services-title"
         >
-          <div className="studio-intro">
+          <motion.div
+            className="studio-intro"
+            initial={
+              prefersReducedMotion
+                ? { opacity: 0, y: 0 }
+                : { opacity: 0, y: 28 }
+            }
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={STUDIO_REVEAL_VIEWPORT}
+            transition={STUDIO_REVEAL_TRANSITION}
+          >
             <h2 id="studio-services-title">
               Everything your 3D project needs.
               <br />
@@ -178,27 +190,39 @@ export default function HeroSection() {
                 Our services <ArrowUpRight size={15} />
               </Link>
             </div>
-          </div>
+          </motion.div>
           <div className="studio-cards">
-            {services.map((service) => (
-              <Link
+            {services.map((service, index) => (
+              <motion.div
                 key={service.image}
-                href={service.href}
-                className="studio-card"
+                className="studio-card-reveal"
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 0, y: 0 }
+                    : { opacity: 0, y: 26 }
+                }
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={STUDIO_REVEAL_VIEWPORT}
+                transition={{
+                  ...STUDIO_REVEAL_TRANSITION,
+                  delay: index * 0.09,
+                }}
               >
-                <div className="studio-symbol">
-                  <Image
-                    src={`/studio/${service.image}.webp`}
-                    alt=""
-                    width={200}
-                    height={160}
-                    sizes="160px"
-                  />
-                </div>
-                <h3>{service.title}</h3>
-                <p>{service.description}</p>
-                <ArrowUpRight aria-hidden="true" size={18} />
-              </Link>
+                <Link href={service.href} className="studio-card">
+                  <div className="studio-symbol">
+                    <Image
+                      src={`/studio/${service.image}.webp`}
+                      alt=""
+                      width={200}
+                      height={160}
+                      sizes="160px"
+                    />
+                  </div>
+                  <h3>{service.title}</h3>
+                  <p>{service.description}</p>
+                  <ArrowUpRight aria-hidden="true" size={18} />
+                </Link>
+              </motion.div>
             ))}
           </div>
         </section>
@@ -208,7 +232,15 @@ export default function HeroSection() {
         className="studio-quality"
         aria-labelledby="studio-quality-title"
       >
-        <div className="studio-quality-copy">
+        <motion.div
+          className="studio-quality-copy"
+          initial={
+            prefersReducedMotion ? { opacity: 0, y: 0 } : { opacity: 0, y: 28 }
+          }
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={STUDIO_REVEAL_VIEWPORT}
+          transition={STUDIO_REVEAL_TRANSITION}
+        >
           <h2 id="studio-quality-title">
             <span>Precision &amp;</span>
             <br />
@@ -225,8 +257,15 @@ export default function HeroSection() {
               Quote your print <ArrowUpRight size={15} />
             </Link>
           </div>
-        </div>
-        <figure>
+        </motion.div>
+        <motion.figure
+          initial={
+            prefersReducedMotion ? { opacity: 0, y: 0 } : { opacity: 0, y: 28 }
+          }
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={STUDIO_REVEAL_VIEWPORT}
+          transition={{ ...STUDIO_REVEAL_TRANSITION, delay: 0.08 }}
+        >
           <video
             ref={video}
             muted
@@ -241,7 +280,7 @@ export default function HeroSection() {
           <figcaption>
             Bambu Lab A1 <span>/</span> Multi-colour printing
           </figcaption>
-        </figure>
+        </motion.figure>
       </section>
     </div>
   );

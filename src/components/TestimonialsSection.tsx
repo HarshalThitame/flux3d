@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+import {
+  STUDIO_EASE,
+  STUDIO_REVEAL_TRANSITION,
+  STUDIO_REVEAL_VIEWPORT,
+} from "@/app/landing/studio-motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -31,14 +36,12 @@ type TestimonialsResponse = {
 };
 
 const GRADIENTS = [
-  "from-[#5b21b6] to-[#7c3aed]",
-  "from-[#1e3a8a] to-[#2563eb]",
-  "from-[#9f1239] to-[#db2777]",
-  "from-[#92400e] to-[#d97706]",
-  "from-[#065f46] to-[#0f766e]",
+  "from-[#76613d] to-[#c9a962]",
+  "from-[#4e4c45] to-[#9d8f6b]",
+  "from-[#59483f] to-[#b18e63]",
+  "from-[#665a48] to-[#c8b58b]",
+  "from-[#383a37] to-[#87816e]",
 ];
-
-const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 function avatarGradient(name: string | null): string {
   if (!name) return GRADIENTS[0];
@@ -76,7 +79,7 @@ function StarRow({
         <Star
           key={star}
           aria-hidden
-          className={`h-4 w-4 ${star <= rating ? "fill-[#D4AF37] text-[#D4AF37]" : "fill-white/15 text-white/15"}`}
+          className={`h-4 w-4 ${star <= rating ? "fill-[#C9A962] text-[#C9A962]" : "fill-white/15 text-white/15"}`}
         />
       ))}
     </div>
@@ -101,15 +104,15 @@ function CustomerIdentity({
         {initials(testimonial.customer_name)}
       </div>
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-white">{name}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-300">
+        <p className="truncate text-sm font-semibold text-[#f3efe5]">{name}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-300">
           {testimonial.is_verified_purchase ? (
-            <span className="inline-flex items-center gap-1 font-medium text-[#f5d061]">
+            <span className="inline-flex items-center gap-1 font-medium text-[#e4cf96]">
               <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
               Verified client
             </span>
           ) : null}
-          <span className="text-slate-400">
+          <span className="text-stone-400">
             {orderTypeLabel(testimonial.order_type)}
           </span>
         </div>
@@ -125,24 +128,26 @@ function ReviewCard({
   testimonial: Testimonial;
   index: number;
 }) {
+  const prefersReducedMotion = useReducedMotion();
   const reviewText =
     testimonial.body || testimonial.title || "A trusted FLUX3D client.";
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 18 }}
+      initial={
+        prefersReducedMotion ? { opacity: 0, y: 0 } : { opacity: 0, y: 26 }
+      }
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.25 }}
+      viewport={STUDIO_REVEAL_VIEWPORT}
       transition={{
-        duration: 0.45,
-        ease: EASE_OUT,
+        ...STUDIO_REVEAL_TRANSITION,
         delay: Math.min(index * 0.06, 0.18),
       }}
-      className="group flex min-h-[274px] w-[min(82vw,350px)] shrink-0 snap-start flex-col rounded-[1.5rem] border border-white/10 bg-white/[0.055] p-5 shadow-[0_16px_42px_rgba(0,0,0,0.12)] transition duration-300 hover:-translate-y-1 hover:border-[#D4AF37]/35 hover:bg-white/[0.08] sm:w-[350px]"
+      className="group flex min-h-[274px] w-[min(82vw,350px)] shrink-0 snap-start flex-col rounded-[1.5rem] border border-white/10 bg-[#f3efe5]/[0.045] p-5 shadow-[0_16px_42px_rgba(0,0,0,0.12)] transition duration-300 hover:-translate-y-1 hover:border-[#C9A962]/45 hover:bg-[#f3efe5]/[0.075] sm:w-[350px]"
     >
       <div className="flex items-center justify-between gap-4">
         <StarRow rating={testimonial.rating} />
-        <span className="rounded-full border border-white/10 bg-white/[0.055] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.13em] text-slate-300">
+        <span className="rounded-full border border-white/10 bg-white/[0.055] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.13em] text-stone-300">
           {orderTypeLabel(testimonial.order_type)}
         </span>
       </div>
@@ -152,7 +157,7 @@ function ReviewCard({
         </h3>
       ) : null}
       <p
-        className={`text-sm leading-6 text-slate-300 ${testimonial.title ? "mt-2" : "mt-5"}`}
+        className={`text-sm leading-6 text-stone-300 ${testimonial.title ? "mt-2" : "mt-5"}`}
       >
         &ldquo;{reviewText}&rdquo;
       </p>
@@ -166,7 +171,7 @@ function ReviewCard({
 function TestimonialSkeleton() {
   return (
     <section
-      className="bg-[#0b1020] py-20 sm:py-24"
+      className="bg-[#101111] py-20 sm:py-24"
       aria-label="Customer testimonials"
       aria-busy="true"
     >
@@ -188,6 +193,7 @@ export default function TestimonialsSection() {
   const [avgRating, setAvgRating] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const railRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -232,61 +238,65 @@ export default function TestimonialsSection() {
 
   return (
     <section
-      className="relative isolate overflow-hidden bg-[#0b1020] py-20 text-white sm:py-24"
+      className="studio-testimonials relative isolate overflow-hidden bg-[#101111] py-20 text-[#f3efe5] sm:py-24"
       aria-labelledby="testimonials-heading"
     >
       <div
         className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
         aria-hidden
       >
-        <div className="absolute -left-32 top-10 h-80 w-80 rounded-full bg-violet-600/20 blur-3xl" />
+        <div className="absolute -left-32 top-10 h-80 w-80 rounded-full bg-[#C9A962]/10 blur-3xl" />
         <div className="absolute -right-24 bottom-0 h-96 w-96 rounded-full bg-[#d4af37]/10 blur-3xl" />
         <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:36px_36px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
       </div>
 
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
-        <div className="flex flex-col gap-8 border-b border-white/10 pb-10 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-8 border-b border-[#f3efe5]/12 pb-10 lg:flex-row lg:items-end lg:justify-between">
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={
+              prefersReducedMotion
+                ? { opacity: 0, y: 0 }
+                : { opacity: 0, y: 28 }
+            }
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.5, ease: EASE_OUT }}
+            viewport={STUDIO_REVEAL_VIEWPORT}
+            transition={STUDIO_REVEAL_TRANSITION}
             className="max-w-2xl"
           >
-            <p className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#f5d061]">
+            <p className="inline-flex items-center gap-2 rounded-full border border-[#C9A962]/35 bg-[#C9A962]/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#e4cf96]">
               <Sparkles className="h-3.5 w-3.5" aria-hidden />
               Client outcomes
             </p>
             <h2
               id="testimonials-heading"
-              className="mt-5 max-w-xl font-[var(--lux-font-display,Georgia,serif)] text-4xl font-medium leading-[1.08] tracking-[-0.035em] text-white sm:text-5xl"
+              className="mt-5 max-w-xl font-[var(--font-space),Arial,sans-serif] text-4xl font-semibold uppercase leading-[0.98] tracking-[-0.065em] text-[#f3efe5] sm:text-5xl"
             >
               Trusted for work that needs to be right.
             </h2>
-            <p className="mt-5 max-w-xl text-base leading-7 text-slate-300 sm:text-lg">
+            <p className="mt-5 max-w-xl text-base leading-7 text-stone-300 sm:text-lg">
               A closer look at the makers, teams, and businesses who choose
               FLUX3D for dependable execution and thoughtful support.
             </p>
           </motion.div>
 
-          <div className="grid grid-cols-2 divide-x divide-white/10 self-start rounded-2xl border border-white/10 bg-white/[0.045] px-2 py-3 sm:self-auto">
+          <div className="grid grid-cols-2 divide-x divide-white/10 self-start rounded-2xl border border-white/10 bg-[#f3efe5]/[0.045] px-2 py-3 sm:self-auto">
             <div className="px-4 sm:px-6">
-              <div className="flex items-center gap-1.5 text-lg font-semibold text-white">
+              <div className="flex items-center gap-1.5 text-lg font-semibold text-[#f3efe5]">
                 <Star
-                  className="h-4 w-4 fill-[#D4AF37] text-[#D4AF37]"
+                  className="h-4 w-4 fill-[#C9A962] text-[#C9A962]"
                   aria-hidden
                 />
                 {avgRating.toFixed(1)}
               </div>
-              <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400">
+              <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.12em] text-stone-400">
                 Average rating
               </p>
             </div>
             <div className="px-4 sm:px-6">
-              <p className="text-lg font-semibold text-white">
+              <p className="text-lg font-semibold text-[#f3efe5]">
                 {visibleCount.toLocaleString("en-IN")}+
               </p>
-              <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400">
+              <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.12em] text-stone-400">
                 Client reviews
               </p>
             </div>
@@ -295,34 +305,38 @@ export default function TestimonialsSection() {
 
         <div className="mt-10 grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.04fr)_minmax(360px,0.96fr)]">
           <motion.article
-            initial={{ opacity: 0, x: -18 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: 0.55, ease: EASE_OUT }}
-            className="relative overflow-hidden rounded-[2rem] border border-[#D4AF37]/30 bg-[linear-gradient(135deg,#191333_0%,#11182b_55%,#182134_100%)] p-7 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-9"
+            initial={
+              prefersReducedMotion
+                ? { opacity: 0, y: 0 }
+                : { opacity: 0, y: 28 }
+            }
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={STUDIO_REVEAL_VIEWPORT}
+            transition={STUDIO_REVEAL_TRANSITION}
+            className="relative overflow-hidden rounded-[1.25rem] border border-[#C9A962]/30 bg-[linear-gradient(135deg,#20211f_0%,#151615_58%,#25231e_100%)] p-7 shadow-[0_24px_80px_rgba(0,0,0,0.28)] sm:p-9"
           >
             <div
-              className="absolute right-5 top-4 font-serif text-[8rem] leading-none text-[#D4AF37]/10"
+              className="absolute right-5 top-4 font-serif text-[8rem] leading-none text-[#C9A962]/10"
               aria-hidden
             >
               &ldquo;
             </div>
             <div className="relative flex h-full flex-col">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/25 bg-[#D4AF37]/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[#f5d061]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A962]/25 bg-[#C9A962]/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[#e4cf96]">
                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
                   Featured client story
                 </span>
                 <StarRow rating={featured.rating} />
               </div>
-              <Quote className="mt-8 h-8 w-8 text-[#D4AF37]" aria-hidden />
+              <Quote className="mt-8 h-8 w-8 text-[#C9A962]" aria-hidden />
               {featured.title ? (
-                <h3 className="mt-5 text-xl font-semibold text-white sm:text-2xl">
+                <h3 className="mt-5 text-xl font-semibold text-[#f3efe5] sm:text-2xl">
                   {featured.title}
                 </h3>
               ) : null}
               <blockquote
-                className={`max-w-2xl text-xl leading-8 text-slate-100 sm:text-2xl sm:leading-9 ${featured.title ? "mt-3" : "mt-5"}`}
+                className={`max-w-2xl text-xl leading-8 text-[#f3efe5] sm:text-2xl sm:leading-9 ${featured.title ? "mt-3" : "mt-5"}`}
               >
                 &ldquo;
                 {featured.body ||
@@ -330,23 +344,27 @@ export default function TestimonialsSection() {
                   "FLUX3D delivers with care, clarity, and precision."}
                 &rdquo;
               </blockquote>
-              <div className="mt-9 border-t border-white/10 pt-5">
+              <div className="mt-9 border-t border-[#f3efe5]/12 pt-5">
                 <CustomerIdentity testimonial={featured} />
               </div>
             </div>
           </motion.article>
 
           <motion.div
-            initial={{ opacity: 0, x: 18 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: 0.55, ease: EASE_OUT, delay: 0.08 }}
-            className="rounded-[2rem] border border-white/10 bg-white/[0.045] p-7 sm:p-9"
+            initial={
+              prefersReducedMotion
+                ? { opacity: 0, y: 0 }
+                : { opacity: 0, y: 28 }
+            }
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={STUDIO_REVEAL_VIEWPORT}
+            transition={{ ...STUDIO_REVEAL_TRANSITION, delay: 0.08 }}
+            className="rounded-[1.25rem] border border-white/10 bg-[#f3efe5]/[0.045] p-7 sm:p-9"
           >
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#f5d061]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#e4cf96]">
               The FLUX3D standard
             </p>
-            <h3 className="mt-4 max-w-md text-2xl font-semibold leading-tight text-white">
+            <h3 className="mt-4 max-w-md text-2xl font-semibold leading-tight text-[#f3efe5]">
               A premium experience from first file to final delivery.
             </h3>
             <div className="mt-8 space-y-5">
@@ -364,19 +382,33 @@ export default function TestimonialsSection() {
                   "A dedicated team stays close to the outcome.",
                 ],
               ].map(([heading, detail], index) => (
-                <div key={heading} className="flex gap-4">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 text-xs font-semibold text-[#f5d061]">
+                <motion.div
+                  key={heading}
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 0, y: 0 }
+                      : { opacity: 0, y: 20 }
+                  }
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={STUDIO_REVEAL_VIEWPORT}
+                  transition={{
+                    ...STUDIO_REVEAL_TRANSITION,
+                    delay: index * 0.06,
+                  }}
+                  className="flex gap-4"
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#C9A962]/35 bg-[#C9A962]/10 text-xs font-semibold text-[#e4cf96]">
                     0{index + 1}
                   </span>
                   <div>
                     <h4 className="text-sm font-semibold text-white">
                       {heading}
                     </h4>
-                    <p className="mt-1 text-sm leading-6 text-slate-300">
+                    <p className="mt-1 text-sm leading-6 text-stone-300">
                       {detail}
                     </p>
                   </div>
-                </div>
+                </motion.div>
               ))}
             </div>
           </motion.div>
@@ -384,12 +416,22 @@ export default function TestimonialsSection() {
 
         {railTestimonials.length > 1 ? (
           <div className="mt-12">
-            <div className="mb-5 flex items-center justify-between gap-4">
+            <motion.div
+              initial={
+                prefersReducedMotion
+                  ? { opacity: 0, y: 0 }
+                  : { opacity: 0, y: 24 }
+              }
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={STUDIO_REVEAL_VIEWPORT}
+              transition={STUDIO_REVEAL_TRANSITION}
+              className="mb-5 flex items-center justify-between gap-4"
+            >
               <div>
                 <p className="text-sm font-semibold text-white">
                   More client perspectives
                 </p>
-                <p className="mt-1 text-sm text-slate-400">
+                <p className="mt-1 text-sm text-stone-400">
                   Scroll to explore verified experiences.
                 </p>
               </div>
@@ -397,7 +439,7 @@ export default function TestimonialsSection() {
                 <button
                   type="button"
                   onClick={() => scrollRail("previous")}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white transition hover:border-[#D4AF37]/60 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f5d061]"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white transition hover:border-[#C9A962]/60 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e4cf96]"
                   aria-label="Show previous testimonials"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden />
@@ -405,16 +447,16 @@ export default function TestimonialsSection() {
                 <button
                   type="button"
                   onClick={() => scrollRail("next")}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white transition hover:border-[#D4AF37]/60 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f5d061]"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white transition hover:border-[#C9A962]/60 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e4cf96]"
                   aria-label="Show next testimonials"
                 >
                   <ArrowRight className="h-4 w-4" aria-hidden />
                 </button>
               </div>
-            </div>
+            </motion.div>
             <div
               ref={railRef}
-              className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-4 [scrollbar-color:rgba(212,175,55,0.55)_transparent] sm:-mx-8 sm:gap-5 sm:px-8 lg:-mx-10 lg:px-10"
+              className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-4 [scrollbar-color:rgba(201,169,98,0.55)_transparent] sm:-mx-8 sm:gap-5 sm:px-8 lg:-mx-10 lg:px-10"
               tabIndex={0}
               aria-label="Additional customer testimonials"
             >

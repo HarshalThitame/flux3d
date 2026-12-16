@@ -3,8 +3,8 @@
 import dynamic from "next/dynamic";
 import { startTransition, useEffect, useRef, useState } from "react";
 import WhatsAppIcon from "@/components/ui/WhatsAppIcon";
-import FadeIn from "@/components/FadeIn";
 import { useBusinessSettings } from "@/lib/settings-context";
+import ScrollReveal from "./ScrollReveal";
 
 const ProblemSection = dynamic(() => import("./ProblemSection"), {
   ssr: false,
@@ -81,7 +81,7 @@ function LazySection({
       className={className}
       style={minHeight ? { minHeight } : undefined}
     >
-      {mounted ? <FadeIn>{children}</FadeIn> : null}
+      {mounted ? <ScrollReveal>{children}</ScrollReveal> : null}
     </div>
   );
 }
