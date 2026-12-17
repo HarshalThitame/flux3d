@@ -1,0 +1,15 @@
+[Unit]
+Description=Flux3D private Supabase slice relay
+After=flux3d-slicer.service
+Requires=flux3d-slicer.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/flux3d
+ExecStart=/usr/bin/node --env-file=.env.local --env-file=%h/.config/flux3d/studio.env services/quote-worker/studio/pull.mjs
+Restart=on-failure
+RestartSec=30
+UMask=0077
+
+[Install]
+WantedBy=default.target

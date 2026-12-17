@@ -53,12 +53,13 @@ export async function fetchMaterialForQuote(
     return null;
   }
 
-  if (!data) return null;
+  if (!data || data.stock === "Paused" || !(Number(data.price_per_gram) > 0))
+    return null;
 
   const row = data as Record<string, unknown>;
   const colors = Array.isArray(row.colors)
     ? (row.colors as Array<{ name?: string; hex?: string }>).map((c) => ({
-        name: c.name ?? "Default",
+        name: typeof c === "string" ? c : (c.name ?? "Default"),
       }))
     : [];
 

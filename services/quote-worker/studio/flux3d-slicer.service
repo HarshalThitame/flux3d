@@ -1,0 +1,18 @@
+[Unit]
+Description=Flux3D local STL slicing studio
+
+[Service]
+Type=simple
+WorkingDirectory=%h/flux3d
+ExecStart=/usr/bin/node services/quote-worker/studio/server.mjs
+Restart=on-failure
+RestartSec=5
+UMask=0077
+MemoryMax=3G
+TasksMax=160
+CPUQuota=300%
+KillMode=control-group
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

@@ -124,7 +124,9 @@ export default function PricingHero({
               )}
               <Link
                 href={
-                  material?.machine_rate == null ? "/contact" : "/instant-quote"
+                  material?.machine_rate == null
+                    ? "/contact"
+                    : `/instant-quote?material=${encodeURIComponent(material.id)}`
                 }
               >
                 {material?.machine_rate == null

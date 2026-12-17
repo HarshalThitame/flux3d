@@ -1,0 +1,78 @@
+// The local SQLite queue serializes all Bambu jobs, including remote ones.
+import { createClient } from "@supabase/supabase-js";
+import { setTimeout as wait } from "node:timers/promises";
+import { relay } from "../../../src/lib/quote/studio-relay.mjs";
+const env = process.env;
+const supabase = createClient(
+  env.NEXT_PUBLIC_SUPABASE_URL,
+  env.SUPABASE_SERVICE_ROLE_KEY,
+  { auth: { persistSession: false, autoRefreshToken: false } },
+);
+const queue = relay(supabase.storage, env.FLUX_STUDIO_KEY);
+const origin = "http://127.0.0.1:8791";
+async function execute(params, bytes) {
+  const req = await fetch(origin + "/slice?" + new URLSearchParams(params), {
+    method: "POST",
+    headers: { origin, "content-type": "application/octet-stream" },
+    body: bytes,
+  });
+  if (req.status === 429) throw Error("Busy");
+  if (!req.ok) return { state: "failed" };
+  const { id } = await req.json();
+  for (let i = 0; i < 900; i++) {
+    await wait(1000);
+    const res = await fetch(origin + "/slice/" + id);
+    if (!res.ok) throw Error("Worker unavailable");
+    const answer = await res.json();
+    if (["ready", "failed"].includes(answer.state)) return answer;
+  }
+  throw Error("Timed out");
+}
+if (process.argv.includes("--test")) {
+  const { BoxGeometry, Mesh } = await import("three");
+  const { STLExporter } =
+    await import("three/examples/jsm/exporters/STLExporter.js");
+  const mesh = new Mesh(new BoxGeometry(20, 20, 20));
+  const bytes = Buffer.from(
+    new STLExporter().parse(mesh, { binary: true }).buffer,
+  );
+  const id = await queue.enqueue(
+    {
+      printer: "A1",
+      material: "PLA Matte",
+      layer: "0.20",
+      pattern: "grid",
+      support: "tree",
+      walls: "2",
+      brim: "auto",
+      infill: "15",
+    },
+    bytes,
+  );
+  try {
+    await queue.pull(execute);
+    const answer = await queue.result(id);
+    if (answer.state !== "ready" || answer.result.layers !== 100)
+      throw Error("Test failed");
+    console.log(
+      "Private storage → local Bambu → private result",
+      answer.result,
+    );
+  } finally {
+    for (const kind of ["in", "out"]) {
+      if ((await queue.list(kind, id)).length) await queue.remove(kind, id);
+      if ((await queue.list(kind, id)).length)
+        throw Error("Test cleanup failed");
+    }
+    console.log("Test objects removed");
+  }
+} else {
+  while (true) {
+    try {
+      if (await queue.pull(execute)) continue;
+    } catch {
+      console.error("Relay unavailable. Pending jobs will retry.");
+    }
+    await wait(30000);
+  }
+}

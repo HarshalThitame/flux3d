@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Flux3D · Print studio</title>
+    <style>
+      STYLES
+    </style>
+  </head>
+  <body>
+    <header>
+      <a
+        href="https://flux3d.in/"
+        target="_blank"
+        rel="noopener"
+        class="wordmark"
+        >Flux3D</a
+      ><small>Preview</small><b></b>
+      <nav class="site" aria-label="Flux3D">
+        <a href="https://flux3d.in/" target="_blank" rel="noopener">Home</a
+        ><a href="https://flux3d.in/services" target="_blank" rel="noopener"
+          >Services</a
+        ><a href="https://flux3d.in/3d-shop" target="_blank" rel="noopener"
+          >3D Shop</a
+        ><a href="https://flux3d.in/pricing" target="_blank" rel="noopener"
+          >Pricing</a
+        ><a href="https://flux3d.in/materials" target="_blank" rel="noopener"
+          >Materials</a
+        ><a href="https://flux3d.in/gallery" target="_blank" rel="noopener"
+          >Gallery</a
+        ><a href="https://flux3d.in/blog" target="_blank" rel="noopener"
+          >Blog</a
+        >
+      </nav>
+      <b></b
+      ><button id="help" aria-label="Help">@CircleHelp <em>Help</em></button
+      ><button id="saved" aria-label="Saved quotes">
+        @Bookmark <em>Saved quotes</em>
+      </button>
+    </header>
+    <main>
+      <section id="stage">
+        <div class="file">
+          <button id="upload" title="Change STL file">
+            @Upload <span>Open STL</span>
+            <strong id="filename">Helix vase.stl</strong>@ChevronDown</button
+          ><span id="fit"></span>
+        </div>
+        <input type="file" multiple id="picker" accept=".stl" hidden />
+        <div id="view"></div>
+        <button id="pickHint" hidden>Tap a flat outer face · Cancel</button>
+        <button id="paths" hidden>Supports</button
+        ><button id="full" title="Expand viewer">@Expand</button>
+        <div class="hud">
+          <div id="dims"></div>
+          <div id="tools">
+            <button id="home" title="Reset view">@Scan</button
+            ><button id="top" title="Top view">@Box</button><i></i
+            ><button id="minus" title="Zoom out">@Minus</button
+            ><button id="plus" title="Zoom in">@Plus</button><i></i
+            ><button id="rotate" title="Spin model">@Rotate3d</button
+            ><button id="orient" title="Orientation">@Move3d</button
+            ><button id="resize" title="Scale model">@Scaling</button>
+          </div>
+        </div>
+      </section>
+      <div class="bedPicker">
+        <div id="machines" role="group" aria-label="Select Bambu Lab printer">
+          <button value="A1">A1</button><button value="A2L">A2L</button
+          ><button value="X1C">X1C</button>
+        </div>
+        <div>
+          <strong id="machineName"></strong>
+          <p id="volume"></p>
+        </div>
+      </div>
+      <nav id="mobile">
+        <button class="active">01 Price</button><button>02 Finish</button
+        ><button>03 Tune</button>
+      </nav>
+      <article id="purpose">
+        <div class="eyebrow">01 &nbsp; / &nbsp; Pricing</div>
+        <h1 id="estimate">₹ —</h1>
+        <div id="rateSummary"></div>
+        <button id="rates">@RefreshCw Refresh materials</button>
+        <div class="priceLine">
+          Filament <b></b><strong id="grams">—</strong>
+        </div>
+        <div class="priceLine">
+          Machine time <b></b><strong id="hours">—</strong>
+        </div>
+        <div class="priceLine">
+          Project total <b></b><strong id="total">—</strong>
+        </div>
+        <p id="advice"></p>
+        <div class="projectHead">
+          Build plates <b></b><button id="newPlate">@Plus Plate</button>
+        </div>
+        <div id="plates"></div>
+        <div id="objects"></div>
+        <div class="actions">
+          <button id="add">@Plus STL</button
+          ><button id="auto">@WandSparkles Auto orient</button>
+        </div>
+        <button id="all">Slice all plates @Layers</button>
+        <button class="next">Choose finish @ArrowRight</button>
+      </article>
+      <aside id="settings">
+        <div id="heading">
+          <div class="eyebrow">02 &nbsp; / &nbsp; Finish</div>
+          <b></b><button id="reset">@RotateCcw Reset</button>
+        </div>
+        <div id="scroll">
+          <div id="basic">
+            <label for="mat">Material</label>
+            <div class="select">
+              @Spool<select id="mat" disabled>
+                <option value="">Loading materials…</option></select
+              >@ChevronDown
+            </div>
+            <p id="materialNote"></p>
+            <label>Colour <b></b><span id="colour"></span></label>
+            <div id="swatches"></div>
+            <label>Surface detail <b></b><span id="height"></span></label>
+            <div id="levels"></div>
+            <p id="quality"></p>
+          </div>
+          <label
+            >Supports<b></b
+            ><select id="supports">
+              <option value="auto">On · Auto</option>
+              <option value="off">Off</option>
+              <option value="normal">Normal</option>
+              <option value="tree">Tree</option>
+            </select></label
+          >
+          <p id="warning" role="alert" hidden></p>
+          <div id="tabs">
+            <button class="active">
+              @SlidersHorizontal <span>Advanced settings</span> @ChevronDown
+            </button>
+          </div>
+          <div id="advanced" hidden>
+            <label for="density"
+              >Infill density<b></b><span id="percent">15%</span></label
+            ><input
+              type="range"
+              min="5"
+              step="5"
+              max="95"
+              value="15"
+              id="density"
+            />
+          </div>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      <b></b>
+      <i></i
+      ><button id="breakdown">
+        <div>
+          <p>Pricing</p>
+          <strong id="price" aria-live="polite"></strong>
+        </div>
+        @ChevronUp</button
+      ><button id="action"></button>
+    </footer>
+    <dialog>
+      <button id="close" aria-label="Close">×</button>
+      <h2></h2>
+      <div id="body"></div>
+    </dialog>
+    <script>
+      SCRIPT;
+    </script>
+  </body>
+</html>

@@ -6,20 +6,20 @@ import "../landing/studio-sections.css";
 import FAQSection from "../landing/FAQSection";
 import FinalCTASection from "../landing/FinalCTASection";
 import FooterSection from "../landing/FooterSection";
-import { getMaterialRates, includeEnquiryRates } from "../pricing/rates";
+import { getMaterialRates } from "../pricing/rates";
 import MaterialsPageClient from "./MaterialsPageClient";
 
 export const metadata: Metadata = {
   title: { absolute: "3D Printing Materials & Filament Prices | Flux3D" },
   description:
-    "Compare PLA, PLA+, PETG, Silk PLA, ABS, ASA and TPU by use, finish and cost per gram. Estimate the material cost of your 3D print.",
+    "Compare available filaments by use, finish and cost per gram. Estimate the material cost of your 3D print.",
   alternates: { canonical: "/materials" },
 };
 
 const questions = [
   {
     q: "Which filament should I start with?",
-    a: "For an indoor model, start with PLA. For a part you’ll handle often, consider PLA+ or PETG. Tell us if the part needs to bend, sit in the sun or fit another component.",
+    a: "For an indoor model, start with PLA. For a part you’ll handle often, consider PETG. Tell us if the part needs to bend, sit in the sun or fit another component.",
   },
   {
     q: "Can I request a brand or colour?",
@@ -31,7 +31,7 @@ const questions = [
   },
   {
     q: "What does the price per gram cover?",
-    a: "It covers the base material. Printer time, print settings, finishing, order minimums and delivery can change the final amount. Ask us about enquiry materials before placing an order.",
+    a: "It covers the base material. Printer time, print settings, finishing, order minimums and delivery can change the final amount.",
   },
   {
     q: "Can you improve the surface finish?",
@@ -45,7 +45,7 @@ export default async function MaterialsPage() {
     <div className="public-shell studio-home">
       <Navbar transparent />
       <main className="studio-sections">
-        <MaterialsPageClient rates={includeEnquiryRates(rows)} />
+        <MaterialsPageClient rates={rows} />
         <FAQSection questions={questions} />
         <FinalCTASection quote />
       </main>

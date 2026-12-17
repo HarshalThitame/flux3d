@@ -109,7 +109,7 @@ export default function InstantQuoteWorkspace({
         <div className="mx-auto max-w-[1100px]">
           <EmptyState
             title="No materials available"
-            description="The admin catalog is empty right now, so ordering is disabled until a material is added in the admin panel."
+            description="Material prices are unavailable right now. Please try again shortly."
           />
         </div>
       </div>
@@ -237,10 +237,14 @@ function CartEnabledWorkspace({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [selectedModel, setSelectedModel] = useState<ParsedModel | null>(null);
   const [analysis, setAnalysis] = useState<QuoteAnalysisResponse | null>(null);
-  const [geometryAnalysisId, setGeometryAnalysisId] = useState<string | null>(null);
+  const [geometryAnalysisId, setGeometryAnalysisId] = useState<string | null>(
+    null,
+  );
   const [activeAnalysisId, setActiveAnalysisId] = useState<string | null>(null);
   const [unitConfirmed, setUnitConfirmed] = useState(false);
-  const [unitChoice, setUnitChoice] = useState<"mm" | "cm" | "m" | "in" | "ft">("mm");
+  const [unitChoice, setUnitChoice] = useState<"mm" | "cm" | "m" | "in" | "ft">(
+    "mm",
+  );
   const defaultConfig: QuoteConfig = {
     materialId: defaultMaterial.id,
     color: defaultMaterial.colors[0]?.name ?? "Default",
@@ -258,7 +262,10 @@ function CartEnabledWorkspace({
     );
     return {
       ...savedConfig,
-      scalePercent: normalizeQuoteScale(savedConfig.scalePercent, pricingSettings),
+      scalePercent: normalizeQuoteScale(
+        savedConfig.scalePercent,
+        pricingSettings,
+      ),
     };
   });
   const [uploadState, setUploadState] =
@@ -302,9 +309,12 @@ function CartEnabledWorkspace({
 
     const poll = async () => {
       try {
-        const response = await fetch(`/api/quote/analyses/${activeAnalysisId}`, {
-          cache: "no-store",
-        });
+        const response = await fetch(
+          `/api/quote/analyses/${activeAnalysisId}`,
+          {
+            cache: "no-store",
+          },
+        );
         if (!response.ok) throw new Error("Could not load analysis status.");
         const next = (await response.json()) as QuoteAnalysisResponse;
         if (cancelled) return;
@@ -374,7 +384,8 @@ function CartEnabledWorkspace({
         configuredSignatureRef.current = null;
         setToast({
           type: "error",
-          message: error instanceof Error ? error.message : "Could not queue slicing.",
+          message:
+            error instanceof Error ? error.message : "Could not queue slicing.",
         });
       });
   }, [analysis, config, geometryAnalysisId, unitConfirmed]);
@@ -399,7 +410,9 @@ function CartEnabledWorkspace({
         error?: string;
       };
       if (!response.ok || !body.analysisId) {
-        throw new Error(body.error ?? "Could not apply the selected unit scale.");
+        throw new Error(
+          body.error ?? "Could not apply the selected unit scale.",
+        );
       }
       configuredSignatureRef.current = null;
       setUnitConfirmed(true);
@@ -446,13 +459,18 @@ function CartEnabledWorkspace({
     return {
       ...base,
       scalePercent: normalizeQuoteScale(config.scalePercent, pricingSettings),
-      scaleFactor: normalizeQuoteScale(config.scalePercent, pricingSettings) / 100,
+      scaleFactor:
+        normalizeQuoteScale(config.scalePercent, pricingSettings) / 100,
       materialWeightGrams:
         metrics?.finishedPartWeightGrams ?? base.materialWeightGrams,
       supportWeightGrams:
         metrics?.supportWeightGrams ?? base.supportWeightGrams,
-      estimatedMinutes: metrics ? metrics.elapsedSeconds / 60 : base.estimatedMinutes,
-      estimatedHours: metrics ? metrics.elapsedSeconds / 3600 : base.estimatedHours,
+      estimatedMinutes: metrics
+        ? metrics.elapsedSeconds / 60
+        : base.estimatedMinutes,
+      estimatedHours: metrics
+        ? metrics.elapsedSeconds / 3600
+        : base.estimatedHours,
       dimensionsMm: analysis.result.dimensionsMm,
       materialCost: breakdown.materialPaise / 100,
       machineCost: breakdown.machinePaise / 100,
@@ -507,11 +525,11 @@ function CartEnabledWorkspace({
     () =>
       Boolean(
         selectedModel &&
-          exceedsStandardQuoteBuildVolume(
-            selectedModel.dimensionsMm,
-            config,
-            pricingSettings,
-          ),
+        exceedsStandardQuoteBuildVolume(
+          selectedModel.dimensionsMm,
+          config,
+          pricingSettings,
+        ),
       ),
     [config, pricingSettings, selectedModel],
   );
@@ -697,7 +715,6 @@ function CartEnabledWorkspace({
             (progress) => setUploadState({ status: "uploading", progress }),
           );
           setUploadState(uploadResult);
-
         } else {
           setUploadState({
             status: "success",
@@ -880,7 +897,9 @@ function CartEnabledWorkspace({
       }
       setToast({
         type: "error",
-        message: user ? "Upload a supported model to calculate its estimate." : "Sign in to add an estimate to your cart.",
+        message: user
+          ? "Upload a supported model to calculate its estimate."
+          : "Sign in to add an estimate to your cart.",
       });
       return;
     }
@@ -919,7 +938,10 @@ function CartEnabledWorkspace({
             quantity: config.quantity,
             supports: config.supports,
             postProcessingLevel: config.postProcessingLevel,
-            scalePercent: normalizeQuoteScale(config.scalePercent, pricingSettings),
+            scalePercent: normalizeQuoteScale(
+              config.scalePercent,
+              pricingSettings,
+            ),
           },
           model: {
             fileName: selectedModel.fileName,
@@ -940,54 +962,59 @@ function CartEnabledWorkspace({
         pricing?: typeof preliminaryEstimate;
       };
       if (!response.ok || !result.quoteVersionId || !result.pricing) {
-        throw new Error(result.error ?? "Could not save the estimate for checkout.");
+        throw new Error(
+          result.error ?? "Could not save the estimate for checkout.",
+        );
       }
       const quoted = result.pricing;
       const cartItem: CartItem = {
-      id: initialQuoteId,
-      name: selectedModel?.fileName ?? "model",
-      quoteId: initialQuoteId,
-      quoteVersionId: result.quoteVersionId,
-      fileUrl: uploadState.path,
-      fileName: selectedModel?.fileName ?? "model",
-      material: selectedMaterial.name,
-      color: selectedColorName ?? "",
-      infill: config.infill,
-      layerHeight: config.layerHeight,
-      quantity: config.quantity,
-      supports: config.supports,
-      materialCost: quoted.materialCost,
-      machineCost: quoted.machineCost,
-      subtotal: quoted.subtotal,
-      postProcessingCharges: quoted.postProcessingCharges,
-      overheadPercentage: quoted.overheadPercentage,
-      overheadAmount: quoted.overheadAmount,
-      marginPercentage: quoted.marginPercentage,
-      marginAmount: quoted.marginAmount,
-      totalPrice: quoted.priceBeforeDiscount,
-      cartDiscountAmount: quoted.cartDiscountAmount,
-      cartDiscountPercent: quoted.cartDiscountPercent,
-      finalPrice: quoted.finalPrice,
-      deliveryCharge: quoted.deliveryCharge,
-      grandTotal: quoted.grandTotal,
-      price: quoted.finalPrice,
-      estimatedTime: quoted.estimatedHours,
-      weight: quoted.materialWeightGrams,
-      modelVolumeMm3: selectedModel?.volumeMm3 ?? 0,
-      difficultyFactor:
-        quoted.difficultyFactor ?? selectedMaterial.difficultyFactor,
-      dimensions: quoted.dimensionsMm,
-      config: {
-        materialId: selectedMaterial.id,
+        id: initialQuoteId,
+        name: selectedModel?.fileName ?? "model",
+        quoteId: initialQuoteId,
+        quoteVersionId: result.quoteVersionId,
+        fileUrl: uploadState.path,
+        fileName: selectedModel?.fileName ?? "model",
+        material: selectedMaterial.name,
         color: selectedColorName ?? "",
         infill: config.infill,
         layerHeight: config.layerHeight,
         quantity: config.quantity,
-        postProcessingLevel: config.postProcessingLevel,
         supports: config.supports,
-        scalePercent: normalizeQuoteScale(config.scalePercent, pricingSettings),
-      },
-      addedAt: new Date().toISOString(),
+        materialCost: quoted.materialCost,
+        machineCost: quoted.machineCost,
+        subtotal: quoted.subtotal,
+        postProcessingCharges: quoted.postProcessingCharges,
+        overheadPercentage: quoted.overheadPercentage,
+        overheadAmount: quoted.overheadAmount,
+        marginPercentage: quoted.marginPercentage,
+        marginAmount: quoted.marginAmount,
+        totalPrice: quoted.priceBeforeDiscount,
+        cartDiscountAmount: quoted.cartDiscountAmount,
+        cartDiscountPercent: quoted.cartDiscountPercent,
+        finalPrice: quoted.finalPrice,
+        deliveryCharge: quoted.deliveryCharge,
+        grandTotal: quoted.grandTotal,
+        price: quoted.finalPrice,
+        estimatedTime: quoted.estimatedHours,
+        weight: quoted.materialWeightGrams,
+        modelVolumeMm3: selectedModel?.volumeMm3 ?? 0,
+        difficultyFactor:
+          quoted.difficultyFactor ?? selectedMaterial.difficultyFactor,
+        dimensions: quoted.dimensionsMm,
+        config: {
+          materialId: selectedMaterial.id,
+          color: selectedColorName ?? "",
+          infill: config.infill,
+          layerHeight: config.layerHeight,
+          quantity: config.quantity,
+          postProcessingLevel: config.postProcessingLevel,
+          supports: config.supports,
+          scalePercent: normalizeQuoteScale(
+            config.scalePercent,
+            pricingSettings,
+          ),
+        },
+        addedAt: new Date().toISOString(),
       };
 
       addItem(cartItem);
@@ -996,7 +1023,13 @@ function CartEnabledWorkspace({
         message: `${selectedModel.fileName} estimate added to cart.`,
       });
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Could not add estimate to cart." });
+      setToast({
+        type: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Could not add estimate to cart.",
+      });
     } finally {
       setAddingEstimate(false);
     }
@@ -1053,7 +1086,10 @@ function CartEnabledWorkspace({
   return (
     <>
       <div className="instant-quote-workspace relative min-h-screen">
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        <div
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+          aria-hidden="true"
+        >
           <div className="quote-premium-grid" />
           <div className="quote-premium-beam" />
           <div className="quote-premium-frame" />
@@ -1082,7 +1118,10 @@ function CartEnabledWorkspace({
         </div>
 
         {/* Header */}
-        <div data-testid="quote-hero" className="quote-hero relative pb-6 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-8 md:px-8 md:pt-10 xl:px-10">
+        <div
+          data-testid="quote-hero"
+          className="quote-hero relative pb-6 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-8 md:px-8 md:pt-10 xl:px-10"
+        >
           <div className="mx-auto max-w-[1500px]">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
               <div>
@@ -1102,7 +1141,10 @@ function CartEnabledWorkspace({
               </div>
 
               {/* Step Navigator */}
-              <div data-testid="quote-step-nav" className="quote-step-nav grid w-full grid-cols-2 gap-1 rounded-2xl border border-[#6d28d9]/10 bg-white p-1.5 shadow-sm sm:flex sm:w-auto sm:items-center">
+              <div
+                data-testid="quote-step-nav"
+                className="quote-step-nav grid w-full grid-cols-2 gap-1 rounded-2xl border border-[#6d28d9]/10 bg-white p-1.5 shadow-sm sm:flex sm:w-auto sm:items-center"
+              >
                 {stepConfigs.map((step, i) => {
                   const done = getStepDone(step.id);
                   const ref = stepRefs[step.id as keyof typeof stepRefs];
@@ -1153,7 +1195,9 @@ function CartEnabledWorkspace({
                     className="font-medium text-[#6d28d9] hover:underline"
                     href={`mailto:${bulkOrderContact.email}`}
                   >
-                    <span className="[overflow-wrap:anywhere]">{bulkOrderContact.email}</span>
+                    <span className="[overflow-wrap:anywhere]">
+                      {bulkOrderContact.email}
+                    </span>
                   </a>{" "}
                   or{" "}
                   <a
@@ -1174,7 +1218,10 @@ function CartEnabledWorkspace({
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, delay: 0.05 }}
                 >
-                  <div data-testid="quote-upload-card" className="quote-premium-card quote-upload-card min-w-0 rounded-[24px] border border-[#6d28d9]/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(255,255,255,0.92))] p-5 sm:p-6 shadow-[0_18px_70px_rgba(0,0,0,0.28)]">
+                  <div
+                    data-testid="quote-upload-card"
+                    className="quote-premium-card quote-upload-card min-w-0 rounded-[24px] border border-[#6d28d9]/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(255,255,255,0.92))] p-5 sm:p-6 shadow-[0_18px_70px_rgba(0,0,0,0.28)]"
+                  >
                     <div className="mb-5 flex items-center gap-3">
                       <div className="quote-section-icon rounded-xl border border-[#6d28d9]/20 bg-[#6d28d9]/10 p-2.5 text-[#6d28d9]">
                         <UploadCloud className="h-5 w-5" />
@@ -1297,7 +1344,10 @@ function CartEnabledWorkspace({
                     isLoading={viewerLoading}
                     materialId={config.materialId}
                     colorName={config.color}
-                    scalePercent={normalizeQuoteScale(config.scalePercent, pricingSettings)}
+                    scalePercent={normalizeQuoteScale(
+                      config.scalePercent,
+                      pricingSettings,
+                    )}
                   />
                 </motion.div>
 
@@ -1308,7 +1358,10 @@ function CartEnabledWorkspace({
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, delay: 0.15 }}
                 >
-                  <div data-testid="quote-material-card" className="quote-premium-card quote-material-card min-w-0 rounded-[24px] border border-[#6d28d9]/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(255,255,255,0.92))] p-5 sm:p-6 shadow-[0_18px_70px_rgba(0,0,0,0.28)]">
+                  <div
+                    data-testid="quote-material-card"
+                    className="quote-premium-card quote-material-card min-w-0 rounded-[24px] border border-[#6d28d9]/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(255,255,255,0.92))] p-5 sm:p-6 shadow-[0_18px_70px_rgba(0,0,0,0.28)]"
+                  >
                     <div className="mb-5 flex items-center gap-3">
                       <div className="quote-section-icon rounded-xl border border-violet-400/20 bg-violet-400/10 p-2.5 text-violet-200">
                         <Palette className="h-5 w-5" />
@@ -1350,7 +1403,8 @@ function CartEnabledWorkspace({
                                   <span
                                     className={`truncate text-sm font-medium ${isActive ? "text-[var(--brand-primary)]" : "text-[#070b1d]"}`}
                                   >
-                                    {material.name}
+                                    {material.name} · ₹
+                                    {material.pricePerGram.toFixed(2)}/g
                                   </span>
                                   {isActive && (
                                     <CheckCircle2 className="h-4 w-4 shrink-0 text-[#6d28d9]" />
@@ -1412,7 +1466,10 @@ function CartEnabledWorkspace({
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, delay: 0.2 }}
                 >
-                  <div data-testid="quote-settings-card" className="quote-premium-card quote-settings-card min-w-0 rounded-[24px] border border-[#6d28d9]/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(255,255,255,0.92))] p-5 sm:p-6 shadow-[0_18px_70px_rgba(0,0,0,0.28)]">
+                  <div
+                    data-testid="quote-settings-card"
+                    className="quote-premium-card quote-settings-card min-w-0 rounded-[24px] border border-[#6d28d9]/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(255,255,255,0.92))] p-5 sm:p-6 shadow-[0_18px_70px_rgba(0,0,0,0.28)]"
+                  >
                     <div className="mb-5 flex items-center gap-3">
                       <div className="quote-section-icon rounded-xl border border-sky-400/20 bg-sky-50 p-2.5 text-sky-700">
                         <Layers3 className="h-5 w-5" />
@@ -1458,9 +1515,15 @@ function CartEnabledWorkspace({
                         <div className="mt-4 grid gap-4 md:grid-cols-[1fr_104px] md:items-center">
                           <input
                             type="range"
-                            min={getQuoteScaleSettings(pricingSettings).minPercent}
-                            max={getQuoteScaleSettings(pricingSettings).maxPercent}
-                            step={getQuoteScaleSettings(pricingSettings).stepPercent}
+                            min={
+                              getQuoteScaleSettings(pricingSettings).minPercent
+                            }
+                            max={
+                              getQuoteScaleSettings(pricingSettings).maxPercent
+                            }
+                            step={
+                              getQuoteScaleSettings(pricingSettings).stepPercent
+                            }
                             value={normalizeQuoteScale(
                               config.scalePercent,
                               pricingSettings,
@@ -1478,9 +1541,18 @@ function CartEnabledWorkspace({
                             <span className="sr-only">Scale percentage</span>
                             <input
                               type="number"
-                              min={getQuoteScaleSettings(pricingSettings).minPercent}
-                              max={getQuoteScaleSettings(pricingSettings).maxPercent}
-                              step={getQuoteScaleSettings(pricingSettings).stepPercent}
+                              min={
+                                getQuoteScaleSettings(pricingSettings)
+                                  .minPercent
+                              }
+                              max={
+                                getQuoteScaleSettings(pricingSettings)
+                                  .maxPercent
+                              }
+                              step={
+                                getQuoteScaleSettings(pricingSettings)
+                                  .stepPercent
+                              }
                               value={normalizeQuoteScale(
                                 config.scalePercent,
                                 pricingSettings,
@@ -1540,7 +1612,8 @@ function CartEnabledWorkspace({
                                     pricingSettings,
                                   )) /
                                 100
-                              ).toFixed(1)} mm
+                              ).toFixed(1)}{" "}
+                              mm
                             </div>
                             <div className="min-w-0 rounded-xl bg-white/75 px-3 py-2">
                               <span className="block text-[10px] uppercase tracking-[0.14em]">
@@ -1551,9 +1624,10 @@ function CartEnabledWorkspace({
                                 (normalizeQuoteScale(
                                   config.scalePercent,
                                   pricingSettings,
-                                ) / 100) ** 3
-                              )
-                                .toFixed(2)}
+                                ) /
+                                  100) **
+                                3
+                              ).toFixed(2)}
                             </div>
                           </div>
                         )}
@@ -1697,18 +1771,24 @@ function CartEnabledWorkspace({
                                 >
                                   {option.label}
                                 </div>
-                                {selectedModel && !selectedModel.requiresReview && (
-                                  <span className="shrink-0 text-[10px] font-semibold text-[#6d28d9]">
-                                    ₹{(
-                                      calculateInstantQuote(
-                                        selectedModel,
-                                        { ...config, layerHeight: option.value },
-                                        materials,
-                                        pricingSettings,
-                                      )?.grandTotal ?? 0
-                                    ).toFixed(0)} total
-                                  </span>
-                                )}
+                                {selectedModel &&
+                                  !selectedModel.requiresReview && (
+                                    <span className="shrink-0 text-[10px] font-semibold text-[#6d28d9]">
+                                      ₹
+                                      {(
+                                        calculateInstantQuote(
+                                          selectedModel,
+                                          {
+                                            ...config,
+                                            layerHeight: option.value,
+                                          },
+                                          materials,
+                                          pricingSettings,
+                                        )?.grandTotal ?? 0
+                                      ).toFixed(0)}{" "}
+                                      total
+                                    </span>
+                                  )}
                               </div>
                               <div
                                 className={`mt-0.5 text-[10px] ${option.value === config.layerHeight ? "text-[var(--text-secondary)]" : "text-[#6F7192]"}`}
@@ -1762,7 +1842,10 @@ function CartEnabledWorkspace({
                 transition={{ duration: 0.4, delay: 0.25 }}
                 className="quote-summary-shell min-w-0 xl:sticky xl:top-24 xl:self-start"
               >
-                <div data-testid="quote-summary-card" className="quote-summary-card min-w-0 rounded-[24px] border border-[#6d28d9]/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(255,255,255,0.96))] p-5 shadow-[0_10px_40px_rgba(0,0,0,0.2)] sm:p-6 sm:shadow-[0_18px_70px_rgba(0,0,0,0.3)]">
+                <div
+                  data-testid="quote-summary-card"
+                  className="quote-summary-card min-w-0 rounded-[24px] border border-[#6d28d9]/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(255,255,255,0.96))] p-5 shadow-[0_10px_40px_rgba(0,0,0,0.2)] sm:p-6 sm:shadow-[0_18px_70px_rgba(0,0,0,0.3)]"
+                >
                   <div className="mb-4 flex items-center justify-between">
                     <div>
                       <h2 className="text-lg font-semibold text-[#070b1d]">
@@ -1785,37 +1868,76 @@ function CartEnabledWorkspace({
                           ₹{preliminaryEstimate.grandTotal.toFixed(0)}
                         </div>
                         <div className="mt-3 flex items-center justify-between rounded-lg bg-white/75 px-3 py-2 text-xs text-[#070b1d]">
-                          <span>Estimated filament · {config.quantity} pcs</span>
+                          <span>
+                            Estimated filament · {config.quantity} pcs
+                          </span>
                           <span className="font-semibold tabular-nums">
-                            {preliminaryEstimate.materialWeightGrams.toFixed(1)} g
+                            {preliminaryEstimate.materialWeightGrams.toFixed(1)}{" "}
+                            g
                           </span>
                         </div>
                         <p className="mt-2 text-[11px] text-amber-900">
-                          About {preliminaryEstimate.materialUsageGramsPerUnit.toFixed(1)} g per piece, including estimated supports when selected.
+                          About{" "}
+                          {preliminaryEstimate.materialUsageGramsPerUnit.toFixed(
+                            1,
+                          )}{" "}
+                          g per piece, including estimated supports when
+                          selected.
                         </p>
                         <div className="mt-3 space-y-1.5 border-t border-amber-300/60 pt-3 text-xs text-amber-950">
                           <div className="flex justify-between gap-3">
                             <span>Material</span>
-                            <span>₹{preliminaryEstimate.materialCost.toFixed(2)}</span>
+                            <span>
+                              ₹{preliminaryEstimate.materialCost.toFixed(2)}
+                            </span>
                           </div>
                           <div className="flex justify-between gap-3">
-                            <span>Machine time · {config.layerHeight} mm quality included</span>
-                            <span>₹{preliminaryEstimate.machineCost.toFixed(2)}</span>
+                            <span>
+                              Machine time · {config.layerHeight} mm quality
+                              included
+                            </span>
+                            <span>
+                              ₹{preliminaryEstimate.machineCost.toFixed(2)}
+                            </span>
                           </div>
-                          {standardLayerEstimate && preliminaryEstimate.grandTotal > standardLayerEstimate.grandTotal && (
-                            <div className="flex justify-between gap-3 text-[#6d28d9]">
-                              <span>Higher-quality layer adjustment · included above</span>
-                              <span>+₹{(preliminaryEstimate.grandTotal - standardLayerEstimate.grandTotal).toFixed(2)}</span>
-                            </div>
-                          )}
+                          {standardLayerEstimate &&
+                            preliminaryEstimate.grandTotal >
+                              standardLayerEstimate.grandTotal && (
+                              <div className="flex justify-between gap-3 text-[#6d28d9]">
+                                <span>
+                                  Higher-quality layer adjustment · included
+                                  above
+                                </span>
+                                <span>
+                                  +₹
+                                  {(
+                                    preliminaryEstimate.grandTotal -
+                                    standardLayerEstimate.grandTotal
+                                  ).toFixed(2)}
+                                </span>
+                              </div>
+                            )}
                           <div className="flex justify-between gap-3">
-                            <span>Post-processing · {postProcessingOptions.find((option) => option.value === config.postProcessingLevel)?.label ?? "None"}</span>
-                            <span>₹{preliminaryEstimate.postProcessingCharges.toFixed(2)}</span>
+                            <span>
+                              Post-processing ·{" "}
+                              {postProcessingOptions.find(
+                                (option) =>
+                                  option.value === config.postProcessingLevel,
+                              )?.label ?? "None"}
+                            </span>
+                            <span>
+                              ₹
+                              {preliminaryEstimate.postProcessingCharges.toFixed(
+                                2,
+                              )}
+                            </span>
                           </div>
                           {preliminaryEstimate.deliveryCharge > 0 && (
                             <div className="flex justify-between gap-3">
                               <span>Delivery</span>
-                              <span>₹{preliminaryEstimate.deliveryCharge.toFixed(2)}</span>
+                              <span>
+                                ₹{preliminaryEstimate.deliveryCharge.toFixed(2)}
+                              </span>
                             </div>
                           )}
                         </div>
@@ -1844,7 +1966,9 @@ function CartEnabledWorkspace({
                         ) : (
                           <>
                             <ShoppingCart className="h-4 w-4" />
-                            {addingEstimate ? "Saving estimate..." : "Add Estimate to Cart"}
+                            {addingEstimate
+                              ? "Saving estimate..."
+                              : "Add Estimate to Cart"}
                           </>
                         )}
                       </button>
@@ -1863,16 +1987,22 @@ function CartEnabledWorkspace({
                     <div className="rounded-xl border border-[#6d28d9]/10 bg-white p-4 text-sm text-[#6F7192]">
                       {!user ? (
                         <>
-                          <div className="font-medium text-[#070b1d]">Sign in to save your estimate</div>
+                          <div className="font-medium text-[#070b1d]">
+                            Sign in to save your estimate
+                          </div>
                           <p className="mt-1 text-xs leading-5">
-                            The model is estimated in your browser. Sign in to add it to cart and pay securely.
+                            The model is estimated in your browser. Sign in to
+                            add it to cart and pay securely.
                           </p>
                         </>
                       ) : (
                         <>
-                          <div className="font-medium text-[#070b1d]">Upload a model to calculate an estimate</div>
+                          <div className="font-medium text-[#070b1d]">
+                            Upload a model to calculate an estimate
+                          </div>
                           <p className="mt-1 text-xs leading-5">
-                            Your estimate will appear here as soon as the model is parsed.
+                            Your estimate will appear here as soon as the model
+                            is parsed.
                           </p>
                         </>
                       )}
@@ -2057,36 +2187,38 @@ function CartEnabledWorkspace({
 
                       {/* Actions */}
                       <div className="mt-5 space-y-2.5">
-                          <button
-                            type="button"
-                            onClick={handleAddToCart}
-                            disabled={
-                              !selectedModel ||
-                              !preliminaryEstimate ||
-                              !uploadState.path ||
-                              !user ||
-                              addingEstimate ||
-                              uploadState.status === "uploading"
-                            }
-                            className={`quote-primary-action inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
-                              cartItemCheck
-                                ? "border border-emerald-700/30 bg-emerald-700/10 text-emerald-700"
-                                : "bg-[#6d28d9] text-white hover:opacity-95"
-                            }`}
-                          >
-                            {cartItemCheck ? (
-                              <>
-                                <PackageCheck className="h-4 w-4" />
-                                Added to Cart
-                              </>
-                            ) : (
-                              <>
-                                <ShoppingCart className="h-4 w-4" />
-                                {addingEstimate ? "Saving estimate..." : "Add Estimate to Cart"}
-                              </>
-                            )}
-                          </button>
-                          {multicolourWhatsAppCta}
+                        <button
+                          type="button"
+                          onClick={handleAddToCart}
+                          disabled={
+                            !selectedModel ||
+                            !preliminaryEstimate ||
+                            !uploadState.path ||
+                            !user ||
+                            addingEstimate ||
+                            uploadState.status === "uploading"
+                          }
+                          className={`quote-primary-action inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
+                            cartItemCheck
+                              ? "border border-emerald-700/30 bg-emerald-700/10 text-emerald-700"
+                              : "bg-[#6d28d9] text-white hover:opacity-95"
+                          }`}
+                        >
+                          {cartItemCheck ? (
+                            <>
+                              <PackageCheck className="h-4 w-4" />
+                              Added to Cart
+                            </>
+                          ) : (
+                            <>
+                              <ShoppingCart className="h-4 w-4" />
+                              {addingEstimate
+                                ? "Saving estimate..."
+                                : "Add Estimate to Cart"}
+                            </>
+                          )}
+                        </button>
+                        {multicolourWhatsAppCta}
 
                         {cartItemCheck && (
                           <Link

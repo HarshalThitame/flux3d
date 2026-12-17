@@ -1,0 +1,1312 @@
+import { arrange, scan, decodePaths, ghostPlate } from "./workbench.js";
+import {
+  exportPart,
+  bestOrientation,
+  faceDown,
+  isOuterFace,
+} from "./orientation.js";
+import {
+  createPlate,
+  BEDS,
+  disposePlate,
+  fitsBed,
+} from "../src/lib/quote/build-plate.js";
+import * as T from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
+const $ = (s) => document.getElementById(s),
+  view = $("view"),
+  scene = new T.Scene(),
+  cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3000);
+const canvas = document.createElement("canvas");
+const context = canvas.getContext("webgl2", {
+  antialias: true,
+  alpha: true,
+  preserveDrawingBuffer: true,
+});
+const renderer = context
+  ? new T.WebGLRenderer({ canvas, context, alpha: true })
+  : {
+      domElement: canvas,
+      render() {},
+      setPixelRatio() {},
+      setSize() {},
+      setAnimationLoop() {},
+    };
+if (!context) {
+  $("tools").style.display = "none";
+  $("upload").disabled = true;
+  $("filename").textContent = "Static preview · WebGL unavailable";
+}
+view.append(renderer.domElement);
+const orbit = new OrbitControls(cam, renderer.domElement);
+orbit.enablePan = false;
+orbit.minZoom = 0.01;
+orbit.maxZoom = 4;
+orbit.maxPolarAngle = Math.PI;
+function draw() {
+  if (plate) {
+    ghostPlate(plate, cam.position.y < 0);
+    if (shadow) shadow.visible = cam.position.y >= 0;
+  }
+  renderer.render(scene, cam);
+}
+orbit.addEventListener("change", draw);
+function fit() {
+  const w = view.clientWidth,
+    h = view.clientHeight,
+    unit = Math.max(
+      (Math.hypot(bed.width, bed.depth) + 20) / w,
+      (bed.depth * 1.14) / h,
+    );
+  Object.assign(cam, {
+    left: (-w * unit) / 2,
+    right: (w * unit) / 2,
+    top: (h * unit) / 2,
+    bottom: (-h * unit) / 2,
+  });
+  cam.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  renderer.setSize(w, h);
+  draw();
+}
+new ResizeObserver(fit).observe(view);
+function resetView() {
+  const size = arrange(currentPage.parts, bed);
+  const radius = Math.hypot(bed.width, bed.depth) / 2 + 10;
+  const reach = Math.max(radius, Math.hypot(size.x, size.z) / 2);
+  const low = reach * 0.451;
+  const high = Math.max(
+    low,
+    size.y * 0.895 + Math.hypot(size.x, size.z) * 0.225,
+  );
+  const y = (high - low) / 1.79;
+  orbit.target.set(0, y, 0);
+  cam.position.set(215, y + 270, 490);
+  cam.zoom = Math.min(1, (bed.depth * 1.065) / (high + low), radius / reach);
+  orbit.update();
+  fit();
+}
+const light = (x, y, z, p) => {
+  const a = new T.DirectionalLight(0xffffff, p);
+  a.position.set(x, y, z);
+  scene.add(a);
+};
+scene.add(new T.HemisphereLight(0xffffff, 0xffceb0, 0.62));
+light(-4, 5, 3, 2.3);
+light(3, 3, -4, 4.2);
+light(4, 1, 2, 0.5);
+let printer = "A1",
+  bed = BEDS[printer],
+  plate = createPlate(printer),
+  shadow;
+scene.add(plate);
+if (context) {
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  light(0, -4, 0, 1.25);
+  const key = scene.children.find((o) => o.isDirectionalLight);
+  key.castShadow = true;
+  key.position.multiplyScalar(100);
+  key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, {
+    left: -212,
+    right: 212,
+    top: 260,
+    bottom: -180,
+    near: 1,
+    far: 1300,
+  });
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.normalBias = 0.45;
+  shadow = new T.Mesh(
+    new T.PlaneGeometry(1, 1),
+    new T.ShadowMaterial({ opacity: 0.33 }),
+  );
+  shadow.scale.set(bed.width, bed.depth, 1);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.02;
+  shadow.receiveShadow = true;
+  scene.add(shadow);
+}
+function vase() {
+  const v = [],
+    idx = [],
+    N = 192,
+    H = 48;
+  for (let side = 0; side < 2; side++)
+    for (let j = 0; j <= H; j++)
+      for (let i = 0; i < N; i++) {
+        const t = j / H,
+          a = (i * 2 * Math.PI) / N,
+          phase = 12 * (a - 1.45 * t),
+          r =
+            43 +
+            18 * Math.sin(t * 5.45 + 0.1) +
+            8 * t +
+            4 * Math.cos(phase) -
+            0.85 * Math.cos(phase * 2) -
+            side * 1.6;
+        v.push(r * Math.cos(a), t * 152 + side * 2 * (1 - t), r * Math.sin(a));
+      }
+  const ring = (a, b, reverse) => {
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N,
+        A = a * N + i,
+        B = a * N + j,
+        C = b * N + i,
+        D = b * N + j;
+      idx.push(...(reverse ? [A, B, C, C, B, D] : [A, C, B, C, D, B]));
+    }
+  };
+  for (let j = 0; j < H; j++) {
+    ring(j, j + 1, false);
+    ring(j + H + 1, j + H + 2, true);
+  }
+  ring(H, 2 * H + 1, false);
+  for (let side = 0; side < 2; side++) {
+    let c = v.length / 3;
+    v.push(0, side * 2, 0);
+    for (let i = 0; i < N; i++) {
+      let j = side * (H + 1) * N;
+      idx.push(c, j + ((i + side) % N), j + ((i + 1 - side) % N));
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(v, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+let model = new T.Mesh(
+  vase(),
+  new T.MeshStandardMaterial({
+    roughness: 0.55,
+    metalness: 0.1,
+    side: T.DoubleSide,
+  }),
+);
+model.castShadow = true;
+model.name = "Helix vase.stl";
+model.userData.demo = true;
+const pages = [];
+let currentPage,
+  adding = false,
+  batch = false,
+  checking = false;
+function newPage() {
+  const page = {
+    parts: new T.Group(),
+    result: null,
+    paths: null,
+    selected: null,
+  };
+  pages.push(page);
+  return page;
+}
+currentPage = newPage();
+currentPage.parts.add(model);
+currentPage.selected = model;
+scene.add(currentPage.parts);
+const glow = scan(scene);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+function animate() {
+  const showGlow = running && !reduce.matches;
+  if (showGlow) glow.start(currentPage.parts);
+  else {
+    glow.stop();
+    for (const part of currentPage.parts.children) {
+      part.material.emissive.setHex(0);
+      part.material.emissiveIntensity = 1;
+    }
+  }
+  let lastFrame = -Infinity;
+  renderer.setAnimationLoop(
+    showGlow || orbit.autoRotate
+      ? (t) => {
+          if (t - lastFrame < 30) return;
+          lastFrame = t;
+          if (showGlow) glow.frame(t, currentPage.parts);
+          if (orbit.autoRotate) orbit.update();
+          else draw();
+        }
+      : null,
+  );
+  draw();
+}
+function clearPage(page) {
+  page.result = null;
+  if (page.paths) {
+    scene.remove(page.paths);
+    page.paths.geometry.dispose();
+    page.paths.material.dispose();
+    page.paths = null;
+  }
+}
+function selectPart(part) {
+  model = currentPage.selected = part;
+  $("filename").textContent = part.name;
+  orientation = part.userData.placement || "Original";
+  picking(false);
+  measure();
+}
+function switchPage(page) {
+  if (page === currentPage) return;
+  scene.remove(currentPage.parts);
+  if (currentPage.paths) scene.remove(currentPage.paths);
+  currentPage = page;
+  scene.add(page.parts);
+  if (page.paths) scene.add(page.paths);
+  metrics = page.result;
+
+  model = page.selected;
+  resetView();
+  selectPart(model);
+}
+function removePart(page, part) {
+  page.parts.remove(part);
+  part.geometry.dispose();
+  part.material.dispose();
+}
+function removePage(page) {
+  if (pages.length < 2) return;
+  pages.splice(pages.indexOf(page), 1);
+  if (page === currentPage) switchPage(pages[0]);
+  clearPage(page);
+  for (const part of [...page.parts.children]) removePart(page, part);
+  refresh();
+}
+function control(text, fn, title, active = false) {
+  const b = document.createElement("button");
+  b.textContent = text;
+  b.title = title;
+  b.setAttribute("aria-label", title);
+  b.classList.toggle("chosen", active);
+  b.disabled = running || batch || !context;
+  b.onclick = fn;
+  return b;
+}
+function projectList() {
+  for (const part of currentPage.parts.children) {
+    part.material.transparent = part !== model;
+    part.material.opacity = part === model ? 1 : 0.68;
+  }
+  $("plates").replaceChildren();
+  pages.forEach((page, i) => {
+    const btn = control(
+      String(i + 1) +
+        (page.result?.needsSupport ? " ⚠" : page.result ? " ✓" : ""),
+      () => switchPage(page),
+      "Plate " + (i + 1),
+      page === currentPage,
+    );
+    $("plates").append(btn);
+  });
+  if (pages.length > 1)
+    $("plates").append(
+      control("×", () => removePage(currentPage), "Remove current plate"),
+    );
+  $("objects").replaceChildren();
+  for (const part of currentPage.parts.children) {
+    const row = document.createElement("div");
+    row.append(
+      control(
+        part.name,
+        () => selectPart(part),
+        "Select " + part.name,
+        part === model,
+      ),
+    );
+    if (currentPage.parts.children.length > 1) {
+      row.append(
+        control(
+          "↗",
+          () => {
+            currentPage.parts.remove(part);
+            const dest = newPage();
+            dest.parts.add(part);
+            dest.selected = part;
+            model = currentPage.selected = currentPage.parts.children[0];
+            invalidate(true);
+            resetView();
+            switchPage(dest);
+          },
+          "Move to new plate",
+        ),
+      );
+      row.append(
+        control(
+          "×",
+          () => {
+            removePart(currentPage, part);
+            selectPart(currentPage.parts.children[0]);
+            resetView();
+            measure();
+            invalidate(true);
+          },
+          "Remove " + part.name,
+        ),
+      );
+    }
+    $("objects").append(row);
+  }
+  for (const id of [
+    "add",
+    "auto",
+    "newPlate",
+    "upload",
+    "picker",
+    "orient",
+    "resize",
+    "reset",
+  ])
+    $(id).disabled = running || batch || !context;
+  $("all").hidden = !live || pages.length < 2;
+  $("all").disabled = running || batch;
+  $("paths").hidden = !currentPage.paths;
+  $("paths").textContent = currentPage.paths?.visible
+    ? "Hide supports"
+    : "Show supports";
+}
+$("paths").onclick = () => {
+  currentPage.paths.visible = !currentPage.paths.visible;
+  projectList();
+  draw();
+};
+let catalog = [],
+  loading = false;
+const selectedMaterial = () => catalog.find((m) => m.name === $("mat").value);
+const needsEnclosure = (name) => ["ABS", "ASA"].includes(name);
+const compatible = (name) =>
+  ["PLA", "PETG", "TPU", "ABS", "ASA"].includes(name);
+function renderColors(preferred = "orange") {
+  const colors =
+    selectedMaterial()?.colors?.filter((c) => c.name && c.name !== "Default") ||
+    [];
+  $("swatches").replaceChildren();
+  $("colour").textContent = "Confirm availability";
+  function paint(color) {
+    for (const page of pages)
+      for (const part of page.parts.children) part.material.color.set(color);
+    draw();
+  }
+  if (!colors.length) paint("#ffb40b");
+  colors.forEach(({ name }, i) => {
+    const btn = document.createElement("button");
+    const cssColor = name.replace(/\s+/g, "");
+    const color = CSS.supports("color", cssColor) ? cssColor : "#a5a5a5";
+    btn.style.backgroundColor = color;
+    btn.title = name;
+    btn.setAttribute("aria-label", name);
+    btn.onclick = () => {
+      choose("swatches", i);
+      $("colour").textContent = name;
+      paint(color);
+    };
+    $("swatches").append(btn);
+    btn.disabled = !context;
+  });
+  const first = colors.findIndex((c) => c.name === preferred);
+  $("swatches").children[Math.max(0, first)]?.click();
+}
+async function loadCatalog() {
+  if (!live || loading || running || batch) return;
+  loading = true;
+  $("rates").disabled = true;
+  $("rates").textContent = "Refreshing…";
+  const previous = selectedMaterial();
+  const previousColor = $("colour").textContent;
+  refresh();
+  try {
+    let response;
+    for (let i = 0; i < 2; i++) {
+      response = await fetch("/api/materials", { cache: "no-store" }).catch(
+        () => null,
+      );
+      if (response?.ok) break;
+    }
+    if (!response?.ok) throw Error();
+    const { materials } = await response.json();
+    if (!materials.length) throw Error();
+    catalog = materials;
+    $("mat").replaceChildren(
+      ...catalog.map(
+        (m) =>
+          new Option(m.name + " · " + rupees(m.pricePerGram) + "/g", m.name),
+      ),
+    );
+    $("mat").disabled = false;
+    const pick =
+      catalog.find((m) => m.id === previous?.id) ??
+      catalog.find((m) => m.name === "PLA") ??
+      catalog[0];
+    $("mat").value = pick.name;
+    if (needsEnclosure(pick.name) && printer !== "X1C") selectBed("X1C");
+    renderColors(previous?.id === pick.id ? previousColor : undefined);
+    if (
+      previous &&
+      (pick.id !== previous.id ||
+        pick.pricePerGram !== previous.pricePerGram ||
+        pick.name !== previous.name)
+    )
+      invalidate();
+  } catch {
+    catalog = [];
+    $("mat").replaceChildren(new Option("Materials unavailable", ""));
+    $("mat").disabled = true;
+    renderColors();
+    invalidate();
+  } finally {
+    loading = false;
+    $("rates").disabled = false;
+    $("rates").textContent = catalog.length
+      ? "Refresh materials"
+      : "Retry materials";
+    refresh();
+  }
+}
+$("rates").onclick = loadCatalog;
+const rupees = (n) =>
+  "₹" +
+  n.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+function cost(r) {
+  if (Number.isSafeInteger(r.estimatePaise)) return r.estimatePaise / 100;
+  const paise = Math.round(100 * selectedMaterial().pricePerGram);
+  return Math.round((Math.round(r.grams * 100) * paise) / 100) / 100;
+}
+function pricing() {
+  const material = selectedMaterial();
+  const complete = pages.filter((p) => p.result);
+  $("estimate").textContent = metrics ? rupees(cost(metrics)) : "₹ —";
+  $("rateSummary").textContent = material
+    ? "Plate " +
+      (pages.indexOf(currentPage) + 1) +
+      " · " +
+      material.name +
+      " · " +
+      rupees(material.pricePerGram) +
+      "/g"
+    : loading
+      ? "Loading materials…"
+      : "Rates unavailable";
+  $("grams").textContent = metrics ? metrics.grams + " g" : "—";
+  $("hours").textContent = metrics ? duration(metrics.seconds) : "—";
+  $("total").textContent =
+    complete.length === pages.length
+      ? rupees(pages.reduce((sum, p) => sum + cost(p.result), 0))
+      : complete.length + " / " + pages.length + " sliced";
+  $("advice").textContent =
+    "Total filament × rate per gram. Supports included. Shared settings across plates.";
+  $("warning").hidden = !metrics?.needsSupport;
+  $("warning").textContent = metrics?.needsSupport
+    ? "Bambu detected unsupported regions. Enable supports or reorient before printing. You can keep Off."
+    : "";
+}
+const remote = document.body.dataset.relay === "true";
+const endpoint = remote ? "/api/quote/studio" : "/slice";
+const statusUrl = (id) => endpoint + (remote ? "?id=" : "/") + id;
+const live = remote || location.origin === "http://127.0.0.1:8791";
+let ticket = 0,
+  metrics = null,
+  phase = "";
+if (live) {
+  document.querySelector("small").textContent = remote
+    ? "Private pilot"
+    : "Local";
+
+  $("price").parentElement.querySelector("p").textContent = "Bambu Studio";
+  $("price").style.fontSize = "15px";
+  $("breakdown").style.maxWidth = "220px";
+  $("action").style.minWidth = "0";
+}
+let layer = 1,
+  running = false,
+  timer,
+  valid = true;
+function refresh() {
+  pricing();
+  projectList();
+  $("height").textContent =
+    [printer === "A2L" ? "0.24" : "0.28", "0.20", "0.12", "0.08"][layer] +
+    " mm";
+  $("quality").textContent = [
+    "Quick print with visible layers.",
+    "Balanced speed and surface detail.",
+    "Smoother curves. Takes longer to print.",
+    "For tiny details. Longest print time.",
+  ][layer];
+  const selected = selectedMaterial();
+  $("materialNote").textContent = selected
+    ? [
+        selected.summary,
+        selected.density ? selected.density + " g/cm³" : "",
+        needsEnclosure(selected.name) ? "X1 Carbon profile" : "",
+        compatible(selected.name) ? "" : "Slicer profile unavailable",
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  $("rates").disabled = loading || running || batch;
+  $("all").disabled =
+    loading || running || batch || !compatible(selected?.name);
+  $("breakdown").disabled = !metrics;
+  if (!live) {
+    $("action").textContent = valid ? "Open local studio" : "Resize model";
+    $("price").textContent = "Offline";
+  }
+  if (live) {
+    $("price").textContent = metrics
+      ? metrics.grams + " g · " + duration(metrics.seconds)
+      : (checking && running ? "Checking supports…" : phase) ||
+        "Ready to slice";
+    $("action").textContent = !valid
+      ? currentPage.parts.children.length > 1
+        ? "Check plate"
+        : "Resize model"
+      : running
+        ? "Slicing…"
+        : metrics
+          ? metrics.needsSupport
+            ? "⚠ Review slice"
+            : "View results"
+          : "Slice model";
+    $("action").disabled =
+      running || batch || !context || loading || !compatible(selected?.name);
+  }
+}
+function invalidate(local = false) {
+  if (local === true) clearPage(currentPage);
+  else pages.forEach(clearPage);
+  checking = false;
+  ticket++;
+  metrics = null;
+  phase = "";
+  clearTimeout(timer);
+  running = false;
+  animate();
+
+  refresh();
+}
+function measure() {
+  const s = new T.Box3().setFromObject(model, true).getSize(new T.Vector3());
+  $("dims").textContent =
+    [s.x, s.z, s.y].map((n) => n.toFixed(1)).join(" × ") + " mm";
+  const full = arrange(currentPage.parts, bed);
+  valid = fitsBed(full, bed);
+  $("fit").textContent = valid
+    ? "✓ Fits " +
+      printer +
+      (printer === "X1C" && full.x > 220 && full.z > 200
+        ? " · Check exclusion zone"
+        : "")
+    : fitsBed(full, BEDS.A2L)
+      ? "Too large for " + printer + " · Fits A2L"
+      : "Outside build volume";
+  $("fit").style.color = valid ? "" : "crimson";
+  refresh();
+  draw();
+}
+function selectBed(id) {
+  if (id !== "X1C" && needsEnclosure($("mat").value)) {
+    const allowed = catalog.find(
+      (m) => !needsEnclosure(m.name) && compatible(m.name),
+    );
+    if (!allowed) return;
+    $("mat").value = allowed.name;
+    renderColors();
+  }
+  if (!context)
+    view.style.background =
+      id !== "A2L"
+        ? "center / contain no-repeat url(FALLBACK_A1)"
+        : "center / contain no-repeat url(FALLBACK_A2L)";
+  if (id !== printer) {
+    scene.remove(plate);
+    disposePlate(plate);
+    printer = id;
+    bed = BEDS[id];
+    plate = createPlate(id);
+    scene.add(plate);
+    shadow?.scale.set(bed.width, bed.depth, 1);
+    invalidate();
+  }
+  for (const button of $("machines").children)
+    button.setAttribute("aria-pressed", String(button.value === id));
+  $("machineName").textContent =
+    id === "X1C" ? "Bambu Lab X1 Carbon" : "Bambu Lab " + id;
+  $("volume").textContent =
+    bed.width + " × " + bed.depth + " × " + bed.height + " mm";
+  resetView();
+  measure();
+}
+for (const button of $("machines").children) {
+  if (!context && button.value === "X1C") button.disabled = true;
+  button.onclick = () => selectBed(button.value);
+}
+selectBed("A1");
+$("home").onclick = resetView;
+$("top").onclick = () => {
+  cam.position.set(0, orbit.target.y + 600, 0.01);
+  cam.zoom = Math.min(cam.zoom, 1);
+  cam.updateProjectionMatrix();
+  orbit.update();
+};
+for (const id of ["plus", "minus"])
+  $(id).onclick = () => {
+    cam.zoom = T.MathUtils.clamp(
+      cam.zoom * (id === "plus" ? 1.2 : 1 / 1.2),
+      0.01,
+      4,
+    );
+    cam.updateProjectionMatrix();
+    draw();
+  };
+$("rotate").onclick = () => {
+  orbit.autoRotate = $("rotate").classList.toggle("active");
+  animate();
+};
+$("full").onclick = () => $("stage").classList.toggle("expanded");
+const modal = document.querySelector("dialog");
+function show(title, html) {
+  modal.querySelector("h2").textContent = title;
+  $("body").innerHTML = html;
+  modal.showModal();
+}
+$("close").onclick = () => modal.close();
+let orientation = "Original",
+  startTap = null;
+function picking(active) {
+  $("pickHint").hidden = !active;
+  $("orient").classList.toggle("active", active);
+  canvas.style.cursor = active ? "crosshair" : "";
+  $("orient").title = "Orientation · " + orientation;
+}
+function orient(q, name) {
+  picking(false);
+  modal.close();
+  if (!q)
+    return show(
+      "No fit",
+      "No tested orientation fits this plate. Try a larger printer or reduce scale.",
+    );
+  model.quaternion.copy(q);
+  orientation = model.userData.placement = name;
+  picking(false);
+  resetView();
+  measure();
+  invalidate(true);
+}
+$("orient").onclick = () => {
+  if (orbit.autoRotate) $("rotate").click();
+  if (!$("pickHint").hidden) return picking(false);
+  show(
+    "Print orientation",
+    "<p>Current · " +
+      orientation +
+      '</p><button id="original">Original STL</button><button id="autoOrient">Auto orient</button><p>Compare bed contact, overhangs and height.</p><div class="axes"><button id="turnX">X +90°</button><button id="turnY">Y +90°</button><button id="turnZ">Z +90°</button></div><button class="primary" id="layFace">Lay on face</button>',
+  );
+  for (const [axis, v] of Object.entries({
+    X: [1, 0, 0],
+    Y: [0, 0, -1],
+    Z: [0, 1, 0],
+  }))
+    $("turn" + axis).onclick = () =>
+      orient(
+        model.quaternion
+          .clone()
+          .premultiply(
+            new T.Quaternion().setFromAxisAngle(
+              new T.Vector3(...v),
+              Math.PI / 2,
+            ),
+          ),
+        "Manual · " + axis,
+      );
+  $("original").onclick = () => orient(new T.Quaternion(), "Original");
+  $("autoOrient").onclick = () =>
+    orient(bestOrientation(model, bed), "Auto orient");
+  $("layFace").onclick = () => {
+    modal.close();
+    picking(true);
+  };
+};
+$("auto").onclick = () => orient(bestOrientation(model, bed), "Auto orient");
+$("pickHint").onclick = () => picking(false);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") picking(false);
+});
+canvas.addEventListener("pointerdown", (e) => {
+  startTap = [e.clientX, e.clientY];
+});
+canvas.addEventListener("pointerup", (e) => {
+  if (
+    $("pickHint").hidden ||
+    !startTap ||
+    Math.hypot(e.clientX - startTap[0], e.clientY - startTap[1]) > 5
+  )
+    return;
+  const r = canvas.getBoundingClientRect();
+  const ray = new T.Raycaster();
+  ray.setFromCamera(
+    new T.Vector2(
+      (2 * (e.clientX - r.left)) / r.width - 1,
+      1 - (2 * (e.clientY - r.top)) / r.height,
+    ),
+    cam,
+  );
+  const hit = ray.intersectObject(model)[0];
+  if (!hit) return;
+  if (!isOuterFace(model.geometry, hit.face)) {
+    return show(
+      "Choose an outside face",
+      "That face is recessed. Tap a flat outer face to place it on the bed.",
+    );
+  }
+  orient(faceDown(hit.face.normal), "Lay on face");
+});
+$("resize").onclick = () => {
+  show(
+    "Uniform scale",
+    'Scale in percent<input type="number" min="1" max="500" id="scale"><button class="primary" id="apply">Apply scale</button>',
+  );
+  $("scale").value = Math.round(model.scale.x * 100);
+  $("apply").onclick = () => {
+    if (!$("scale").reportValidity() || !$("scale").value) return;
+    model.scale.setScalar(Number($("scale").value) / 100);
+    resetView();
+    measure();
+    invalidate(true);
+    modal.close();
+  };
+};
+function pick(mode) {
+  adding = mode;
+  $("picker").click();
+}
+$("upload").onclick = () => pick("replace");
+$("newPlate").onclick = () => pick("plate");
+$("add").onclick = () => pick("add");
+$("picker").onchange = async (e) => {
+  const files = Array.from(e.target.files);
+  e.target.value = "";
+  if (!files.length) return;
+  const parts = [];
+  try {
+    for (const file of files) {
+      if (
+        file.size > 32 * 1024 ** 2 ||
+        !file.name.toLowerCase().endsWith(".stl")
+      )
+        throw Error();
+      const geo = new STLLoader().parse(await file.arrayBuffer());
+      geo.rotateX(-Math.PI / 2);
+      geo.center();
+      geo.computeBoundingBox();
+      const dims = geo.boundingBox.getSize(new T.Vector3());
+      if (!dims.toArray().every((d) => Number.isFinite(d) && d > 0))
+        throw Error();
+      geo.translate(0, dims.y / 2, 0);
+      geo.computeVertexNormals();
+      const part = new T.Mesh(geo, model.material.clone());
+      part.name = file.name;
+      part.castShadow = true;
+      parts.push(part);
+    }
+  } catch {
+    for (const p of parts) {
+      p.geometry.dispose();
+      p.material.dispose();
+    }
+    return show(
+      "Could not open file",
+      "Choose valid STL files up to 32 MB each.",
+    );
+  }
+  const target = adding === "plate" ? newPage() : currentPage;
+  if ((adding !== "add" || model.userData.demo) && target === currentPage)
+    removePart(target, model);
+  target.parts.add(...parts);
+  target.selected = parts[0];
+  switchPage(target);
+  selectPart(parts[0]);
+  resetView();
+  measure();
+  invalidate(true);
+};
+function choose(group, index) {
+  [...$(group).children].forEach((el, i) =>
+    el.classList.toggle("active", i === index),
+  );
+}
+model.material.color.set("#ffb40b");
+for (const [i, l] of ["Draft", "Standard", "Fine", "Ultra"].entries()) {
+  const btn = document.createElement("button");
+  btn.textContent = l;
+  $("levels").append(btn);
+  btn.onclick = () => {
+    layer = i;
+    choose("levels", i);
+    invalidate();
+  };
+}
+choose("levels", 1);
+$("density").oninput = () => {
+  $("percent").textContent = $("density").value + "%";
+  invalidate();
+};
+$("mat").onchange = () => {
+  if (needsEnclosure($("mat").value)) selectBed("X1C");
+  renderColors();
+  invalidate();
+};
+const compact = matchMedia("(max-width:960px)");
+let page = 0,
+  expanded = false;
+function layout() {
+  const mobile = compact.matches;
+  $("purpose").hidden = mobile && page !== 0;
+  $("settings").hidden = mobile && page === 0;
+  $("basic").hidden = mobile ? page === 2 : expanded;
+  $("tabs").querySelector("span").textContent = expanded
+    ? "Back to finish"
+    : "Advanced settings";
+  $("heading").querySelector(".eyebrow").textContent = expanded
+    ? "03 / Advanced"
+    : "02 / Finish";
+  $("advanced").hidden = mobile ? page !== 2 : !expanded;
+  $("tabs").firstElementChild.setAttribute("aria-expanded", String(expanded));
+  choose("mobile", page);
+}
+function navigate(i) {
+  page = i;
+  layout();
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+compact.onchange = layout;
+for (const [i, button] of [...$("mobile").children].entries())
+  button.onclick = () => navigate(i);
+document.querySelector(".next").onclick = () => navigate(1);
+$("tabs").firstElementChild.onclick = () => {
+  expanded = !expanded;
+  layout();
+  $("settings").scrollTop = 0;
+};
+layout();
+for (const [title, fields] of Object.entries({
+  "Printer & plate": {
+    Nozzle: live ? ["0.4 mm"] : ["0.4 mm", "0.2 mm", "0.6 mm"],
+    "Build plate": live ? ["Textured PEI"] : ["Textured PEI", "Smooth PEI"],
+  },
+  "Walls & strength": {
+    "Wall loops": [2, 3, 4, 5, 6],
+    "Infill pattern": ["Grid", "Gyroid", "Cubic", "Honeycomb"],
+    "Top shell layers": [5, 4, 6, 7],
+    "Bottom shell layers": [3, 4, 5, 6],
+  },
+  Quality: {
+    Seam: ["Aligned", "Back", "Nearest", "Random"],
+    "Wall generator": ["Classic", "Arachne"],
+    Ironing: ["Off", "Top surfaces"],
+  },
+  "Supports & adhesion": {
+    "Threshold angle": ["30°", "45°", "60°"],
+    Brim: ["Auto", "Outer", "Off"],
+    "Raft layers": [0, 1, 2, 3],
+  },
+  "Speed · mm/s": {
+    "Initial layer": [50, 30, 40],
+    "Outer wall": [200, 100, 150],
+    "Inner wall": [300, 150, 200],
+    "Sparse infill": [270, 150, 200],
+  },
+})) {
+  const d = document.createElement("details");
+  d.open = title.startsWith("Walls");
+  d.innerHTML = "<summary>" + title + "</summary>";
+  for (const [field, options] of Object.entries(fields))
+    d.innerHTML +=
+      '<label class="row">' +
+      field +
+      '<b></b><select data-field="' +
+      field +
+      '">' +
+      options.map((o) => "<option>" + o + "</option>").join("") +
+      "</select></label>";
+  $("advanced").append(d);
+}
+// Let Bambu supply the values that vary by printer and layer height.
+for (const field of [
+  "Infill pattern",
+  "Top shell layers",
+  "Bottom shell layers",
+  "Threshold angle",
+  "Outer wall",
+  "Inner wall",
+  "Sparse infill",
+  "Initial layer",
+]) {
+  const control = document.querySelector('[data-field="' + field + '"]');
+  control.add(new Option("Preset", "preset"), 0);
+  control.selectedIndex = 0;
+}
+const raft = document.querySelector('[data-field="Raft layers"]');
+const threshold = document.querySelector('[data-field="Threshold angle"]');
+function syncSupports() {
+  const off = $("supports").value === "off";
+  if (off) raft.value = "0";
+  raft.disabled = threshold.disabled = off;
+}
+syncSupports();
+$("supports").onchange = () => {
+  syncSupports();
+  invalidate();
+  if (live && valid && $("supports").value === "off") {
+    const page = currentPage;
+    timer = setTimeout(() => {
+      if (currentPage === page && !running && !metrics && valid) slice("check");
+    }, 850);
+  }
+};
+$("advanced").onchange = invalidate;
+$("reset").onclick = () => {
+  for (const sel of document.querySelectorAll("select")) sel.selectedIndex = 0;
+  $("density").value = 15;
+  $("density").oninput();
+  renderColors();
+  syncSupports();
+  $("levels").children[1].click();
+
+  model.scale.setScalar(1);
+  model.quaternion.identity();
+  orientation = model.userData.placement = "Original";
+  picking(false);
+  selectBed("A1");
+};
+function duration(seconds) {
+  return [
+    Math.floor(seconds / 3600) + "h",
+    Math.floor((seconds % 3600) / 60) + "m",
+    (seconds % 60) + "s",
+  ].join(" ");
+}
+function sliceConfig() {
+  const get = (name) =>
+    document.querySelector('[data-field="' + name + '"]').value.toLowerCase();
+  const params = new URLSearchParams({
+    printer,
+    material: $("mat").value,
+    materialId: selectedMaterial().id,
+    quotedRate: selectedMaterial().pricePerGram,
+    layer: $("height").textContent.split(" ")[0],
+    support: $("supports").value,
+    axes: "z-up-v1",
+    paths: "1",
+    walls: get("Wall loops"),
+    pattern: get("Infill pattern"),
+    infill: $("density").value,
+    brim: get("Brim") === "off" ? "none" : get("Brim"),
+    top_shell_layers: get("Top shell layers"),
+    bottom_shell_layers: get("Bottom shell layers"),
+    seam_position: get("Seam"),
+    wall_generator: get("Wall generator"),
+    ironing_type: get("Ironing") === "off" ? "no ironing" : "top",
+    support_threshold_angle: get("Threshold angle").replace("°", ""),
+    raft_layers: get("Raft layers"),
+    outer_wall_speed: get("Outer wall"),
+    inner_wall_speed: get("Inner wall"),
+    initial_layer_speed: get("Initial layer"),
+    sparse_infill_speed: get("Sparse infill"),
+  });
+  for (const [field, value] of [...params])
+    if (value === "preset") params.delete(field);
+  return params;
+}
+function showMetrics() {
+  if (!metrics) return;
+  const r = metrics;
+  show(
+    "Bambu Studio · " + r.printer,
+    [
+      ["Filament", r.material],
+      ["Models", currentPage.parts.children.length],
+      [
+        "Placement",
+        currentPage.parts.children.length === 1 ? orientation : "Per model",
+      ],
+      ["Support mode", $("supports").selectedOptions[0].textContent],
+      ...(r.split
+        ? [
+            ["Model ≈", r.split.model.toFixed(2) + " g"],
+            ["Support ≈", r.split.support.toFixed(2) + " g"],
+            ...(r.split.other
+              ? [["Other ≈", r.split.other.toFixed(2) + " g"]]
+              : []),
+          ]
+        : [["Weight split", "Unavailable"]]),
+      ["Material used", r.grams + " g"],
+      ["Plate estimate", rupees(cost(r))],
+      ["Supports generated", r.support ? "Yes" : "No"],
+      ["Estimated print time", duration(r.seconds)],
+      ["Total layers", r.layers + " · " + r.layer + " mm preset"],
+      ["Dimensions", r.dimensions.join(" × ") + " mm"],
+    ]
+      .map(
+        ([k, v]) =>
+          '<div class="row">' + k + "<b></b><strong>" + v + "</strong></div>",
+      )
+      .join("") +
+      "<p>One plate · 0.4 mm nozzle · Textured PEI<br>Bambu Studio " +
+      r.version +
+      " · Total includes supports. Split estimated from extrusion paths.</p>" +
+      (r.needsSupport
+        ? '<p class="risk">Unsupported regions detected by Bambu. Reorient or enable supports. You can keep Off.</p>'
+        : r.warning
+          ? "<p>Review slicer warnings before printing.</p>"
+          : "") +
+      (currentPage.paths
+        ? '<button id="inspect">View supports on plate</button>'
+        : r.support
+          ? "<p>Support preview unavailable for this slice.</p>"
+          : "") +
+      '<button class="primary" id="save">Save slice summary</button>',
+  );
+  if ($("inspect"))
+    $("inspect").onclick = () => {
+      currentPage.paths.visible = true;
+      projectList();
+      draw();
+      modal.close();
+    };
+  $("save").onclick = () => {
+    saved.push(
+      printer +
+        " · " +
+        $("filename").textContent +
+        " · " +
+        r.grams +
+        " g · " +
+        duration(r.seconds),
+    );
+    modal.close();
+  };
+}
+async function slice(mode = "single") {
+  if (!compatible(selectedMaterial()?.name) || loading) return;
+  clearTimeout(timer);
+  checking = mode === "check";
+  if (metrics) return showMetrics();
+  const current = ++ticket;
+  running = true;
+  picking(false);
+  animate();
+  phase = "Preparing STL";
+  refresh();
+  try {
+    const bytes = exportPart(currentPage.parts);
+    if (bytes.byteLength > (remote ? 4 : 32) * 1024 ** 2)
+      throw Error(
+        remote
+          ? "Pilot uploads are limited to 4 MB."
+          : "The binary STL exceeds 32 MB.",
+      );
+    const req = await fetch(endpoint + "?" + sliceConfig(), {
+      method: "POST",
+      body: bytes,
+      headers: { "Content-Type": "application/octet-stream" },
+    });
+    if (req.status === 409)
+      throw Error(
+        "This material or its rate changed. Refresh materials and slice again.",
+      );
+    if (req.status === 503)
+      throw Error("The material catalog is unavailable. Please retry.");
+    if (!req.ok)
+      throw Error(
+        req.status === 429
+          ? "The queue is full. Retry shortly."
+          : "The local worker could not accept this file.",
+      );
+    const { id } = await req.json();
+    if (current !== ticket) return;
+    sessionStorage.setItem("flux-local-job", id);
+    for (let i = 0; i < (remote ? 180 : 900) && current === ticket; i++) {
+      await new Promise((resolve) => setTimeout(resolve, remote ? 5000 : 1000));
+      let res;
+      try {
+        res = await fetch(statusUrl(id));
+      } catch {
+        if (current === ticket) {
+          phase = "Reconnecting…";
+          refresh();
+        }
+        continue;
+      }
+      if (current !== ticket) return;
+      if (res.status >= 500) continue;
+      if (!res.ok) throw Error("The job is no longer available.");
+      const { state, result } = await res.json();
+      if (current !== ticket) return;
+      if (state === "failed" && result?.error === "timeout")
+        throw Error(
+          "Bambu Studio took longer than 120 seconds. Try a coarser layer or a simpler model.",
+        );
+      if (state === "failed")
+        throw Error(
+          "Bambu Studio rejected this model or configuration. Check bed clearance and print settings.",
+        );
+      if (state === "ready") {
+        let preview = null;
+        if (result.paths) {
+          try {
+            preview = await decodePaths(result.paths);
+          } catch {
+            preview = null;
+          }
+          delete result.paths;
+        }
+        if (current !== ticket) {
+          preview?.geometry.dispose();
+          preview?.material.dispose();
+          return;
+        }
+        if (preview) {
+          currentPage.paths = preview;
+          scene.add(preview);
+        }
+        metrics = currentPage.result = result;
+
+        phase = "";
+        if (mode === "single" && !modal.open) showMetrics();
+        return true;
+      }
+      phase = state === "queued" ? "Queued" : "Generating toolpaths";
+      refresh();
+    }
+    throw Error("Slice is still pending. Check Saved slices.");
+  } catch (error) {
+    if (current === ticket) {
+      phase = "Retry available";
+      show("Could not slice", "");
+      $("body").textContent = error.message;
+    }
+  } finally {
+    if (current === ticket) {
+      running = false;
+      checking = false;
+      animate();
+      refresh();
+    }
+  }
+}
+$("all").onclick = async () => {
+  if (batch || running) return;
+  batch = true;
+  const first = currentPage;
+  try {
+    for (const page of pages) {
+      if (page.result) continue;
+      switchPage(page);
+      if (!valid)
+        return show(
+          "Check plate " + (pages.indexOf(page) + 1),
+          "Move a model to a new plate or resize it.",
+        );
+      if (!(await slice("batch"))) return;
+    }
+    switchPage(first);
+    show(
+      "Project estimate",
+      pages
+        .map(
+          (p, i) =>
+            '<div class="row">Plate ' +
+            (i + 1) +
+            "<b></b>" +
+            p.result.grams +
+            " g · " +
+            duration(p.result.seconds) +
+            "</div>" +
+            (p.result.needsSupport
+              ? '<p class="risk">Unsupported regions detected on this plate.</p>'
+              : ""),
+        )
+        .join("") +
+        "<h2>" +
+        $("total").textContent +
+        "</h2>",
+    );
+  } finally {
+    batch = false;
+    refresh();
+  }
+};
+$("action").onclick = () => {
+  if (!valid && currentPage.parts.children.length > 1)
+    return show(
+      "Plate too full",
+      "Move a model to another plate with ↗ or resize it.",
+    );
+
+  if (!valid) return $("resize").click();
+  if (live) return slice();
+  location.href = "http://127.0.0.1:8791/";
+};
+$("breakdown").onclick = showMetrics;
+const saved = [];
+if (live) $("saved").querySelector("em").textContent = "Saved slices";
+$("saved").onclick = async () => {
+  show(
+    live ? "Saved slices" : "Saved quotes",
+    "<p>Saved in this preview until you reload.</p>",
+  );
+  const last = live && sessionStorage.getItem("flux-local-job");
+  if (last && /^[a-f0-9-]{36}$/.test(last)) {
+    const row = document.createElement("p");
+    $("body").append(row);
+    try {
+      const { result, state } = await (await fetch(statusUrl(last))).json();
+      row.textContent =
+        "Last job · " +
+        (state === "ready" && result
+          ? result.printer +
+            " · " +
+            result.grams +
+            " g · " +
+            duration(result.seconds) +
+            " · " +
+            result.layers +
+            " layers"
+          : state || "expired");
+    } catch {
+      row.textContent = "Worker offline";
+    }
+  }
+  for (const t of saved) {
+    const r = document.createElement("div");
+    r.className = "row";
+    r.textContent = t;
+    $("body").append(r);
+  }
+};
+$("help").onclick = () =>
+  show(
+    "Quote Studio preview",
+    remote
+      ? "Trusted STL only. Slicing sends an encrypted copy through private Supabase storage to the Ubuntu worker. Pilot limit 4 MB."
+      : live
+        ? "Open STL replaces the selected part. + STL adds parts to this plate. + Plate opens files on a new plate. Select a file in Pricing to orient or scale it. Auto supports are on by default. Turning them off runs a Bambu check. Drag below the plate to inspect it. Teal lines show generated supports after slicing. Rates and available colours come from Flux3D Materials. ABS and ASA select X1 Carbon."
+        : "Drag to orbit. Pinch or scroll to zoom. Use the file name to preview an STL locally in millimetres. No files are uploaded.<br><br>Open the local studio to load current material prices and slice your model.",
+  );
+for (const btn of document.querySelectorAll("button[title]"))
+  btn.setAttribute("aria-label", btn.title);
+
+if (live) {
+  loadCatalog();
+  window.addEventListener("focus", loadCatalog);
+} else {
+  $("mat").replaceChildren(new Option("Open local studio", ""));
+  $("rates").hidden = true;
+}

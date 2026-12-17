@@ -5,7 +5,7 @@ import Navbar from "@/components/Navbar";
 import { getCspNonce } from "@/lib/csp";
 import { absoluteUrl } from "@/lib/site";
 import { getSettings } from "@/lib/settings";
-import { getMaterialRates, includeEnquiryRates } from "./rates";
+import { getMaterialRates } from "./rates";
 import {
   pricingFaqs,
   pricingPageMeta,
@@ -144,7 +144,7 @@ export default async function PricingPage() {
     getCspNonce(),
   ]);
 
-  const materials = includeEnquiryRates(rows);
+  const materials = rows;
   return (
     <div className="public-shell studio-home">
       <Navbar transparent />

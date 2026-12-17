@@ -5,6 +5,10 @@ import ScrollReveal from "../landing/ScrollReveal";
 import s from "./pricing.module.css";
 
 export type MaterialRate = {
+  id: string;
+  summary: string;
+  recommendedFor: string;
+  colors: string[];
   name: string;
   price_per_gram: number;
   density: number | null;
@@ -74,7 +78,12 @@ export default function MaterialRates({
               <tbody>
                 {materials.map((m) => (
                   <tr key={m.name}>
-                    <th scope="row">{m.name}</th>
+                    <th scope="row">
+                      {m.name}
+                      {m.colors.length > 0 ? (
+                        <small>{m.colors.join(", ")}</small>
+                      ) : null}
+                    </th>
                     <td>{m.density == null ? "—" : m.density + " g/cm³"}</td>
                     <td>
                       {m.machine_rate == null

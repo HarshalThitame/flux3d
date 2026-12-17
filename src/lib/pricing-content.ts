@@ -41,5 +41,5 @@ export const pricingPageMeta = {
   title:
     "3D Printing Price List India — Live Material Rates & Transparent Quotes | Flux3D",
   description:
-    "Live 3D printing prices in India: transparent material rates per gram (PLA, PETG, ABS, ASA, TPU, PLA+, Silk PLA), bulk discounts, machine time, and itemised quotes. No hidden charges, pan-India delivery, instant online quotes.",
+    "Live 3D printing prices in India: transparent material rates per gram, bulk discounts, machine time, and itemised quotes. No hidden charges, pan-India delivery, instant online quotes.",
 } as const;

@@ -48,7 +48,7 @@ type ApiMaterial = {
   name: string;
   icon?: string;
   summary?: string;
-  colors?: Array<string | { hex?: string }>;
+  colors?: Array<string | { name?: string; hex?: string }>;
   properties?: MaterialSpec["properties"];
   recommendedFor?: string;
   pricePerGram?: number;
@@ -117,7 +117,10 @@ function mapApiMaterialToSpec(m: ApiMaterial): MaterialSpec {
     description:
       m.summary ||
       `${m.name} is available in the live admin catalog for custom 3D printing jobs.`,
-    color: typeof firstColor === "string" ? firstColor : firstColor?.hex,
+    color:
+      typeof firstColor === "string"
+        ? firstColor
+        : (firstColor?.hex ?? firstColor?.name),
     properties: m.properties || {
       strength: "Medium",
       flexibility: "Medium",
@@ -128,7 +131,7 @@ function mapApiMaterialToSpec(m: ApiMaterial): MaterialSpec {
       ? m.recommendedFor.split(",").map((s: string) => s.trim())
       : ["Custom printing"],
     pros: [
-      `Priced at ₹${m.pricePerGram}/g`,
+      `Priced at ₹${m.pricePerGram?.toFixed(2)}/g`,
       `Density ${m.density} g/cm³`,
       "Available in live catalog",
     ],

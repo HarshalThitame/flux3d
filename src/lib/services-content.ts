@@ -198,7 +198,7 @@ export const servicesFaqs: ServiceFaq[] = [
   {
     question: "Can you help choose the right material?",
     answer:
-      "Yes. We recommend materials based on use case, strength, heat resistance, finish, flexibility, and budget. Try PLA+ for prototypes, PETG for functional parts or Silk PLA for a glossy display piece.",
+      "Yes. We recommend materials based on use case, strength, heat resistance, finish, flexibility, and budget. Try PLA for prototypes, PETG for functional parts or TPU for flexible grips.",
   },
   {
     question: "What files can I send?",

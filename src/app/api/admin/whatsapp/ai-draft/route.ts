@@ -79,7 +79,7 @@ CUSTOMER'S RECENT ORDER CONTEXT:
 ${latestOrder ? `Order #${latestOrder.order_number} - Status: ${latestOrder.status} (${latestOrder.fulfilment_status}) - Total: ₹${latestOrder.total_amount}` : "No previous orders found."}
 
 MATERIALS & PRICING:
-${structuredData.materials || "PLA, PLA+, PETG and Silk PLA."}
+${structuredData.materials || "Please check the current material catalog."}
 
 INSTRUCTIONS:
 - Keep the tone polite, professional, and clear.

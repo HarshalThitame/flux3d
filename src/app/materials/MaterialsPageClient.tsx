@@ -14,7 +14,7 @@ import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import ScrollReveal from "../landing/ScrollReveal";
 import { price, type MaterialRate } from "../pricing/MaterialRates";
-import { guide, reels } from "./guide";
+import { guide as illustrations, reels } from "./guide";
 import s from "./materials.module.css";
 
 type Props = { rates: MaterialRate[] };
@@ -22,12 +22,12 @@ function rateFor(rates: MaterialRate[], name: string) {
   return rates.find((r) => r.name.trim().toUpperCase() === name.toUpperCase());
 }
 
-const slides = reels.map((reel) => ({
-  ...reel,
-  material: guide.find((item) => item.name === reel.name)!,
-}));
-
 function ReelStory({ rates }: Props) {
+  const slides = reels.flatMap((reel) => {
+    const rate = rateFor(rates, reel.name);
+    const material = illustrations.find((item) => item.name === reel.name);
+    return rate && material ? [{ ...reel, material, rate }] : [];
+  });
   const story = useRef<HTMLElement>(null);
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
@@ -60,13 +60,14 @@ function ReelStory({ rates }: Props) {
         top:
           el.getBoundingClientRect().top -
           54 +
-          (travel * i) / (reels.length - 1),
+          (travel * i) / Math.max(1, slides.length - 1),
         behavior: "instant",
       });
     }
     setIndex(i);
   }
-  const reel = slides[index];
+  const reel = slides[index] ?? slides[0];
+  if (!reel) return <h1>3D printing materials</h1>;
   const material = reel.material;
   const rate = rateFor(rates, reel.name);
   return (
@@ -160,7 +161,7 @@ function ReelStory({ rates }: Props) {
           </motion.div>
         </div>
         <div className={s.rail} role="group" aria-label="Filament examples">
-          {reels.map((r, i) => (
+          {slides.map((r, i) => (
             <button
               key={r.brand}
               aria-pressed={index === i}
@@ -234,7 +235,7 @@ function Comparison({ rates }: Props) {
               </div>
             </div>
           ))}
-          <p>Enquiry materials need confirmation before ordering.</p>
+          <p>Include supports when checking your print weight.</p>
         </div>
       </div>
     </section>
@@ -243,6 +244,25 @@ function Comparison({ rates }: Props) {
 
 export default function MaterialsPageClient({ rates }: Props) {
   const [category, filter] = useState("All");
+  const guide = rates.map((rate) => {
+    const illustration = illustrations.find((item) => item.name === rate.name);
+    return {
+      name: rate.name,
+      file: illustration?.file,
+      object: illustration?.object,
+      category: illustration?.category || "Other",
+      use: rate.summary,
+      limit: rate.recommendedFor,
+      colors: rate.colors,
+    };
+  });
+  if (!rates.length)
+    return (
+      <section className={s.guide}>
+        <h1>Materials unavailable</h1>
+        <p>Please try again shortly.</p>
+      </section>
+    );
   return (
     <>
       <ReelStory rates={rates} />
@@ -270,16 +290,18 @@ export default function MaterialsPageClient({ rates }: Props) {
               return (
                 <ScrollReveal key={item.name}>
                   <article>
-                    <figure>
-                      <Image
-                        src={`/studio/materials/${item.file}.webp`}
-                        alt={`${item.object} in ${item.name}`}
-                        width={800}
-                        height={800}
-                        unoptimized
-                      />
-                      <figcaption>{item.object}</figcaption>
-                    </figure>
+                    {item.file && (
+                      <figure>
+                        <Image
+                          src={`/studio/materials/${item.file}.webp`}
+                          alt={`${item.object} in ${item.name}`}
+                          width={800}
+                          height={800}
+                          unoptimized
+                        />
+                        <figcaption>{item.object}</figcaption>
+                      </figure>
+                    )}
                     <div className={s.heading}>
                       <h3>{item.name}</h3>
                       <b>
@@ -289,12 +311,15 @@ export default function MaterialsPageClient({ rates }: Props) {
                       </b>
                     </div>
                     <p>{item.use}</p>
-                    <p>{item.limit}</p>
+                    {item.limit && <p>Best for {item.limit}</p>}
+                    {item.colors.length > 0 && (
+                      <p>Colours · {item.colors.join(", ")}</p>
+                    )}
                     <Link
                       href={
                         rate?.machine_rate == null
                           ? "/contact"
-                          : "/instant-quote"
+                          : `/instant-quote?material=${encodeURIComponent(rate.id)}`
                       }
                     >
                       {rate?.machine_rate == null

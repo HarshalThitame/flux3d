@@ -176,7 +176,7 @@ function fallbackResponse(
           {
             question: "Which materials are suitable for this use case?",
             answer:
-              "Common choices include PLA, PETG, Silk PLA, and engineering materials depending on strength, detail, and heat requirements.",
+              "Common choices include PLA, PETG, and engineering materials depending on strength, detail, and heat requirements.",
           },
           {
             question: "Can Flux3D help with design for manufacturing?",
