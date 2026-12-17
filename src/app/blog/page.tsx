@@ -3,9 +3,9 @@ export const revalidate = 300;
 import { getSettings } from "@/lib/settings";
 
 import { absoluteUrl, siteConfig } from "@/lib/site";
-import Navbar from "@/components/Navbar";
+import StudioShell from "../collection/StudioShell";
 import { createAdminSupabaseClient } from "@/lib/admin/server";
-import BlogClientBoundary from "./BlogClientBoundary";
+import BlogLightClient from "./BlogLightClient";
 import type { BlogPost } from "@/lib/blog/types";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -72,7 +72,10 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
     const supabase = createAdminSupabaseClient();
     const { data, error, count } = await supabase
       .from("blog_posts")
-      .select("*", { count: "exact" })
+      .select(
+        "id,title,slug,excerpt,meta_description,category,featured_image,featured_image_alt,published_at,created_at,tags,focus_keyword,reading_time_minutes,read_time",
+        { count: "exact" },
+      )
       .eq("status", "published")
       .order("published_at", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
@@ -88,13 +91,12 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
   }
 
   return (
-    <div className="public-shell min-h-screen overflow-hidden bg-[#f9f7f4]">
-      <Navbar transparent />
-      <BlogClientBoundary
+    <StudioShell>
+      <BlogLightClient
         posts={posts}
         page={page}
         totalPages={Math.max(1, Math.ceil(total / limit))}
       />
-    </div>
+    </StudioShell>
   );
 }

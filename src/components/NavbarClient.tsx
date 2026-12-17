@@ -89,7 +89,10 @@ export default function NavbarClient({
     pathname === "/" ||
     pathname === "/services" ||
     pathname === "/pricing" ||
-    pathname === "/materials";
+    pathname === "/materials" ||
+    pathname === "/gallery" ||
+    pathname === "/blog" ||
+    pathname?.startsWith("/blog/");
   const [isOpen, setIsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
