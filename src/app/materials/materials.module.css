@@ -10,7 +10,7 @@
 }
 @media (min-height: 690px) and (min-width: 360px) {
   .story[data-static="false"] {
-    height: 270svh;
+    height: 210svh;
   }
   .story[data-static="false"] .stage {
     position: sticky;
@@ -86,17 +86,41 @@
 .spool {
   width: min(91cqh, 84cqw);
   left: calc(55% - min(45.5cqh, 42cqw));
-  filter: drop-shadow(10px 19px 15px #16161c22);
+}
+.spool,
+.sample {
+  display: grid;
+  aspect-ratio: 1;
+}
+.spool img,
+.sample img {
+  grid-area: 1/1;
+  width: 100%;
+  height: auto;
+  transition:
+    opacity 0.28s ease-in-out,
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.visual img[aria-hidden="true"] {
+  opacity: 0;
+}
+.sample img[aria-hidden="true"] {
+  transform: translate3d(0, 8%, 0) scale(0.94);
+}
+.strand path {
+  transition: stroke 0.28s ease-in-out;
+}
+.story[data-static="true"] .visual :is(img, path) {
+  transition: none;
 }
 .visual:before {
   content: "";
   position: absolute;
   top: calc(50% + min(37cqh, 37cqw));
   width: 54%;
-  height: 6%;
+  height: 11%;
   border-radius: 50%;
-  background: #241e2050;
-  filter: blur(13px);
+  background: radial-gradient(ellipse, #241e2045, transparent 70%);
   transform: skewX(-50deg);
 }
 .strand {
@@ -115,6 +139,7 @@
 .copy h2 + p {
   font-size: clamp(17px, 1.6vw, 27px);
   line-height: 1.2;
+  min-height: 2.4em;
   letter-spacing: -0.035em;
   margin: 14px 0 0;
   max-width: 23ch;
@@ -419,7 +444,6 @@
   width: min(39cqh, 33cqw);
   left: calc(52% - min(60cqh, 52cqw));
   top: calc(50% + min(7cqh, 8cqw));
-  filter: drop-shadow(3px 10px 7px #15141233);
 }
 @media (max-width: 1023px) {
   .stage {

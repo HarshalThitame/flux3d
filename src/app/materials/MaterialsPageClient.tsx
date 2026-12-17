@@ -7,12 +7,12 @@ import {
   motion,
   useMotionValueEvent,
   useScroll,
+  useSpring,
   useTransform,
 } from "framer-motion";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import ScrollReveal from "../landing/ScrollReveal";
-import { STUDIO_REVEAL_TRANSITION } from "../landing/studio-motion";
 import { price, type MaterialRate } from "../pricing/MaterialRates";
 import { guide, reels } from "./guide";
 import s from "./materials.module.css";
@@ -22,6 +22,11 @@ function rateFor(rates: MaterialRate[], name: string) {
   return rates.find((r) => r.name.trim().toUpperCase() === name.toUpperCase());
 }
 
+const slides = reels.map((reel) => ({
+  ...reel,
+  material: guide.find((item) => item.name === reel.name)!,
+}));
+
 function ReelStory({ rates }: Props) {
   const story = useRef<HTMLElement>(null);
   const reduced = useReducedMotion();
@@ -30,14 +35,22 @@ function ReelStory({ rates }: Props) {
     target: story,
     offset: ["start 54px", "end end"],
   });
-  const turn = useTransform(scrollYProgress, [0, 1], [0, 35]);
-  const lift = useTransform(scrollYProgress, [0, 0.5, 1], [0, -16, 0]);
+  // Only the reel follows the spring. The browser owns the page scroll.
+  const progress = useSpring(scrollYProgress, {
+    stiffness: 360,
+    damping: 36,
+    mass: 0.8,
+  });
+  const turn = useTransform(progress, [0, 1], [-3, 23]);
+  const lift = useTransform(progress, [0, 0.5, 1], [0, -10, 0]);
+  const step = useTransform(scrollYProgress, (value) =>
+    Math.round(value * (slides.length - 1)),
+  );
   const isPinned = () =>
     story.current &&
     getComputedStyle(story.current.firstElementChild!).position === "sticky";
-  useMotionValueEvent(scrollYProgress, "change", (value) => {
-    if (!reduced && isPinned())
-      setIndex(Math.round(value * (reels.length - 1)));
+  useMotionValueEvent(step, "change", (value) => {
+    if (!reduced && isPinned()) setIndex(value);
   });
   function choose(i: number) {
     const el = story.current;
@@ -53,10 +66,9 @@ function ReelStory({ rates }: Props) {
     }
     setIndex(i);
   }
-  const reel = reels[index];
-  const material = guide.find((item) => item.name === reel.name)!;
+  const reel = slides[index];
+  const material = reel.material;
   const rate = rateFor(rates, reel.name);
-  const transition = reduced ? { duration: 0 } : STUDIO_REVEAL_TRANSITION;
   return (
     <section ref={story} className={s.story} data-static={reduced}>
       <div className={s.stage}>
@@ -69,73 +81,59 @@ function ReelStory({ rates }: Props) {
         <div className={s.scene}>
           <div className={s.visual}>
             <svg className={s.strand} viewBox="0 0 800 600" aria-hidden="true">
-              <motion.path
-                key={reel.file}
+              <path
                 d="M400 302 C 638 308 778 519 610 521 S 487 378 769 427 Q 933 457 990 244"
                 fill="none"
                 stroke={reel.color}
                 strokeWidth="5"
-                initial={{ pathLength: reduced ? 1 : 0 }}
-                animate={{ pathLength: 1 }}
-                transition={transition}
               />
             </svg>
             <motion.div
               className={s.spool}
               style={reduced ? undefined : { rotate: turn, y: lift }}
             >
-              <motion.div
-                key={reel.file}
-                initial={
-                  reduced
-                    ? false
-                    : {
-                        x: reel.x,
-                        y: reel.y,
-                        rotate: reel.angle,
-                        opacity: 0.1,
-                        scale: 0.78,
-                      }
-                }
-                animate={{ x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }}
-                transition={transition}
-              >
+              {slides.map((slide, i) => (
                 <Image
-                  src={`/studio/materials/${reel.file}.webp`}
-                  alt={`Illustration of a ${reel.brand} ${reel.name} filament spool`}
+                  key={slide.file}
+                  src={`/studio/materials/${slide.file}.webp`}
+                  alt={`Illustration of a ${slide.brand} ${slide.name} filament spool`}
+                  aria-hidden={i !== index}
+                  style={{
+                    transform:
+                      reduced || i === index
+                        ? "none"
+                        : `translate3d(${slide.x / 4}px,${slide.y / 4}px,0) rotate(${slide.angle / 2}deg) scale(.94)`,
+                  }}
                   width={1200}
                   height={1200}
                   unoptimized
                   loading="eager"
+                  fetchPriority={i === 0 ? "high" : "low"}
                 />
-              </motion.div>
+              ))}
             </motion.div>
             <div className={s.sample}>
-              <motion.div
-                key={material.file}
-                initial={reduced ? false : { clipPath: "inset(100% 0 0 0)" }}
-                animate={{ clipPath: "inset(0% 0 0 0)" }}
-                transition={
-                  reduced ? transition : { duration: 0.86, ease: "linear" }
-                }
-              >
+              {slides.map(({ material }, i) => (
                 <Image
+                  key={material.file}
                   src={`/studio/materials/${material.file}.webp`}
                   width={800}
                   height={800}
                   alt={`${material.name} example – ${material.object}`}
+                  aria-hidden={i !== index}
                   unoptimized
                   loading="eager"
+                  fetchPriority="low"
                 />
-              </motion.div>
+              ))}
             </div>
           </div>
           <motion.div
-            key={reel.name}
+            key={reel.file}
             className={s.copy}
-            initial={reduced ? false : { opacity: 0, y: 24 }}
+            initial={reduced ? false : { opacity: 0.72, y: 7 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={transition}
+            transition={{ duration: reduced ? 0 : 0.26, ease: "easeOut" }}
           >
             <p className="studio-label">
               0{index + 1} / {reel.brand}

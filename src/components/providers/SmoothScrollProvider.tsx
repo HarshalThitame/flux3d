@@ -9,9 +9,9 @@ type ReactLenisProps = {
   children: React.ReactNode;
 };
 
+// Home and Materials drive their sticky scenes from native scroll.
 const MARKETING_ROUTES = new Set([
   "services",
-  "materials",
   "about",
   "contact",
   "features",

@@ -16,6 +16,11 @@ test("filament examples, project filters and cost comparison", async ({
     { timeout: 15000 },
   );
   const brands = page.getByRole("group", { name: "Filament examples" });
+  const spools = page.locator(
+    'main section:first-child img[alt$="filament spool"]',
+  );
+  await expect(spools).toHaveCount(4);
+  const firstSpool = await spools.first().elementHandle();
   for (const [brand, name] of [
     ["Numakers", "PLA+"],
     ["ELEGOO", "PETG"],
@@ -24,6 +29,10 @@ test("filament examples, project filters and cost comparison", async ({
   ]) {
     await brands.getByRole("button", { name: new RegExp(brand) }).click();
     await expect(page.locator("main h2").first()).toHaveText(name);
+    await expect(
+      page.getByRole("img", { name: new RegExp(brand + ".*filament spool") }),
+    ).toHaveCount(1);
+    expect(await firstSpool?.evaluate((img) => img.isConnected)).toBe(true);
   }
   expect(
     await page.evaluate(
