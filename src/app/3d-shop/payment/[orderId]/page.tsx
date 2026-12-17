@@ -1,3 +1,4 @@
+import ShopProgress from "@/components/shop/ShopProgress";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -63,17 +64,17 @@ function getPrimaryImage(order: ShopOrder) {
   );
 }
 
-const SHOP_GOLD_THEME = {
-  accent: "#c9a962",
+const SHOP_PAYMENT_THEME = {
+  accent: "#101111",
   accentFaint: "rgba(201, 169, 98, 0.1)",
   accentBorder: "rgba(201, 169, 98, 0.2)",
-  accentText: "#a18342",
+  accentText: "#101111",
   buttonBg: "#111111",
   buttonHoverBg: "#333333",
-  buttonShadow: "0 8px 32px rgba(0, 0, 0, 0.15)",
+  buttonShadow: "none",
   containerBorder: "rgba(0, 0, 0, 0.08)",
   containerBg: "rgba(255, 255, 255, 0.8)",
-  containerRadius: "24px",
+  containerRadius: "12px",
 };
 
 export default async function RazorpayShopPaymentPage({
@@ -149,42 +150,37 @@ export default async function RazorpayShopPaymentPage({
 
   return (
     <ShopShell transparentNav>
-      <main className="min-h-screen bg-[#fafafa] text-[#111111] selection:bg-[#c9a962]/30">
-        <div className="relative w-full h-[45vh] lg:h-[50vh]">
-          {primaryImage ? (
-            <>
+      <main className="shop-purchase w-full px-4 pb-24 pt-6 md:px-8 lg:px-16">
+        <div className="mx-auto max-w-7xl">
+          <ShopProgress current="Payment" />
+          <h1>Secure payment</h1>
+          <div className="flex gap-4 items-center py-6">
+            {primaryImage && (
               <Image
                 src={primaryImage}
-                alt={order.items[0]?.productName || "3D Shop order item"}
-                fill
-                priority
-                sizes="100vw"
-                className="object-cover"
+                alt=""
+                width={84}
+                height={84}
+                className="size-20 rounded-lg object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#fafafa] via-[#fafafa]/60 to-transparent" />
-            </>
-          ) : (
-            <div className="w-full h-full bg-gradient-to-b from-neutral-100 to-[#fafafa]" />
-          )}
-
-          <div className="absolute bottom-10 left-0 right-0 px-6 text-center">
-            <h1 className="font-light tracking-[0.25em] uppercase text-[10px] text-neutral-500 mb-3">
-              Checkout
-            </h1>
-            <div className="text-3xl md:text-4xl font-normal tracking-wide text-[#111111]">
-              {order.items[0]?.productName || "Complete Payment"}
+            )}
+            <div>
+              <p className="text-sm">Order {order.order_number}</p>
+              <h2 className="text-xl">
+                {order.items[0]?.productName}
+                {order.items.length > 1 && ` + ${order.items.length - 1} more`}
+              </h2>
             </div>
           </div>
         </div>
-
-        <div className="relative z-10 px-4 md:px-8 pb-24 mx-auto max-w-5xl -mt-2 lg:grid lg:grid-cols-[1fr_1.2fr] lg:gap-16 lg:-mt-12 lg:items-start">
-          <section className="space-y-6 hidden lg:block">
-            <div className="backdrop-blur-2xl bg-white border border-black/5 rounded-[24px] p-8 shadow-2xl shadow-black/5">
+        <div className="mx-auto max-w-7xl lg:grid lg:grid-cols-[1fr_1.2fr] lg:gap-10 lg:items-start">
+          <section className="space-y-6">
+            <div className="bg-white border border-black/15 rounded-xl p-5 md:p-8">
               <div className="flex items-center justify-between mb-8">
-                <h3 className="text-[10px] uppercase tracking-[0.2em] text-neutral-500 font-bold">
+                <h3 className="text-xl text-neutral-900 font-bold">
                   Shipping Details
                 </h3>
-                <MapPin className="w-4 h-4 text-[#c9a962]" />
+                <MapPin className="w-4 h-4 text-[#101111]" />
               </div>
               <div className="space-y-6">
                 <div className="flex justify-between items-start">
@@ -215,7 +211,7 @@ export default async function RazorpayShopPaymentPage({
 
             <Link
               href="/3d-shop/cart"
-              className="inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-widest text-neutral-500 transition hover:text-[#111111]"
+              className="hidden lg:inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-widest text-neutral-500 transition hover:text-[#111111]"
             >
               <ArrowLeft className="h-4 w-4" />
               Return to Cart
@@ -240,7 +236,7 @@ export default async function RazorpayShopPaymentPage({
               successHref={
                 isGuestOrder
                   ? `/3d-shop/track/${order.id}?token=${encodeURIComponent(guestToken ?? "")}`
-                  : `/3d-shop/order/${order.id}?payment=success`
+                  : `/3d-shop/order-success?orderId=${order.id}`
               }
               orderNumber={order.order_number}
               amountPaise={savedMoney.totalPaise}
@@ -270,7 +266,7 @@ export default async function RazorpayShopPaymentPage({
                     </span>
                   </div>
                   {savedMoney.couponDiscountPaise > 0 && (
-                    <div className="flex items-center justify-between text-sm text-[#c9a962]">
+                    <div className="flex items-center justify-between text-sm text-[#101111]">
                       <span className="font-light tracking-wide">
                         {order.coupon_code
                           ? `Coupon (${order.coupon_code})`
@@ -282,7 +278,7 @@ export default async function RazorpayShopPaymentPage({
                     </div>
                   )}
                   {savedMoney?.offerDiscountPaise ? (
-                    <div className="flex items-center justify-between text-sm text-[#c9a962]">
+                    <div className="flex items-center justify-between text-sm text-[#101111]">
                       <span className="font-light tracking-wide">
                         Automatic offer
                       </span>
@@ -331,8 +327,8 @@ export default async function RazorpayShopPaymentPage({
                   </div>
                 </div>
               }
-              themeColor="#c9a962"
-              theme={SHOP_GOLD_THEME}
+              themeColor="#101111"
+              theme={SHOP_PAYMENT_THEME}
             />
           </aside>
 

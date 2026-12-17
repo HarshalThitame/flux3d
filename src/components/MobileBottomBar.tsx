@@ -89,7 +89,11 @@ export default function MobileBottomBar() {
   }
 
   const isActive = (item: BarItem) =>
-    item.match.some((prefix) => pathname.startsWith(prefix));
+    item.href === "/3d-shop"
+      ? /^\/3d-shop(?:\/(?:product|category|search|wishlist)(?:\/|$)|\/?$)/.test(
+          pathname,
+        )
+      : item.match.some((prefix) => pathname.startsWith(prefix));
 
   // 4th slot: Orders when logged in, Login when guest
   const accountItem: BarItem = isAuthenticated

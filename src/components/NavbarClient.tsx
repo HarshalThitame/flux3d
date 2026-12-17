@@ -16,6 +16,7 @@ import {
   Menu,
   MoreVertical,
   ShoppingCart,
+  ShoppingBag,
   X,
   ArrowUpRight,
 } from "lucide-react";
@@ -30,9 +31,23 @@ import { lockBodyScroll, unlockBodyScroll } from "@/lib/scroll-lock";
 import type { ShopPublicCategory } from "@/lib/shop/public-types";
 import ShopMegaMenu from "@/components/shop/ShopMegaMenu";
 
+function PendingShopCart() {
+  const path = usePathname();
+  if (!path?.startsWith("/3d-shop")) return null;
+  return (
+    <Link
+      className="shop-cart-nav-button inline-flex items-center justify-center rounded-full"
+      href="/3d-shop/cart"
+      aria-label="3D Shop Cart"
+    >
+      <ShoppingBag size={16} />
+    </Link>
+  );
+}
+
 const ShopNavControls = dynamic(
   () => import("@/components/shop/ShopNavControls"),
-  { ssr: false },
+  { ssr: false, loading: PendingShopCart },
 );
 const CART_SKIP_RESTORE_FLAG = "flux3d-cart-skip-restore";
 
@@ -85,9 +100,11 @@ export default function NavbarClient({
 }: NavbarClientProps) {
   const { profile: liveProfile, loading } = useProfile(user, { enabled: true });
   const pathname = usePathname();
+  const shopNav = pathname?.startsWith("/3d-shop");
   const studioNav =
     pathname === "/" ||
     pathname === "/services" ||
+    shopNav ||
     pathname === "/pricing" ||
     pathname === "/materials" ||
     pathname === "/gallery" ||
@@ -416,7 +433,7 @@ export default function NavbarClient({
         </div>
 
         <div className="navbar-actions relative z-10 hidden items-center gap-2.5 lg:flex">
-          <CartButton />
+          {!shopNav && <CartButton />}
           <ShopNavControls
             currentPath={currentPath}
             currentUser={currentUser}
@@ -594,7 +611,7 @@ export default function NavbarClient({
           )}
         </div>
 
-        {studioNav && (
+        {studioNav && !shopNav && (
           <Link
             href="/instant-quote"
             prefetch={false}

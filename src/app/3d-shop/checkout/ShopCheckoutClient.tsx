@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
+import ShopProgress from "@/components/shop/ShopProgress";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -481,14 +482,18 @@ export default function ShopCheckoutClient({
   if (items.length === 0) return null;
 
   return (
-    <main className="px-4 pb-20 pt-5 md:px-8 lg:px-16">
+    <main className="shop-purchase px-4 pb-20 pt-5 md:px-8 lg:px-16">
       {toast && (
-        <div className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-4 z-[120] max-w-[calc(100vw-2rem)] rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 shadow-xl sm:right-5 sm:max-w-sm">
+        <div
+          role="alert"
+          className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-4 z-[120] max-w-[calc(100vw-2rem)] rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 shadow-xl sm:right-5 sm:max-w-sm"
+        >
           {toast}
         </div>
       )}
 
       <div className="mx-auto max-w-7xl">
+        <ShopProgress current="Delivery" />
         <div className="mb-8">
           <p className="text-sm font-semibold text-[var(--shop-gold)]">
             3D Shop
@@ -505,29 +510,18 @@ export default function ShopCheckoutClient({
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
           <section className="space-y-6">
             {isGuest && (
-              <div className="rounded-[var(--shop-radius-xl)] border border-[var(--shop-border-gold)] bg-[var(--shop-gold-faint)] p-4 sm:p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-[var(--shop-gold)] shadow-[var(--shop-shadow-sm)]">
-                      <LogIn className="h-5 w-5" />
-                    </span>
-                    <p className="text-sm font-semibold text-[var(--shop-text-primary)]">
-                      Have an account? Log in for faster checkout with saved
-                      addresses.
-                    </p>
-                  </div>
+              <div className="flex items-center gap-3 border-b border-[var(--shop-border-light)] pb-4">
+                <LogIn size={18} className="shrink-0" />
+                <p className="text-sm">
+                  Checking out as a guest?{" "}
                   <Link
                     href="/login?next=%2F3d-shop%2Fcheckout"
                     prefetch={false}
-                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--shop-border-gold)] bg-[var(--shop-gold)] px-5 text-sm font-semibold text-white transition hover:opacity-90"
+                    className="font-semibold underline underline-offset-4"
                   >
-                    Log In
-                  </Link>
-                </div>
-                <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-[var(--shop-text-secondary)]">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--shop-gold)]" />
-                  No spam, no promotional emails — you will only receive
-                  mandatory order updates and your receipt.
+                    Log in
+                  </Link>{" "}
+                  to use saved addresses.
                 </p>
               </div>
             )}
@@ -542,7 +536,7 @@ export default function ShopCheckoutClient({
               </div>
 
               {isGuest && (
-                <div className="mt-5 rounded-2xl border border-[var(--shop-border-gold)] bg-[var(--shop-gold-faint)] p-4">
+                <div className="mt-5 border-b border-[var(--shop-border-light)] pb-5">
                   <label className="block">
                     <span className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--shop-text-muted)]">
                       Email for order updates
@@ -557,8 +551,8 @@ export default function ShopCheckoutClient({
                     />
                   </label>
                   <p className="mt-2 text-xs leading-5 text-[var(--shop-text-secondary)]">
-                    Checkout as guest — no account needed. Your receipt and
-                    order-tracking link will be emailed here after payment.
+                    We’ll email your receipt and tracking link here after
+                    payment.
                   </p>
                   <label className="mt-3 flex items-start gap-2.5 text-xs leading-5 font-semibold text-[var(--shop-text-secondary)]">
                     <input
@@ -569,18 +563,20 @@ export default function ShopCheckoutClient({
                       }
                       className="mt-0.5 h-4 w-4 shrink-0"
                     />
-                    I consent to Flux3D processing my name, contact details and
-                    address solely to fulfil this order, as required by the DPDP
-                    Act 2023. This is separate from the{" "}
-                    <a
-                      href="/terms"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline underline-offset-4"
-                    >
-                      Terms &amp; Conditions
-                    </a>
-                    .
+                    <span>
+                      I consent to Flux3D processing my name, contact details
+                      and address solely to fulfil this order, as required by
+                      the DPDP Act 2023. This is separate from the{" "}
+                      <a
+                        href="/terms-and-conditions"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-4"
+                      >
+                        Terms &amp; Conditions
+                      </a>
+                      .
+                    </span>
                   </label>
                 </div>
               )}
@@ -655,8 +651,8 @@ export default function ShopCheckoutClient({
                       ["name", "Full Name"],
                       ["phone", "Phone Number"],
                       ["line1", "Address Line 1"],
-                      ["line2", "Address Line 2"],
-                      ["pincode", "Pincode"],
+                      ["line2", "Address Line 2 (optional)"],
+                      ["pincode", "PIN code"],
                       ["city", "City"],
                       ["state", "State"],
                     ] as Array<[keyof AddressFormState, string]>
@@ -673,6 +669,29 @@ export default function ShopCheckoutClient({
                         {label}
                       </span>
                       <input
+                        name={field}
+                        autoComplete={
+                          {
+                            name: "name",
+                            phone: "tel-national",
+                            line1: "address-line1",
+                            line2: "address-line2",
+                            city: "address-level2",
+                            state: "address-level1",
+                            pincode: "postal-code",
+                          }[field]
+                        }
+                        inputMode={
+                          field === "phone"
+                            ? "tel"
+                            : field === "pincode"
+                              ? "numeric"
+                              : "text"
+                        }
+                        aria-invalid={Boolean(addressErrors[field])}
+                        aria-describedby={
+                          addressErrors[field] ? `error-${field}` : undefined
+                        }
                         value={addressForm[field]}
                         onChange={(event) => {
                           const value = event.target.value;
@@ -717,7 +736,10 @@ export default function ShopCheckoutClient({
                         }`}
                       />
                       {addressErrors[field] && (
-                        <span className="mt-1 block text-xs text-rose-600">
+                        <span
+                          id={`error-${field}`}
+                          className="mt-1 block text-xs text-rose-600"
+                        >
                           {addressErrors[field]}
                         </span>
                       )}

@@ -169,7 +169,7 @@ export default function QuickAddModal({
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[120]"
+          className="shop-quick-add fixed inset-0 z-[120]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -182,6 +182,9 @@ export default function QuickAddModal({
           />
           <motion.div
             ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={product.name}
             initial={{ y: 24, opacity: 0, scale: 0.98 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 24, opacity: 0, scale: 0.98 }}

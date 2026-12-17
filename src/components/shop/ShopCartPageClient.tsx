@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import ShopProgress from "@/components/shop/ShopProgress";
 import Link from "next/link";
 import { AlertTriangle, ShoppingBag, Trash2 } from "lucide-react";
 import QuantityStepper from "@/components/shop/QuantityStepper";
@@ -14,7 +15,7 @@ import { formatShopPrice } from "@/lib/shop/selection";
 import { getShopCartTotals, useShopCartStore } from "@/stores/shopCartStore";
 import { getCartFromStorage, getCartStorageKey } from "@/lib/cart/utils";
 import { refreshShopCartFromServer } from "@/lib/cart/shop-cart-sync";
-import CartSwitcher from "@/components/cart/CartSwitcher";
+
 import { useShopQuote } from "@/components/shop/useShopQuote";
 import ShopQuoteSummary from "@/components/shop/ShopQuoteSummary";
 
@@ -40,9 +41,7 @@ export default function ShopCartPageClient() {
   const priceChangedItemIds = useShopCartStore(
     (state) => state.priceChangedItemIds,
   );
-  const [quoteCartCount] = useState(() =>
-    getQuoteCartCount(),
-  );
+  const [quoteCartCount] = useState(() => getQuoteCartCount());
 
   useEffect(() => {
     void refreshShopCartFromServer();
@@ -63,19 +62,27 @@ export default function ShopCartPageClient() {
   useShopCartPromotionSync(totals.subtotal);
   const authoritativeQuote = useShopQuote();
 
+  const customCartLink = (
+    <Link
+      href="/cart"
+      className="inline-flex min-h-11 items-center gap-2 text-sm underline underline-offset-4"
+    >
+      Open custom print cart {quoteCartCount > 0 && `(${quoteCartCount})`}
+    </Link>
+  );
   if (items.length === 0) {
     return (
-      <main className="px-4 pb-24 pt-6 md:px-8 lg:px-16 lg:pt-8">
-        <section className="mx-auto grid min-h-[60vh] max-w-3xl place-items-center rounded-[var(--shop-radius-xl)] border border-[var(--shop-border-light)] bg-[var(--shop-bg-elevated)] p-8 text-center shadow-[var(--shop-shadow-sm)]">
+      <main className="shop-purchase px-4 pb-24 pt-6 md:px-8 lg:px-16 lg:pt-8">
+        <section className="studio-empty mx-auto grid min-h-[48vh] max-w-7xl place-items-center rounded-[var(--shop-radius-xl)] border border-[var(--shop-border-light)] bg-[var(--shop-bg-elevated)] p-8 text-center shadow-[var(--shop-shadow-sm)]">
           <div>
             <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-[var(--shop-border-gold)] bg-[var(--shop-gold-faint)] text-[var(--shop-gold)]">
               <ShoppingBag className="h-7 w-7" />
             </div>
             <h1 className="font-[var(--shop-font-heading)] mt-6 text-3xl font-semibold text-[var(--shop-text-primary)]">
-              Your 3D Shop cart is empty
+              Your cart is empty
             </h1>
             <p className="mt-3 text-[var(--shop-text-secondary)]">
-              Add ready-to-ship products from 3D Shop.
+              Explore lighting, décor and more from the 3D Shop.
             </p>
             <Link
               href="/3d-shop"
@@ -85,16 +92,15 @@ export default function ShopCartPageClient() {
             </Link>
           </div>
         </section>
-        <div className="mx-auto mt-6 max-w-3xl">
-          <CartSwitcher variant="shop" quoteCartCount={quoteCartCount} />
-        </div>
+        <div className="mx-auto mt-6 max-w-7xl">{customCartLink}</div>
       </main>
     );
   }
 
   return (
-    <main className="px-4 pb-24 pt-6 md:px-8 lg:px-16 lg:pt-8">
+    <main className="shop-purchase px-4 pb-24 pt-6 md:px-8 lg:px-16 lg:pt-8">
       <div className="mx-auto max-w-7xl">
+        <ShopProgress current="Cart" />
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--shop-gold)]">
@@ -117,9 +123,7 @@ export default function ShopCartPageClient() {
           </button>
         </div>
 
-        <div className="mb-6">
-          <CartSwitcher variant="shop" quoteCartCount={quoteCartCount} />
-        </div>
+        <div className="mb-6">{customCartLink}</div>
 
         {priceChangedItemIds.length > 0 && (
           <div className="mb-6 rounded-[var(--shop-radius-lg)] border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-800">
@@ -255,7 +259,9 @@ export default function ShopCartPageClient() {
                 disabled
                 className="mt-5 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--shop-radius-lg)] bg-[var(--shop-gold)] px-6 text-base font-semibold text-[var(--luxury-charcoal)] opacity-60"
               >
-                {authoritativeQuote.error ? "Verify total to continue" : "Verifying total…"}
+                {authoritativeQuote.error
+                  ? "Verify total to continue"
+                  : "Verifying total…"}
               </button>
             )}
             <Link

@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { Box, ShoppingBag, Star } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+
 import { addToast } from "@/lib/toast/store";
 import type { ShopPublicProduct } from "@/lib/shop/public-types";
 import {
@@ -46,7 +46,7 @@ export default function ProductCard({
   const [modelRequested, setModelRequested] = useState(false);
   const [added, setAdded] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const reduceMotion = useReducedMotion();
+
   const addItem = useShopCartStore((state) => state.addItem);
 
   useEffect(() => {
@@ -164,16 +164,8 @@ export default function ProductCard({
 
   return (
     <>
-      <motion.article
-        initial={reduceMotion ? false : { opacity: 0, y: 16 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-40px" }}
-        transition={{
-          duration: reduceMotion ? 0 : 0.5,
-          delay: reduceMotion ? 0 : index * 0.06,
-          ease: [0.16, 1, 0.3, 1],
-        }}
-        className={`group relative flex h-full flex-col overflow-hidden rounded-[var(--shop-radius-lg)] border border-[var(--shop-border-light)] bg-[var(--shop-bg-elevated)] shadow-[var(--shop-shadow-sm)] transition-all duration-300 hover:-translate-y-1 hover:border-[var(--shop-border-gold)] hover:shadow-[var(--shop-shadow-md)] focus-within:border-[var(--shop-border-gold)] motion-reduce:transform-none motion-reduce:transition-none ${className}`}
+      <article
+        className={`studio-product group relative flex h-full flex-col overflow-hidden rounded-[var(--shop-radius-lg)] border border-[var(--shop-border-light)] bg-[var(--shop-bg-elevated)] shadow-[var(--shop-shadow-sm)] transition-all duration-300 hover:-translate-y-1 hover:border-[var(--shop-border-gold)] hover:shadow-[var(--shop-shadow-md)] focus-within:border-[var(--shop-border-gold)] motion-reduce:transform-none motion-reduce:transition-none ${className}`}
       >
         <WishlistButton
           productId={product.id}
@@ -193,11 +185,8 @@ export default function ProductCard({
                 src={images[0]}
                 alt={product.image_alt?.[images[0]] || product.name}
                 fill
-                sizes={
-                  isHomeShelf
-                    ? "(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 82vw"
-                    : "(min-width: 1024px) 25vw, 50vw"
-                }
+                loading={index < 4 ? "eager" : "lazy"}
+                sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
                 className="object-cover transition duration-700 ease-out group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none"
                 onError={() => setFailedImage(images[0] ?? null)}
               />
@@ -230,7 +219,7 @@ export default function ProductCard({
                 {categoryLabel}
               </p>
             ) : null}
-            <h3 className="font-[var(--shop-font-heading)] line-clamp-2 min-h-[44px] text-base font-semibold leading-snug text-[var(--shop-text-primary)]">
+            <h3 className="font-[var(--shop-font-heading)] line-clamp-2 min-h-[2.75em] text-base font-semibold leading-snug text-[var(--shop-text-primary)]">
               {product.name}
             </h3>
             {product.review_count > 0 && (
@@ -307,7 +296,7 @@ export default function ProductCard({
             )}
           </div>
         </div>
-      </motion.article>
+      </article>
       {mounted &&
         createPortal(
           <QuickAddModal

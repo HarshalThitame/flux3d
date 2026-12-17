@@ -257,7 +257,7 @@ export default function ShopCategoryBrowser({
 
   return (
     <>
-      <section className="relative min-h-[320px] overflow-hidden px-4 pb-12 pt-24 md:px-8 lg:px-16 lg:pt-32">
+      <section className="relative mx-[var(--studio-pad)] mt-5 overflow-hidden px-5 py-10 md:p-16">
         {category.banner_image_url ? (
           <Image
             src={category.banner_image_url}
@@ -270,7 +270,7 @@ export default function ShopCategoryBrowser({
         ) : (
           <div className="absolute inset-0 bg-[var(--shop-bg-muted)]" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-r from-[var(--shop-text-primary)]/80 via-[var(--shop-text-primary)]/50 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[var(--shop-text-primary)]/80 via-[var(--shop-text-primary)]/50 to-black/20" />
         <div className="relative z-10 mx-auto max-w-7xl">
           <nav
             aria-label="Breadcrumb"

@@ -14,7 +14,12 @@ import {
 import ShopShell from "@/components/shop/ShopShell";
 import { createAdminSupabaseClient } from "@/lib/admin/server";
 import { getCurrentUserProfile } from "@/lib/auth/server";
-import { mapShopOrderRow, type ShopOrder } from "@/lib/shop/orders";
+import {
+  isShopOrderPaid,
+  getShopPaymentStatusLabel,
+  mapShopOrderRow,
+  type ShopOrder,
+} from "@/lib/shop/orders";
 import { verifyGuestOrderAccess } from "@/lib/shop/guest-access";
 import { getSettings } from "@/lib/settings";
 import { formatShopPrice } from "@/lib/shop/selection";
@@ -208,7 +213,15 @@ export default async function TrackOrderPage({
               <span className="font-bold text-[var(--shop-text-primary)]">
                 {formatShopPrice(order.total_amount)}
               </span>
-              <span>Payment: {order.payment_status}</span>
+              {isShopOrderPaid(order.payment_status) ? (
+                <span className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 font-semibold text-emerald-900">
+                  <CheckCircle2 size={16} /> Payment received
+                </span>
+              ) : (
+                <span>
+                  Payment: {getShopPaymentStatusLabel(order.payment_status)}
+                </span>
+              )}
             </p>
           </div>
 

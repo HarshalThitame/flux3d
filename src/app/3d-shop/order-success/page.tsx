@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import ShopProgress from "@/components/shop/ShopProgress";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -24,6 +25,7 @@ import {
   getShopFulfilmentStatusLabel,
   getShopPaymentStatusLabel,
   SHOP_FULFILMENT_PROGRESS,
+  isShopOrderPaid,
   mapShopOrderRow,
   normalizeShopOrderMoney,
   type ShopOrder,
@@ -107,6 +109,8 @@ export default async function ShopOrderSuccessPage({
 
   const order = await getSuccessOrder(orderId, auth.profile.id);
   if (!order) redirect("/3d-shop/orders");
+  if (!isShopOrderPaid(order.payment_status))
+    redirect(`/3d-shop/order/${order.id}`);
   const itemCount = getOrderItemCount(order);
   const primaryImage = getPrimaryImage(order);
   const previewItems = order.items.slice(0, 4);
@@ -117,11 +121,11 @@ export default async function ShopOrderSuccessPage({
     label: getShopFulfilmentStatusLabel(status),
     detail:
       index === 0
-        ? "Order locked"
+        ? "Order placed"
         : index === 3
-          ? "Dispatch prep"
+          ? "Ready for dispatch"
           : index === 4
-            ? "Tracking shared"
+            ? "Shipped"
             : "",
     active: index <= currentFulfilmentIndex,
   }));
@@ -129,25 +133,22 @@ export default async function ShopOrderSuccessPage({
   return (
     <ShopShell transparentNav>
       <main className="relative isolate overflow-hidden px-4 pb-16 pt-7 sm:px-6 lg:px-10 lg:pb-24 lg:pt-10">
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[var(--shop-gradient-hero)]" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-28 bg-[linear-gradient(180deg,rgba(255,255,255,0.9),transparent)]" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-56 bg-[linear-gradient(0deg,rgba(16,185,129,0.06),transparent)]" />
-
         <div className="mx-auto max-w-7xl">
-          <section className="grid min-h-[calc(100vh-130px)] items-center gap-10 py-8 lg:grid-cols-[minmax(0,1.03fr)_minmax(360px,0.7fr)] lg:py-12">
+          <ShopProgress current="Receipt" />
+          <section className="grid items-start gap-10 py-8 lg:grid-cols-[minmax(0,1.03fr)_minmax(360px,0.7fr)] lg:py-12">
             <div className="min-w-0">
               <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700 shadow-[var(--shop-shadow-sm)]">
                 <BadgeCheck className="h-4 w-4 shrink-0" />
-                Order Placed
+                Payment received
               </div>
 
               <h1 className="font-[var(--shop-font-heading)] mt-6 max-w-4xl text-[clamp(2.8rem,7vw,6.2rem)] font-semibold leading-[0.95] tracking-[-0.03em] text-[var(--shop-text-primary)]">
-                Your order is confirmed.
+                Thank you for your order.
               </h1>
 
               <p className="mt-6 max-w-2xl text-lg leading-8 text-[var(--shop-text-secondary)]">
-                We have reserved your items, captured the delivery details, and
-                queued the order for fulfillment.
+                Your payment of {formatShopPrice(order.total_amount)} for order{" "}
+                {order.order_number} is confirmed. Track its progress below.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -216,7 +217,7 @@ export default async function ShopOrderSuccessPage({
                         Flux3D Shop
                       </div>
                       <div className="font-[var(--shop-font-heading)] mt-3 text-2xl font-semibold text-[var(--shop-text-primary)]">
-                        Success Receipt
+                        Order receipt
                       </div>
                       <div className="mt-1 text-sm font-medium text-[var(--shop-text-muted)]">
                         {formatShopOrderDateTime(order.placed_at)}
@@ -393,8 +394,8 @@ export default async function ShopOrderSuccessPage({
                 },
                 {
                   icon: Banknote,
-                  label: "Payable",
-                  value: `${formatShopPrice(order.total_amount)} on delivery`,
+                  label: "Amount paid",
+                  value: formatShopPrice(order.total_amount),
                 },
                 {
                   icon: MapPin,
