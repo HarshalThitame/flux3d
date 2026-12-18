@@ -64,7 +64,7 @@ def slice_stl(work, layer='0.20', material='PLA', options=None, printer='A1'):
         cmd = [sys.executable, '-I', str(ROOT/'isolated.py'), *cmd[1:]]
     return subprocess.run(cmd,cwd=work,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=120)
 
-LIMIT = 32 * 1024**2
+LIMIT = 50 * 1024**2
 
 def material_split(path, header, grams, has_support):
     """Estimate the mass allocation, keeping Bambu's reported total authoritative."""

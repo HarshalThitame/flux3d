@@ -210,8 +210,19 @@ currentPage.selected = model;
 scene.add(currentPage.parts);
 const glow = scan(scene);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+function plateTriangles() {
+  let triangles = 0;
+  currentPage.parts.traverse((part) => {
+    if (part.isMesh)
+      triangles +=
+        (part.geometry.index || part.geometry.attributes.position).count / 3;
+  });
+  return triangles;
+}
 function animate() {
-  const showGlow = running && !reduce.matches;
+  const dense = running && plateTriangles() > 250000;
+  $("view").classList.toggle("busy-plate", dense);
+  const showGlow = running && !reduce.matches && !dense;
   if (showGlow) glow.start(currentPage.parts);
   else {
     glow.stop();
@@ -222,7 +233,7 @@ function animate() {
   }
   let lastFrame = -Infinity;
   renderer.setAnimationLoop(
-    showGlow || orbit.autoRotate
+    showGlow || (orbit.autoRotate && !dense)
       ? (t) => {
           if (t - lastFrame < 30) return;
           lastFrame = t;
@@ -845,7 +856,7 @@ $("picker").onchange = async (e) => {
   try {
     for (const file of files) {
       if (
-        file.size > 32 * 1024 ** 2 ||
+        file.size > 50 * 1024 ** 2 ||
         !file.name.toLowerCase().endsWith(".stl")
       )
         throw Error();
@@ -870,7 +881,7 @@ $("picker").onchange = async (e) => {
     }
     return show(
       "Could not open file",
-      "Choose valid STL files up to 32 MB each.",
+      "Choose valid STL files up to 50 MB each.",
     );
   }
   const target = adding === "plate" ? newPage() : currentPage;
@@ -1146,6 +1157,80 @@ function showMetrics() {
     modal.close();
   };
 }
+async function sendPlate(bytes, config, current) {
+  const url = endpoint + "?" + config;
+  const headers = { "Content-Type": "application/octet-stream" };
+  if (!remote || bytes.byteLength <= 4 * 1024 ** 2)
+    return fetch(url, { method: "POST", body: bytes, headers });
+  const stage = (name, extra = {}) =>
+    fetch(url, {
+      method: "POST",
+      headers: {
+        ...headers,
+        "x-studio-stage": name,
+        "x-studio-size": String(bytes.byteLength),
+        ...extra,
+      },
+    });
+  const progress = (text) => {
+    if (current === ticket) {
+      phase = text;
+      $("price").textContent = text;
+    }
+  };
+  progress("Securing upload…");
+  const res = await stage("start");
+  if (!res.ok) return res;
+  const upload = await res.json();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    Uint8Array.from(upload.key.match(/../g), (x) => parseInt(x, 16)),
+    "AES-GCM",
+    false,
+    ["encrypt"],
+  );
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    bytes,
+  );
+  if (current !== ticket) throw Error("Upload cancelled");
+  const hex = (bytes) =>
+    Array.from(bytes, (x) => x.toString(16).padStart(2, "0")).join("");
+  const tag = new Uint8Array(encrypted, bytes.byteLength);
+  await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", upload.url);
+    xhr.timeout = 600000;
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.upload.onprogress = (e) => {
+      if (current !== ticket) {
+        xhr.abort();
+        return;
+      }
+      progress(
+        "Uploading " + Math.floor((e.loaded * 100) / bytes.byteLength) + "%",
+      );
+    };
+    xhr.onerror =
+      xhr.ontimeout =
+      xhr.onabort =
+        () => reject(Error("Upload interrupted. Please try again."));
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve()
+        : reject(Error("Storage could not accept the plate. Please retry."));
+    xhr.send(new Uint8Array(encrypted, 0, bytes.byteLength));
+  });
+  if (current !== ticket) throw Error("Upload cancelled");
+  progress("Verifying upload…");
+  return stage("finish", {
+    "x-studio-ticket": upload.ticket,
+    "x-studio-tag": hex(tag),
+    "x-studio-iv": hex(iv),
+  });
+}
 async function slice(mode = "single") {
   if (!compatible(selectedMaterial()?.name) || loading) return;
   clearTimeout(timer);
@@ -1154,7 +1239,7 @@ async function slice(mode = "single") {
   if (remote && !allowedUpload) {
     show(
       "Send to Flux3D for slicing?",
-      `<p>Each plate is uploaded as an encrypted STL (up to 4 MB). Slice and support checks use the Flux3D printer server. Estimates are available for 24 hours.</p><p id="availability"></p><button id="sendPlate" style="background:#252522;color:white;padding:12px 18px;border-radius:12px" disabled>Checking…</button>`,
+      `<p>Each plate is uploaded as an encrypted STL (up to 50 MB). Slice and support checks use the Flux3D printer server. Estimates are available for 24 hours.</p><p id="availability"></p><button id="sendPlate" style="background:#252522;color:white;padding:12px 18px;border-radius:12px" disabled>Checking…</button>`,
     );
     const send = $("sendPlate");
     const info = await checkWorker();
@@ -1193,18 +1278,12 @@ async function slice(mode = "single") {
   phase = "Preparing STL";
   refresh();
   try {
-    const bytes = exportPart(currentPage.parts);
-    if (bytes.byteLength > (remote ? 4 : 32) * 1024 ** 2)
+    if (84 + plateTriangles() * 50 > 50 * 1024 ** 2)
       throw Error(
-        remote
-          ? "Each plate is limited to 4 MB. Try Classic for larger files."
-          : "The binary STL exceeds 32 MB.",
+        "Each plate can contain up to 50 MB of binary STL. Split the parts across plates or simplify the mesh.",
       );
-    const req = await fetch(endpoint + "?" + sliceConfig(), {
-      method: "POST",
-      body: bytes,
-      headers: { "Content-Type": "application/octet-stream" },
-    });
+    const bytes = exportPart(currentPage.parts);
+    const req = await sendPlate(bytes, sliceConfig(), current);
     if (req.status === 401) {
       allowedUpload = false;
       throw Error("Sign in again to submit this plate.");
@@ -1219,7 +1298,7 @@ async function slice(mode = "single") {
       throw Error(
         req.status === 429
           ? "The queue is full. Retry shortly."
-          : "The local worker could not accept this file.",
+          : "The slicer could not accept this file.",
       );
     const { id } = await req.json();
     if (current !== ticket) return;

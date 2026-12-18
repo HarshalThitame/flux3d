@@ -21,7 +21,7 @@ UPDATE jobs SET state='queued' WHERE state='slicing';`);
 const host = "127.0.0.1",
   port = 8791,
   origin = "http://" + host + ":" + port;
-const limit = 32 * 1024 ** 2;
+const limit = 50 * 1024 ** 2;
 const base = new URL(
   "../../../quote-studio-preview/Quote-Studio.html",
   import.meta.url,

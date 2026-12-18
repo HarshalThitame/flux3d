@@ -1,11 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, createCipheriv } from "node:crypto";
 import { relay } from "../../../src/lib/quote/studio-relay.mjs";
 
 function fixture() {
   const files = new Map();
   const bucket = {
+    async createSignedUploadUrl(key) {
+      return { data: { signedUrl: key } };
+    },
     async upload(key, data) {
       files.set(key, { data, created_at: new Date().toISOString() });
       return {};
@@ -26,6 +29,7 @@ function fixture() {
         .map(([key, file]) => ({
           name: key.slice(dir.length + 1),
           created_at: file.created_at,
+          metadata: { size: file.data.length },
         }));
       return { data };
     },
@@ -79,4 +83,41 @@ test("Oversized optional paths do not discard estimate", async () => {
     result: { grams: 3.69, paths: "z".repeat(4200000) },
   }));
   assert.deepEqual((await q.result(id)).result, { grams: 3.69, paths: null });
+});
+
+test("50 MiB signed uploads bind settings, owner and length and remove the ciphertext", async () => {
+  const { files, q, stl } = fixture();
+  const limit = 50 * 1024 ** 2;
+  await assert.rejects(q.startUpload("a", 52428834, {}));
+  const size = 52428784;
+  assert.equal(size, limit - ((limit - 84) % 50));
+  await q.startUpload("a", size, {});
+  const settings = { printer: "A2L" };
+  const { ticket, key, url } = await q.startUpload("a", stl.length, settings);
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", Buffer.from(key, "hex"), iv);
+  const data = Buffer.concat([cipher.update(stl), cipher.final()]);
+  const finish = (user, params) =>
+    q.finishUpload(
+      user,
+      stl.length,
+      params,
+      ticket,
+      iv.toString("hex"),
+      cipher.getAuthTag().toString("hex"),
+    );
+  assert.equal(await finish("a", settings), null);
+  files.set(url, { data, created_at: new Date().toISOString() });
+  assert.equal(await finish("b", settings), null);
+  assert.equal(await finish("a", {}), null);
+  const token = await finish("a", settings);
+  const id = q.verify(token, "a");
+  assert.ok(id);
+  await q.pull(async (params, input) => {
+    assert.deepEqual(params, settings);
+    assert.deepEqual(input, stl);
+    return { state: "ready" };
+  });
+  assert.equal((await q.result(id)).state, "ready");
+  assert.ok(!files.has(url));
 });

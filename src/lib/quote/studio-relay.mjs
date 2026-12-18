@@ -9,6 +9,7 @@ import {
   createDecipheriv,
   createHash,
 } from "node:crypto";
+export const plateLimit = 50 * 1024 ** 2;
 export function relay(storage, secret) {
   if (!/^[a-f0-9]{64}$/.test(secret || ""))
     throw Error("Studio relay is not configured");
@@ -111,6 +112,74 @@ export function relay(storage, secret) {
     const online = Date.now() - pulse.at < 90000;
     return { online, slicing: online && !!id && pulse.active === id };
   }
+  // The client receives only a per-upload key. A separate purpose-bound
+  // receipt authorizes publishing this particular job after the PUT.
+  const uploadKey = (id) =>
+    createHmac("sha256", key)
+      .update("upload:" + id)
+      .digest();
+  const uploadOwner = (owner, size, settings) =>
+    JSON.stringify(["upload", owner, size, settings]);
+  async function startUpload(owner, size, settings) {
+    if (
+      !Number.isSafeInteger(size) ||
+      size < 134 ||
+      size > plateLimit ||
+      (size - 84) % 50
+    )
+      throw Error("Invalid STL length");
+    const id = randomUUID();
+    const { data, error } = await bucket.createSignedUploadUrl(
+      path("uploads", id),
+    );
+    if (error || !data) throw Error("Upload unavailable");
+    return {
+      url: data.signedUrl,
+      key: uploadKey(id).toString("hex"),
+      ticket: receipt(id, uploadOwner(owner, size, settings)),
+    };
+  }
+  async function finishUpload(owner, size, settings, ticket, iv, tag) {
+    const id = verify(ticket, uploadOwner(owner, size, settings));
+    if (
+      !id ||
+      !/^[a-f0-9]{24}$/.test(iv) ||
+      !/^[a-f0-9]{32}$/.test(tag) ||
+      Date.now() - Number(ticket.split(".")[1]) > 7200000
+    )
+      return null;
+    const uploaded = (await list("uploads", id)).find((f) => f.name === id);
+    if (!uploaded || Number(uploaded.metadata?.size) !== size) return null;
+    if (!(await list("in", id)).length && !(await list("out", id)).length)
+      await put(path("in", id), {
+        created: Date.now(),
+        settings,
+        upload: { size, iv, tag },
+      });
+    return receipt(id, owner);
+  }
+  async function downloadPlate(id, upload) {
+    const { data, error } = await bucket.download(path("uploads", id));
+    if (error || !data) {
+      if (!(await list("uploads", id)).length) return null;
+      throw Error("Temporary download failure");
+    }
+    if (data.size !== upload.size || data.size > plateLimit) return null;
+    const ciphertext = Buffer.from(await data.arrayBuffer());
+    try {
+      const cipher = createDecipheriv(
+        "aes-256-gcm",
+        uploadKey(id),
+        Buffer.from(upload.iv, "hex"),
+      );
+      cipher.setAuthTag(Buffer.from(upload.tag, "hex"));
+      const bytes = cipher.update(ciphertext);
+      cipher.final();
+      return bytes.readUInt32LE(80) * 50 + 84 === bytes.length ? bytes : null;
+    } catch {
+      return null;
+    }
+  }
   async function result(id) {
     if (!(await list("out", id)).some((x) => x.name === id))
       return { state: "queued" };
@@ -119,20 +188,31 @@ export function relay(storage, secret) {
   }
   async function pull(execute) {
     const cutoff = Date.now() - 86400000;
+    for (const f of await list("uploads")) {
+      if (
+        Date.parse(f.created_at) < cutoff &&
+        !(await list("in", f.name)).length
+      )
+        await remove("uploads", f.name);
+    }
     for (const f of await list("out")) {
       if (Date.parse(f.created_at) < cutoff) await remove("out", f.name);
     }
     const next = (await list("in"))[0];
     if (!next) return false;
     const id = next.name;
+    const [job, bytes] = await read(path("in", id));
     if (Date.parse(next.created_at) < cutoff) {
+      if (job.upload) await remove("uploads", id);
       await remove("in", id);
       return true;
     }
     if ((await result(id)).state === "queued") {
-      const [job, bytes] = await read(path("in", id));
       if (job.created >= cutoff) {
-        const answer = await execute(job.settings, bytes, id);
+        const input = job.upload ? await downloadPlate(id, job.upload) : bytes;
+        const answer = input
+          ? await execute(job.settings, input, id)
+          : { state: "failed" };
         let body = Buffer.from(JSON.stringify(answer));
         if (body.length > max && answer.result?.paths) {
           answer.result.paths = null;
@@ -142,10 +222,13 @@ export function relay(storage, secret) {
         await put(path("out", id), { format: 2 }, body);
       }
     }
+    if (job.upload) await remove("uploads", id);
     await remove("in", id);
     return true;
   }
   return {
+    startUpload,
+    finishUpload,
     receipt,
     verify,
     heartbeat,
