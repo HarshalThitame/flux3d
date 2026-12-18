@@ -1,6 +1,8 @@
 // Server only. One producer and one pull worker per key. Never trust a bucket entry
 // until its authenticated envelope verifies the job ID, direction and payload.
 import {
+  createHmac,
+  timingSafeEqual,
   randomBytes,
   randomUUID,
   createCipheriv,
@@ -28,7 +30,11 @@ export function relay(storage, secret) {
     const { error } = await bucket.upload(
       name,
       Buffer.concat([iv, cipher.getAuthTag(), data]),
-      { contentType: "application/octet-stream", upsert: false },
+      {
+        contentType: "application/octet-stream",
+        cacheControl: "0",
+        upsert: name === path("worker", "pulse"),
+      },
     );
     if (error) throw Error("Storage write failed");
   }
@@ -74,10 +80,42 @@ export function relay(storage, secret) {
     await put(path("in", id), { settings, created: Date.now() }, bytes);
     return id;
   }
+  function receipt(id, owner, created = Date.now()) {
+    const tag = createHmac("sha256", key)
+      .update(JSON.stringify(["receipt", owner, id, created]))
+      .digest("hex");
+    return [id, created, tag].join(".");
+  }
+  function verify(token, owner) {
+    if (!/^[a-f0-9-]{36}\.\d{13}\.[a-f0-9]{64}$/.test(token)) return null;
+    const [id, stamp] = token.split(".");
+    if (Date.now() - Number(stamp) >= 86400000) return null;
+    return timingSafeEqual(
+      Buffer.from(token),
+      Buffer.from(receipt(id, owner, Number(stamp))),
+    )
+      ? id
+      : null;
+  }
+  async function heartbeat(active = "") {
+    await put(path("worker", "pulse"), { at: Date.now(), active });
+  }
+  async function status(id = "") {
+    const { data, error } = await bucket.list(root + "/worker", {
+      search: "pulse",
+    });
+    if (error) throw Error("Cannot check worker");
+    if (!data.some((f) => f.name === "pulse"))
+      return { online: false, slicing: false };
+    const [pulse] = await read(path("worker", "pulse"));
+    const online = Date.now() - pulse.at < 90000;
+    return { online, slicing: online && !!id && pulse.active === id };
+  }
   async function result(id) {
     if (!(await list("out", id)).some((x) => x.name === id))
       return { state: "queued" };
-    return (await read(path("out", id)))[0];
+    const [header, body] = await read(path("out", id));
+    return header.format === 2 ? JSON.parse(body.toString()) : header;
   }
   async function pull(execute) {
     const cutoff = Date.now() - 86400000;
@@ -94,12 +132,28 @@ export function relay(storage, secret) {
     if ((await result(id)).state === "queued") {
       const [job, bytes] = await read(path("in", id));
       if (job.created >= cutoff) {
-        const answer = await execute(job.settings, bytes);
-        await put(path("out", id), answer);
+        const answer = await execute(job.settings, bytes, id);
+        let body = Buffer.from(JSON.stringify(answer));
+        if (body.length > max && answer.result?.paths) {
+          answer.result.paths = null;
+          body = Buffer.from(JSON.stringify(answer));
+        }
+        if (body.length > max) body = Buffer.from('{"state":"failed"}');
+        await put(path("out", id), { format: 2 }, body);
       }
     }
     await remove("in", id);
     return true;
   }
-  return { enqueue, result, pull, remove, list };
+  return {
+    receipt,
+    verify,
+    heartbeat,
+    status,
+    enqueue,
+    result,
+    pull,
+    remove,
+    list,
+  };
 }

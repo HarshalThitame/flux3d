@@ -58,6 +58,7 @@ async function run() {
         timeout: 145000,
         env: {
           HOME: homedir(),
+          FLUX_ISOLATED: JSON.parse(job.settings).isolated === "1" ? "1" : "0",
           PATH: "/usr/bin:/bin:/snap/bin",
           LANG: "C.UTF-8",
           XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR,
@@ -122,6 +123,8 @@ const server = createServer(async (req, res) => {
   try {
     if (req.headers.host !== host + ":" + port) return send(403, {});
     const url = new URL(req.url, origin);
+    if (req.method === "GET" && url.pathname === "/relay-health")
+      return send(200, { isolated: true });
     if (req.method === "GET" && url.pathname === "/api/materials") {
       try {
         return send(200, { materials: await catalog() });

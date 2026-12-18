@@ -438,6 +438,9 @@ async function loadCatalog() {
     $("mat").disabled = false;
     const pick =
       catalog.find((m) => m.id === previous?.id) ??
+      catalog.find(
+        (m) => m.id === initialMaterial || m.name === initialMaterial,
+      ) ??
       catalog.find((m) => m.name === "PLA") ??
       catalog[0];
     $("mat").value = pick.name;
@@ -506,16 +509,61 @@ function pricing() {
     : "";
 }
 const remote = document.body.dataset.relay === "true";
+const initialMaterial = new URLSearchParams(location.search).get("material");
 const endpoint = remote ? "/api/quote/studio" : "/slice";
 const statusUrl = (id) => endpoint + (remote ? "?id=" : "/") + id;
 const live = remote || location.origin === "http://127.0.0.1:8791";
+let online = null,
+  allowedUpload = false;
+function workerState(value) {
+  online = value;
+  const badge = document.querySelector("small");
+  badge.textContent =
+    value === null ? "Retrying" : value ? "Online" : "Offline";
+  badge.title =
+    value === null
+      ? "Checking slicer connection"
+      : value
+        ? "Slicer connected"
+        : "Jobs wait for the slicer for up to 24 hours";
+  badge.style.color = value ? "#117459" : "#984309";
+}
+async function checkWorker() {
+  try {
+    const res = await fetch(endpoint, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) throw Error();
+    const info = await res.json();
+    workerState(info.online);
+    return info;
+  } catch {
+    workerState(null);
+    return null;
+  }
+}
+if (remote) {
+  const classic = document.createElement("a");
+  classic.href =
+    "/instant-quote?classic=1&material=" +
+    encodeURIComponent(initialMaterial || "");
+  classic.target = "_top";
+  classic.textContent = "Classic";
+  classic.title = "Open the classic quote and checkout";
+  classic.style.cssText =
+    "font-size:13px;letter-spacing:0;text-decoration:underline";
+  $("help").before(classic);
+  checkWorker();
+  setInterval(() => {
+    if (!document.hidden && !running) checkWorker();
+  }, 45000);
+}
 let ticket = 0,
   metrics = null,
   phase = "";
 if (live) {
-  document.querySelector("small").textContent = remote
-    ? "Private pilot"
-    : "Local";
+  document.querySelector("small").textContent = remote ? "Connecting" : "Local";
 
   $("price").parentElement.querySelector("p").textContent = "Bambu Studio";
   $("price").style.fontSize = "15px";
@@ -560,7 +608,7 @@ function refresh() {
   if (live) {
     $("price").textContent = metrics
       ? metrics.grams + " g · " + duration(metrics.seconds)
-      : (checking && running ? "Checking supports…" : phase) ||
+      : (checking && running && !remote ? "Checking supports…" : phase) ||
         "Ready to slice";
     $("action").textContent = !valid
       ? currentPage.parts.children.length > 1
@@ -963,7 +1011,12 @@ syncSupports();
 $("supports").onchange = () => {
   syncSupports();
   invalidate();
-  if (live && valid && $("supports").value === "off") {
+  if (
+    live &&
+    (!remote || allowedUpload) &&
+    valid &&
+    $("supports").value === "off"
+  ) {
     const page = currentPage;
     timer = setTimeout(() => {
       if (currentPage === page && !running && !metrics && valid) slice("check");
@@ -1098,6 +1151,41 @@ async function slice(mode = "single") {
   clearTimeout(timer);
   checking = mode === "check";
   if (metrics) return showMetrics();
+  if (remote && !allowedUpload) {
+    show(
+      "Send to Flux3D for slicing?",
+      `<p>Each plate is uploaded as an encrypted STL (up to 4 MB). Slice and support checks use the Flux3D printer server. Estimates are available for 24 hours.</p><p id="availability"></p><button id="sendPlate" style="background:#252522;color:white;padding:12px 18px;border-radius:12px" disabled>Checking…</button>`,
+    );
+    const send = $("sendPlate");
+    const info = await checkWorker();
+    if (!modal.open || !send.isConnected) return;
+    $("availability").textContent = !info
+      ? "Could not reach the queue. Close and retry."
+      : !info.signedIn
+        ? "Sign in to keep your jobs private. You can return here after signing in."
+        : online
+          ? "The slicer is online."
+          : "The slicer is offline. Your job will wait up to 24 hours and start automatically when it reconnects.";
+    if (!info) return;
+    send.disabled = false;
+    send.textContent = !info.signedIn
+      ? "Sign in ↗"
+      : online
+        ? "Send for slicing"
+        : "Join queue";
+    send.onclick = () => {
+      if (!info.signedIn) {
+        window.open("/login?next=%2Finstant-quote", "_blank", "noopener");
+        modal.close();
+        return;
+      }
+      allowedUpload = true;
+      modal.close();
+      if (mode === "batch") $("all").click();
+      else slice(mode);
+    };
+    return;
+  }
   const current = ++ticket;
   running = true;
   picking(false);
@@ -1109,7 +1197,7 @@ async function slice(mode = "single") {
     if (bytes.byteLength > (remote ? 4 : 32) * 1024 ** 2)
       throw Error(
         remote
-          ? "Pilot uploads are limited to 4 MB."
+          ? "Each plate is limited to 4 MB. Try Classic for larger files."
           : "The binary STL exceeds 32 MB.",
       );
     const req = await fetch(endpoint + "?" + sliceConfig(), {
@@ -1117,12 +1205,16 @@ async function slice(mode = "single") {
       body: bytes,
       headers: { "Content-Type": "application/octet-stream" },
     });
+    if (req.status === 401) {
+      allowedUpload = false;
+      throw Error("Sign in again to submit this plate.");
+    }
     if (req.status === 409)
       throw Error(
         "This material or its rate changed. Refresh materials and slice again.",
       );
     if (req.status === 503)
-      throw Error("The material catalog is unavailable. Please retry.");
+      throw Error("The quote service is unavailable. Please retry.");
     if (!req.ok)
       throw Error(
         req.status === 429
@@ -1132,6 +1224,10 @@ async function slice(mode = "single") {
     const { id } = await req.json();
     if (current !== ticket) return;
     sessionStorage.setItem("flux-local-job", id);
+    if (remote) {
+      phase = online === false ? "Offline · queued" : "Queued";
+      refresh();
+    }
     for (let i = 0; i < (remote ? 180 : 900) && current === ticket; i++) {
       await new Promise((resolve) => setTimeout(resolve, remote ? 5000 : 1000));
       let res;
@@ -1147,7 +1243,8 @@ async function slice(mode = "single") {
       if (current !== ticket) return;
       if (res.status >= 500) continue;
       if (!res.ok) throw Error("The job is no longer available.");
-      const { state, result } = await res.json();
+      const { state, result, online: connected } = await res.json();
+      if (remote && connected !== undefined) workerState(connected);
       if (current !== ticket) return;
       if (state === "failed" && result?.error === "timeout")
         throw Error(
@@ -1182,7 +1279,12 @@ async function slice(mode = "single") {
         if (mode === "single" && !modal.open) showMetrics();
         return true;
       }
-      phase = state === "queued" ? "Queued" : "Generating toolpaths";
+      phase =
+        state === "queued"
+          ? connected === false
+            ? "Offline · queued"
+            : "Queued"
+          : "Generating toolpaths";
       refresh();
     }
     throw Error("Slice is still pending. Check Saved slices.");
@@ -1260,14 +1362,26 @@ if (live) $("saved").querySelector("em").textContent = "Saved slices";
 $("saved").onclick = async () => {
   show(
     live ? "Saved slices" : "Saved quotes",
-    "<p>Saved in this preview until you reload.</p>",
+    remote
+      ? "<p>Last request in this tab · available for 24 hours. Offline jobs start when the slicer reconnects.</p>"
+      : "<p>Saved in this preview until you reload.</p>",
   );
   const last = live && sessionStorage.getItem("flux-local-job");
-  if (last && /^[a-f0-9-]{36}$/.test(last)) {
+  if (last && /^[a-f0-9-]{36}(?:\.\d{13}\.[a-f0-9]{64})?$/.test(last)) {
     const row = document.createElement("p");
     $("body").append(row);
     try {
-      const { result, state } = await (await fetch(statusUrl(last))).json();
+      const response = await fetch(statusUrl(last));
+      const { result, state, online } = response.ok
+        ? await response.json()
+        : {
+            state:
+              response.status === 401
+                ? "Sign in to view"
+                : response.status === 404
+                  ? "Expired or unavailable"
+                  : "Try again shortly",
+          };
       row.textContent =
         "Last job · " +
         (state === "ready" && result
@@ -1279,7 +1393,9 @@ $("saved").onclick = async () => {
             " · " +
             result.layers +
             " layers"
-          : state || "expired");
+          : online === false
+            ? "Offline · queued"
+            : state || "expired");
     } catch {
       row.textContent = "Worker offline";
     }
@@ -1293,9 +1409,9 @@ $("saved").onclick = async () => {
 };
 $("help").onclick = () =>
   show(
-    "Quote Studio preview",
+    "Quote Studio",
     remote
-      ? "Trusted STL only. Slicing sends an encrypted copy through private Supabase storage to the Ubuntu worker. Pilot limit 4 MB."
+      ? "Open STL to load a model. Add parts with + STL or start another plate with + Plate. Sign in to slice. Offline jobs wait up to 24 hours. View your latest request in Saved slices. For checkout, open Classic and upload there."
       : live
         ? "Open STL replaces the selected part. + STL adds parts to this plate. + Plate opens files on a new plate. Select a file in Pricing to orient or scale it. Auto supports are on by default. Turning them off runs a Bambu check. Drag below the plate to inspect it. Teal lines show generated supports after slicing. Rates and available colours come from Flux3D Materials. ABS and ASA select X1 Carbon."
         : "Drag to orbit. Pinch or scroll to zoom. Use the file name to preview an STL locally in millimetres. No files are uploaded.<br><br>Open the local studio to load current material prices and slice your model.",
@@ -1305,7 +1421,7 @@ for (const btn of document.querySelectorAll("button[title]"))
 
 if (live) {
   loadCatalog();
-  window.addEventListener("focus", loadCatalog);
+  if (!remote) window.addEventListener("focus", loadCatalog);
 } else {
   $("mat").replaceChildren(new Option("Open local studio", ""));
   $("rates").hidden = true;

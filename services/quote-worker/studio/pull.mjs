@@ -10,16 +10,29 @@ const supabase = createClient(
 );
 const queue = relay(supabase.storage, env.FLUX_STUDIO_KEY);
 const origin = "http://127.0.0.1:8791";
-async function execute(params, bytes) {
-  const req = await fetch(origin + "/slice?" + new URLSearchParams(params), {
-    method: "POST",
-    headers: { origin, "content-type": "application/octet-stream" },
-    body: bytes,
+async function health() {
+  const response = await fetch(origin + "/relay-health", {
+    signal: AbortSignal.timeout(3000),
   });
-  if (req.status === 429) throw Error("Busy");
+  if (!response.ok || !(await response.json()).isolated)
+    throw Error("Update slicer service");
+}
+async function execute(params, bytes, remoteId) {
+  await health();
+  const req = await fetch(
+    origin + "/slice?" + new URLSearchParams({ ...params, isolated: "1" }),
+    {
+      method: "POST",
+      headers: { origin, "content-type": "application/octet-stream" },
+      body: bytes,
+    },
+  );
+  if (req.status === 429 || req.status >= 500) throw Error("Busy");
   if (!req.ok) return { state: "failed" };
   const { id } = await req.json();
   for (let i = 0; i < 900; i++) {
+    if (i % 30 === 0 && !process.argv.includes("--test"))
+      await queue.heartbeat(remoteId).catch(() => {});
     await wait(1000);
     const res = await fetch(origin + "/slice/" + id);
     if (!res.ok) throw Error("Worker unavailable");
@@ -36,10 +49,15 @@ if (process.argv.includes("--test")) {
   const bytes = Buffer.from(
     new STLExporter().parse(mesh, { binary: true }).buffer,
   );
+  const catalog = await (await fetch(origin + "/api/materials")).json();
+  const pla = catalog.materials?.find((m) => m.name === "PLA");
+  if (!pla) throw Error("PLA unavailable");
   const id = await queue.enqueue(
     {
       printer: "A1",
-      material: "PLA Matte",
+      material: pla.name,
+      materialId: pla.id,
+      quotedRate: String(pla.pricePerGram),
       layer: "0.20",
       pattern: "grid",
       support: "tree",
@@ -69,6 +87,8 @@ if (process.argv.includes("--test")) {
 } else {
   while (true) {
     try {
+      await health();
+      await queue.heartbeat();
       if (await queue.pull(execute)) continue;
     } catch {
       console.error("Relay unavailable. Pending jobs will retry.");

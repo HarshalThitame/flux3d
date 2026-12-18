@@ -1,25 +1,46 @@
 import { getPublicQuoteMaterials } from "@/lib/public-materials";
-import {
-  isCurrentUserAdmin,
-  createAdminSupabaseClient,
-} from "@/lib/admin/server";
+import { createAdminSupabaseClient } from "@/lib/admin/server";
 import { relay } from "@/lib/quote/studio-relay.mjs";
 
-// Private pilot only. Public checkout uses the separate authoritative pricing pipeline.
-async function client() {
-  const key = process.env.FLUX_STUDIO_KEY;
-  if (!key || !(await isCurrentUserAdmin())) return null;
-  return relay(createAdminSupabaseClient().storage, key);
+import { studioOwner, studioEnabled } from "@/lib/quote/studio-access";
+import { rateLimitCheck, rateLimitResponse } from "@/lib/rate-limit";
+
+const unavailable = () => new Response(null, { status: 503 });
+const limited = () =>
+  new Response(null, { status: 429, headers: { "Retry-After": "60" } });
+function client() {
+  return relay(
+    createAdminSupabaseClient().storage,
+    process.env.FLUX_STUDIO_KEY,
+  );
 }
-export async function POST(req: Request) {
+async function submit(req: Request) {
   const url = new URL(req.url);
+  // Next normalizes the loopback address to localhost in development.
+  const origin = req.headers.get("origin");
+  const loopback =
+    process.env.NODE_ENV === "development" &&
+    url.hostname === "localhost" &&
+    origin === "http://127.0.0.1:" + url.port;
   if (
-    req.headers.get("origin") !== url.origin ||
+    (origin !== url.origin && !loopback) ||
     req.headers.get("content-type") !== "application/octet-stream"
   )
     return new Response(null, { status: 403 });
-  const jobs = await client();
-  if (!jobs) return new Response(null, { status: 404 });
+  const owner = await studioOwner();
+  if (!owner) return new Response(null, { status: 401 });
+  if (
+    !(await rateLimitCheck("studio:" + owner, 3600, 30)).success ||
+    !(
+      await rateLimitResponse(req, {
+        prefix: "studio-post",
+        windowSeconds: 60,
+        maxRequests: 10,
+      })
+    ).success
+  )
+    return limited();
+  const jobs = client();
   const length = Number(req.headers.get("content-length"));
   if (!(length >= 134 && length <= 4194304) || url.search.length > 2048)
     return new Response(null, { status: 413 });
@@ -32,15 +53,51 @@ export async function POST(req: Request) {
   );
   if (!selected || selected.pricePerGram !== Number(params.quotedRate))
     return new Response(null, { status: 409 });
-  const id = await jobs.enqueue(params, bytes);
+  if ((await jobs.list("in")).length >= 24) return limited();
+  const id = jobs.receipt(await jobs.enqueue(params, bytes), owner);
   return Response.json({ id }, { status: 202 });
 }
+
+export async function POST(req: Request) {
+  try {
+    return await submit(req);
+  } catch {
+    return unavailable();
+  }
+}
 export async function GET(req: Request) {
-  const jobs = await client();
-  const id = new URL(req.url).searchParams.get("id");
-  if (!jobs || !id || !/^[a-f0-9-]{36}$/.test(id))
-    return new Response(null, { status: 404 });
-  return Response.json(await jobs.result(id), {
-    headers: { "Cache-Control": "no-store" },
-  });
+  try {
+    const token = new URL(req.url).searchParams.get("id");
+    if (
+      !(
+        await rateLimitResponse(req, {
+          prefix: "studio-poll",
+          windowSeconds: 60,
+          maxRequests: 120,
+        })
+      ).success
+    )
+      return limited();
+    const owner = await studioOwner();
+    if (!owner && (token || !studioEnabled()))
+      return new Response(null, { status: 401 });
+    const jobs = client();
+    const headers = { "Cache-Control": "private, no-store" };
+    if (!token)
+      return Response.json(
+        { ...(await jobs.status()), signedIn: !!owner },
+        { headers },
+      );
+    const id = jobs.verify(token, owner);
+    if (!id) return new Response(null, { status: 404 });
+    const answer = await jobs.result(id);
+    if (answer.state !== "queued") return Response.json(answer, { headers });
+    const { online, slicing } = await jobs.status(id);
+    return Response.json(
+      { online, state: slicing ? "slicing" : "queued" },
+      { headers },
+    );
+  } catch {
+    return unavailable();
+  }
 }

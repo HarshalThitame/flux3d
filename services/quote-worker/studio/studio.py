@@ -60,6 +60,8 @@ def slice_stl(work, layer='0.20', material='PLA', options=None, printer='A1'):
     cmd = ['bambu-studio','--curr-bed-type','Textured PEI Plate','--load-settings',
            f'{work}/machine.json;{work}/process.json','--load-filaments',str(work/'filament.json'),
            '--orient','0','--arrange','1','--slice','0','--outputdir',str(work),'--export-3mf','result.3mf',str(work/'part.stl')]
+    if os.environ.get('FLUX_ISOLATED') == '1':
+        cmd = [sys.executable, '-I', str(ROOT/'isolated.py'), *cmd[1:]]
     return subprocess.run(cmd,cwd=work,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=120)
 
 LIMIT = 32 * 1024**2
