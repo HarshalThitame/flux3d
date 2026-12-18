@@ -1187,12 +1187,23 @@ h1 span {
     position: absolute;
     inset: 5% 10%;
     pointer-events: none;
-    background: radial-gradient(ellipse, #ffb22e52, #ff820023 40%, transparent 70%);
+    background: radial-gradient(
+      ellipse,
+      #ffb22e52,
+      #ff820023 40%,
+      transparent 70%
+    );
     animation: plate-pulse 1.6s ease-in-out infinite alternate;
   }
   @keyframes plate-pulse {
-    from { opacity: .25; transform: scale(.72); }
-    to { opacity: 1; transform: scale(1.05); }
+    from {
+      opacity: 0.25;
+      transform: scale(0.72);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1.05);
+    }
   }
 }
 

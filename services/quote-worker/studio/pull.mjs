@@ -17,7 +17,9 @@ async function health() {
   if (!response.ok || !(await response.json()).isolated)
     throw Error("Update slicer service");
 }
+let active = "";
 async function execute(params, bytes, remoteId) {
+  active = remoteId;
   await health();
   const req = await fetch(
     origin + "/slice?" + new URLSearchParams({ ...params, isolated: "1" }),
@@ -31,7 +33,7 @@ async function execute(params, bytes, remoteId) {
   if (!req.ok) return { state: "failed" };
   const { id } = await req.json();
   for (let i = 0; i < 900; i++) {
-    if (i % 30 === 0 && !process.argv.includes("--test"))
+    if (i === 0 && !process.argv.includes("--test"))
       await queue.heartbeat(remoteId).catch(() => {});
     await wait(1000);
     const res = await fetch(origin + "/slice/" + id);
@@ -89,7 +91,15 @@ if (process.argv.includes("--test")) {
     try {
       await health();
       await queue.heartbeat();
-      if (await queue.pull(execute)) continue;
+      const pulse = setInterval(() => {
+        queue.heartbeat(active).catch(() => {});
+      }, 30000);
+      try {
+        if (await queue.pull(execute)) continue;
+      } finally {
+        clearInterval(pulse);
+        active = "";
+      }
     } catch {
       console.error("Relay unavailable. Pending jobs will retry.");
     }

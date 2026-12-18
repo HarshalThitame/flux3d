@@ -38,6 +38,7 @@ function fixture() {
   stl.writeUInt32LE(1, 80);
   return {
     files,
+    bucket,
     stl,
     q: relay({ from: () => bucket }, randomBytes(32).toString("hex")),
   };
@@ -120,4 +121,20 @@ test("50 MiB signed uploads bind settings, owner and length and remove the ciphe
   });
   assert.equal((await q.result(id)).state, "ready");
   assert.ok(!files.has(url));
+});
+test("retrying a result upload reuses the completed slice", async () => {
+  const { q, stl, bucket } = fixture();
+  const id = await q.enqueue({}, stl);
+  const upload = bucket.upload;
+  let calls = 0;
+  const execute = async () => {
+    calls++;
+    return { state: "ready" };
+  };
+  bucket.upload = async () => ({ error: true });
+  await assert.rejects(q.pull(execute));
+  bucket.upload = upload;
+  await q.pull(execute);
+  assert.equal(calls, 1);
+  assert.equal((await q.result(id)).state, "ready");
 });

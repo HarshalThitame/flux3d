@@ -186,6 +186,9 @@ export function relay(storage, secret) {
     const [header, body] = await read(path("out", id));
     return header.format === 2 ? JSON.parse(body.toString()) : header;
   }
+  // Retain only the current serialized answer if Storage is unavailable.
+  // A retry should not download another 50 MiB or repeat a completed slice.
+  let pendingResult;
   async function pull(execute) {
     const cutoff = Date.now() - 86400000;
     for (const f of await list("uploads")) {
@@ -209,19 +212,25 @@ export function relay(storage, secret) {
     }
     if ((await result(id)).state === "queued") {
       if (job.created >= cutoff) {
-        const input = job.upload ? await downloadPlate(id, job.upload) : bytes;
-        const answer = input
-          ? await execute(job.settings, input, id)
-          : { state: "failed" };
-        let body = Buffer.from(JSON.stringify(answer));
-        if (body.length > max && answer.result?.paths) {
-          answer.result.paths = null;
-          body = Buffer.from(JSON.stringify(answer));
+        if (pendingResult?.id !== id) {
+          const input = job.upload
+            ? await downloadPlate(id, job.upload)
+            : bytes;
+          const answer = input
+            ? await execute(job.settings, input, id)
+            : { state: "failed" };
+          let body = Buffer.from(JSON.stringify(answer));
+          if (body.length > max && answer.result?.paths) {
+            answer.result.paths = null;
+            body = Buffer.from(JSON.stringify(answer));
+          }
+          if (body.length > max) body = Buffer.from('{"state":"failed"}');
+          pendingResult = { id, body };
         }
-        if (body.length > max) body = Buffer.from('{"state":"failed"}');
-        await put(path("out", id), { format: 2 }, body);
+        await put(path("out", id), { format: 2 }, pendingResult.body);
       }
     }
+    pendingResult = undefined;
     if (job.upload) await remove("uploads", id);
     await remove("in", id);
     return true;
