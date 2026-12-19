@@ -47,20 +47,18 @@ export default function ShopPromoSection() {
           distance={84}
         >
           <Image
-            src="/pot.webp"
-            alt="Lavender 3D printed vase with a twisting lattice pattern"
-            width={480}
-            height={720}
+            src="/studio/nordic-deer.jpg"
+            alt="Grey and ivory ribbed deer figurines on a wooden console"
+            width={1600}
+            height={1600}
             sizes="(min-width: 1000px) 48vw, 94vw"
           />
           <div className="studio-shop-promo__art-shade" />
           <div className="studio-shop-promo__stamp" aria-hidden="true">
-            <span>Printed by</span>
+            <span>3D Shop</span>
             <strong>Flux3D</strong>
           </div>
-          <p className="studio-shop-promo__art-caption">
-            Lattice vase / Lavender
-          </p>
+          <p className="studio-shop-promo__art-caption">Nordic Ribbed Deer</p>
         </ScrollReveal>
       </div>
     </section>
