@@ -581,3 +581,25 @@ body:has(.project-viewer[open]) {
 .reader-image:has(.comparison-image) {
   aspect-ratio: 1.8;
 }
+
+.viewer-photo video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.project-viewer .viewer-media-switch {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: auto;
+  height: 42px;
+  padding: 0 16px;
+  gap: 7px;
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #101111;
+  background: #ffbf32;
+}

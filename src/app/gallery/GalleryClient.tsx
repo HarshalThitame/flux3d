@@ -54,6 +54,14 @@ export default function GalleryClient({ items }: { items: GalleryItem[] }) {
       title,
       summary,
       image: item.image_url,
+      video:
+        item.id === "486f04ec-0189-4037-8796-6508f524aadb"
+          ? "/gallery/ferrari-detail.mp4"
+          : undefined,
+      contain: [
+        "486f04ec-0189-4037-8796-6508f524aadb",
+        "1fd0ab04-ee81-4f91-a4ea-d10047c2a001",
+      ].includes(item.id),
       position: caption?.position,
       alt: caption ? title : item.alt_text || title,
       category:

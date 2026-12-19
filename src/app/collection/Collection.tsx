@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  Play,
   Search,
   X,
 } from "lucide-react";
@@ -28,6 +29,8 @@ export type Entry = {
   summary: string;
   category: string;
   image: string;
+  video?: string;
+  contain?: boolean;
   alt: string;
   meta: string;
   keywords?: string;
@@ -64,7 +67,7 @@ function Photo({
           : "(min-width: 1000px) 30vw, (min-width: 650px) 45vw, 94vw"
       }
       style={{
-        objectFit: full ? "contain" : "cover",
+        objectFit: full || entry.contain ? "contain" : "cover",
         objectPosition: full ? "center" : entry.position,
       }}
       preload={large}
@@ -169,7 +172,8 @@ function Spotlight({
               </Link>
             ) : (
               <button className="story-action" onClick={() => open(current)}>
-                View project <ArrowUpRight />
+                {current.video ? "View photo & video" : "View project"}{" "}
+                <ArrowUpRight />
               </button>
             )}
           </div>
@@ -211,7 +215,9 @@ function ProjectViewer({
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState(start);
   const entry = items[index];
+  const [watching, setWatching] = useState(false);
   function move(step: number) {
+    setWatching(false);
     setIndex((i) => (i + step + items.length) % items.length);
     dialog.current?.scrollTo(0, 0);
   }
@@ -230,6 +236,7 @@ function ProjectViewer({
         if (e.target === dialog.current) close();
       }}
       onKeyDown={(e) => {
+        if (e.target instanceof HTMLVideoElement) return;
         if (e.key === "ArrowRight") move(1);
         if (e.key === "ArrowLeft") move(-1);
       }}
@@ -243,7 +250,33 @@ function ProjectViewer({
           <X />
         </button>
         <div className="viewer-photo">
-          <Photo key={entry.id} entry={entry} large full />
+          {entry.video && watching ? (
+            <video
+              src={entry.video}
+              aria-label={entry.title + " close-up"}
+              controls
+              playsInline
+              autoPlay
+              muted
+              onEnded={() => setWatching(false)}
+            />
+          ) : (
+            <Photo key={entry.id} entry={entry} large full />
+          )}
+          {entry.video && (
+            <button
+              className="viewer-media-switch"
+              onClick={() => setWatching(!watching)}
+            >
+              {watching ? (
+                "Show photo"
+              ) : (
+                <>
+                  <Play size={16} aria-hidden /> Watch video · 0:09
+                </>
+              )}
+            </button>
+          )}
         </div>
         <div className="viewer-copy" aria-live="polite">
           <span className="story-label">{entry.category}</span>
@@ -359,7 +392,11 @@ export default function Collection({
                   <div className="card-photo">
                     <Photo entry={entry} />
                     <span>
-                      <ArrowUpRight />
+                      {entry.video ? (
+                        <Play aria-label="Includes video" />
+                      ) : (
+                        <ArrowUpRight />
+                      )}
                     </span>
                   </div>
                   <small>
