@@ -1,151 +1,74 @@
-import { orderProgressStatuses, getOrderStatusLabel, type OrderStatus } from '@/lib/orders'
+import {
+  Check,
+  ClipboardList,
+  PackageCheck,
+  Printer,
+  Truck,
+  Box,
+  CircleCheck,
+  CircleX,
+} from "lucide-react";
+import {
+  orderProgressStatuses,
+  getOrderStatusLabel,
+  type OrderStatus,
+} from "@/lib/orders";
 
-const statusIcons: Record<string, string> = {
-  pending: '📋',
-  confirmed: '✅',
-  printing: '🖨️',
-  shipped: '📦',
-  delivered: '🚚',
-  completed: '🎉',
-}
+const icons = {
+  pending: ClipboardList,
+  confirmed: Box,
+  printing: Printer,
+  shipped: Truck,
+  delivered: PackageCheck,
+  completed: CircleCheck,
+};
 
-function getStatusIndex(status: OrderStatus): number {
-  if (status === 'cancelled') return -1
-  return orderProgressStatuses.indexOf(status as Exclude<OrderStatus, 'cancelled'>)
-}
-
-export function OrderStatusTimeline({ currentStatus }: { currentStatus: OrderStatus }) {
-  const currentIndex = getStatusIndex(currentStatus)
-  const isCancelled = currentStatus === 'cancelled'
-
-  if (isCancelled) {
+export function OrderStatusTimeline({
+  currentStatus,
+}: {
+  currentStatus: OrderStatus;
+}) {
+  if (currentStatus === "cancelled")
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200/60 bg-slate-50 px-4 py-3">
-        <span className="text-lg">{statusIcons.cancelled}</span>
-        <div>
-          <div className="text-sm font-semibold text-slate-700">Order Cancelled</div>
-          <div className="text-xs text-slate-500">This order has been cancelled</div>
-        </div>
+      <div className="flex items-center gap-2 rounded-xl bg-stone-100 p-4 text-sm font-semibold">
+        <CircleX size={18} aria-hidden />
+        Order cancelled
       </div>
-    )
-  }
-
+    );
+  const current = orderProgressStatuses.indexOf(currentStatus);
   return (
-    <div className="w-full">
-      {/* Mobile: Horizontal scrollable timeline */}
-      <div className="md:hidden">
-        <div className="flex items-center gap-0 overflow-x-auto pb-2">
-          {orderProgressStatuses.map((status, index) => {
-            const isCompleted = index < currentIndex
-            const isCurrent = index === currentIndex
-            const label = getOrderStatusLabel(status)
-            const icon = statusIcons[status] ?? '○'
-
-            return (
-              <div
-                key={status}
-                className="flex flex-shrink-0 items-center"
-              >
-                <div className="flex flex-col items-center gap-1.5">
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-all duration-300 ${
-                      isCompleted
-                        ? 'bg-gradient-to-br from-[#6d28d9] to-[#7c3aed] text-white shadow-md shadow-[#6d28d9]/30'
-                        : isCurrent
-                          ? 'bg-gradient-to-br from-[#6d28d9] to-[#7c3aed] text-white ring-4 ring-[#6d28d9]/20 shadow-lg shadow-[#6d28d9]/40 animate-pulse-glow'
-                          : 'border-2 border-gray-200 bg-white text-gray-400'
-                    }`}
-                  >
-                    {isCompleted ? '✓' : icon}
-                  </div>
-                  <span
-                    className={`whitespace-nowrap text-[10px] font-medium transition-colors ${
-                      isCompleted || isCurrent ? 'text-[#6d28d9]' : 'text-gray-400'
-                    }`}
-                  >
-                    {label}
-                  </span>
-                </div>
-                {index < orderProgressStatuses.length - 1 && (
-                  <div className="mx-1 mb-5 h-0.5 w-6 flex-shrink-0">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        index < currentIndex
-                          ? 'bg-gradient-to-r from-[#6d28d9] to-[#7c3aed]'
-                          : 'bg-gray-200'
-                      }`}
-                    />
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Desktop: Vertical timeline */}
-      <div className="hidden md:block">
-        <div className="flex items-start gap-4">
-          <div className="flex flex-col items-center">
-            {orderProgressStatuses.map((status, index) => {
-              const isCompleted = index < currentIndex
-              const isCurrent = index === currentIndex
-              const icon = statusIcons[status] ?? '○'
-
-              return (
-                <div key={status} className="flex flex-col items-center">
-                  <div
-                    className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold transition-all duration-300 ${
-                      isCompleted
-                        ? 'bg-gradient-to-br from-[#6d28d9] to-[#7c3aed] text-white shadow-md shadow-[#6d28d9]/30'
-                        : isCurrent
-                          ? 'bg-gradient-to-br from-[#6d28d9] to-[#7c3aed] text-white ring-4 ring-[#6d28d9]/20 shadow-lg shadow-[#6d28d9]/40'
-                          : 'border-2 border-gray-200 bg-white text-gray-400'
-                    }`}
-                  >
-                    {isCompleted ? '✓' : icon}
-                  </div>
-                  {index < orderProgressStatuses.length - 1 && (
-                    <div className="h-8 w-0.5">
-                      <div
-                        className={`h-full w-full rounded-full transition-all duration-500 ${
-                          index < currentIndex
-                            ? 'bg-gradient-to-b from-[#6d28d9] to-[#7c3aed]'
-                            : 'bg-gray-200'
-                        }`}
-                      />
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-          <div className="flex flex-col justify-between py-1">
-            {orderProgressStatuses.map((status, index) => {
-              const isCompleted = index < currentIndex
-              const isCurrent = index === currentIndex
-              const label = getOrderStatusLabel(status)
-
-              return (
-                <div
-                  key={status}
-                  className={`flex flex-col gap-0.5 ${
-                    index < orderProgressStatuses.length - 1 ? 'pb-8' : ''
-                  }`}
-                >
-                  <span
-                    className={`text-sm font-semibold transition-colors ${
-                      isCompleted || isCurrent ? 'text-[#070b1d]' : 'text-gray-400'
-                    }`}
-                  >
-                    {label}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
+    <ol
+      aria-label="Order progress"
+      className="grid grid-cols-3 gap-x-1 gap-y-4 md:grid-cols-1"
+    >
+      {orderProgressStatuses.map((status, index) => {
+        const active = current === index;
+        const done = current > index;
+        const Icon = done ? Check : icons[status];
+        return (
+          <li
+            key={status}
+            aria-current={active ? "step" : undefined}
+            className="flex flex-col items-center gap-2 text-center md:flex-row md:gap-4"
+          >
+            <span
+              className={`grid size-9 place-items-center rounded-full ${done ? "bg-[#101111] text-white" : active ? "bg-[#ffbf32] text-black ring-4 ring-amber-100" : "border border-stone-300 text-stone-500"}`}
+            >
+              <Icon
+                size={17}
+                stroke={done ? "#fffdf7" : "currentColor"}
+                aria-hidden
+              />
+            </span>
+            <span
+              className={`text-xs md:text-sm ${active ? "font-bold" : done ? "font-medium" : "text-stone-600"}`}
+            >
+              {done && <span className="sr-only">Completed step: </span>}
+              {getOrderStatusLabel(status)}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }

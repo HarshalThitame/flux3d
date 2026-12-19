@@ -222,7 +222,7 @@ export default async function MyOrdersPage() {
             </div>
             <Link
               href="/3d-shop/orders"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#6d28d9]/20 bg-white px-3 py-1.5 text-xs font-medium text-[#6d28d9] shadow-sm transition hover:bg-[#6d28d9]/5"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#6d28d9]/20 px-3 py-1.5 text-xs font-medium transition"
             >
               <span>3D Shop</span>
               <svg

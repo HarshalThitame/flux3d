@@ -8,7 +8,6 @@ import {
   type OrderStatus,
 } from "@/lib/orders";
 import { ORDERS_TABLE_UNAVAILABLE_MESSAGE } from "@/lib/quote/supabase-errors";
-import { OrderCardSkeletonList } from "./OrderCardSkeleton";
 
 type OrderItem = {
   id: string;
@@ -123,13 +122,7 @@ export default function OrdersListClient({
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [isLoading, setIsLoading] = useState(true);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 400);
-    return () => clearTimeout(timer);
-  }, []);
 
   const { start: dateStart, end: dateEnd } = getDateRange(
     dateFilter,
@@ -158,7 +151,7 @@ export default function OrdersListClient({
   const infiniteObserver = useRef<IntersectionObserver | null>(null);
 
   useEffect(() => {
-    if (!hasMore || isLoading) return;
+    if (!hasMore) return;
 
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
@@ -179,7 +172,7 @@ export default function OrdersListClient({
     return () => {
       if (infiniteObserver.current) infiniteObserver.current.disconnect();
     };
-  }, [hasMore, isLoading, loadMore, visibleCount]);
+  }, [hasMore, loadMore, visibleCount]);
 
   const clearFilters = () => {
     setSearchQuery("");
@@ -219,7 +212,7 @@ export default function OrdersListClient({
     );
   }
 
-  if (orders.length === 0 && !isLoading) {
+  if (orders.length === 0) {
     return (
       <div className="order-section text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#6d28d9]/10">
@@ -438,10 +431,7 @@ export default function OrdersListClient({
         </div>
       )}
 
-      {/* Loading State */}
-      {isLoading ? (
-        <OrderCardSkeletonList count={3} />
-      ) : filteredOrders.length === 0 ? (
+      {filteredOrders.length === 0 ? (
         <div className="order-section text-center">
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-gray-100">
             <svg
@@ -484,6 +474,7 @@ export default function OrdersListClient({
               const date = new Date(order.createdAt).toLocaleDateString(
                 "en-IN",
                 {
+                  timeZone: "Asia/Kolkata",
                   day: "numeric",
                   month: "short",
                   year: "numeric",
