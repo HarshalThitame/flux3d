@@ -2,6 +2,9 @@ import "@/app/print-journey.css";
 import { studioPaymentsAvailable } from "@/lib/payments/studio-mode";
 import type { Metadata } from "next";
 import { getSettings } from "@/lib/settings";
+import Link from "next/link";
+import { projectIds, projectItems } from "@/lib/cart/studio-project";
+import type { CartItem } from "@/lib/cart/types";
 import Navbar from "@/components/Navbar";
 import CartDeliveryClient from "@/components/cart/CartDeliveryClient";
 import { requireUser } from "@/lib/auth/server";
@@ -56,19 +59,75 @@ export default async function CartDeliveryPage({
 }) {
   const { project } = await searchParams;
   const selection = Array.isArray(project) ? "" : project;
-  const [auth, settings] = await Promise.all([
-    requireUser("/cart/delivery"),
-    getSettings(),
+  const settingsRequest = getSettings();
+  const [auth, supabase] = await Promise.all([
+    requireUser(
+      selection
+        ? "/cart/delivery?project=" + encodeURIComponent(selection)
+        : "/cart/delivery",
+    ),
+    createServerSupabaseClient(),
   ]);
-  const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("addresses")
-    .select(
-      "id, full_name, phone, address_line_1, address_line_2, city, state, pincode, landmark, created_at, updated_at",
-    )
-    .eq("user_id", auth.user.id)
-    .order("is_default", { ascending: false })
-    .order("updated_at", { ascending: false });
+  const ids = selection === undefined ? [] : projectIds(selection);
+  const [settings, { data, error }, projectResult] = await Promise.all([
+    settingsRequest,
+    supabase
+      .from("addresses")
+      .select(
+        "id, full_name, phone, address_line_1, address_line_2, city, state, pincode, landmark, created_at, updated_at",
+      )
+      .eq("user_id", auth.user.id)
+      .order("is_default", { ascending: false })
+      .order("updated_at", { ascending: false }),
+    ids.length
+      ? supabase
+          .from("cart_items")
+          .select("id,quantity,payload")
+          .eq("user_id", auth.user.id)
+          .eq("cart_type", "quote")
+          .eq("status", "active")
+          .in("id", ids)
+      : null,
+  ]);
+
+  // Buy Now writes these rows before redirecting. Load just this user's plates
+  // alongside addresses, without waiting for browser auth or a guest cart merge.
+  const plates = projectItems(
+    (projectResult?.data ?? []).flatMap((row) => {
+      const item = row.payload as CartItem | null;
+      if (
+        !item?.studio ||
+        item.quoteVersionId !== row.id ||
+        !Number.isFinite(item.price)
+      )
+        return [];
+      return [{ ...item, quantity: row.quantity, serverLineId: row.id }];
+    }),
+    selection,
+  );
+  if (selection !== undefined && !plates.length) {
+    return (
+      <main className="print-journey grid min-h-screen place-content-center gap-4 px-6 text-center">
+        <h1 className="text-2xl font-bold">
+          {projectResult?.error
+            ? "Couldn’t load your project"
+            : "This project is no longer in your cart"}
+        </h1>
+        <p>Check your cart before starting another slice.</p>
+        <Link className="underline" href="/cart">
+          View cart
+        </Link>
+        {projectResult?.error && (
+          <a
+            className="underline"
+            href={"/cart/delivery?project=" + encodeURIComponent(selection)}
+          >
+            Try again
+          </a>
+        )}
+      </main>
+    );
+  }
 
   if (error && !isMissingSupabaseTableError(error, "addresses")) {
     console.error("[cart-delivery] Failed to load saved addresses:", error);
@@ -94,6 +153,12 @@ export default async function CartDeliveryPage({
     <div className="print-journey min-h-screen">
       <Navbar transparent />
       <CartProvider
+        key={auth.user.id + ":" + (selection ?? "cart")}
+        checkoutProject={
+          selection === undefined
+            ? undefined
+            : { userId: auth.user.id, items: plates }
+        }
         initialSettings={{
           cartDiscountEnabled: settings.cartDiscountEnabled,
           cartDiscountTiers: settings.cartDiscountTiers,

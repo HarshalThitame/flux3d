@@ -199,13 +199,17 @@ type CartProviderSettings = Pick<
 export function CartProvider({
   children,
   initialSettings,
+  checkoutProject,
 }: {
+  checkoutProject?: { userId: string; items: CartItem[] };
   children: React.ReactNode;
   initialSettings?: CartProviderSettings;
 }) {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [storageKey, setStorageKey] = useState(() => getCartStorageKey());
+  const [items, setItems] = useState<CartItem[]>(checkoutProject?.items ?? []);
+  const [isLoading, setIsLoading] = useState(!checkoutProject);
+  const [storageKey, setStorageKey] = useState(() =>
+    getCartStorageKey(checkoutProject?.userId),
+  );
   const [userCoupon, setUserCoupon] = useState<AppliedCoupon | null>(null);
   const [autoApplyOffer, setAutoApplyOffer] = useState<AppliedOffer | null>(
     null,
@@ -345,6 +349,7 @@ export function CartProvider({
   );
 
   useEffect(() => {
+    if (checkoutProject) return;
     let active = true;
     let authListener: { subscription: { unsubscribe: () => void } } | null =
       null;
@@ -508,15 +513,16 @@ export function CartProvider({
       cancelBootstrap();
       authListener?.subscription.unsubscribe();
     };
-  }, []);
+  }, [checkoutProject]);
 
   useEffect(() => {
-    if (isLoading) {
+    // A project is a subset and must never overwrite the complete saved cart.
+    if (checkoutProject || isLoading) {
       return;
     }
 
     saveCartToStorage(items, storageKey);
-  }, [items, storageKey, isLoading]);
+  }, [items, storageKey, isLoading, checkoutProject]);
 
   const addItem = useCallback(
     (item: CartItem) => {

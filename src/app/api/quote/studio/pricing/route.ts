@@ -215,6 +215,7 @@ export async function POST(req: Request) {
       const path = storageOwner + "/studio-locked/" + versionId + ".stl";
       const urls: string[] = [];
       const converted: string[] = [];
+      let finalCheck: Promise<void> | undefined;
       for (const [index, file] of files.entries()) {
         if (file.conversion || !/\.stl$/i.test(file.name)) {
           const conversion =
@@ -235,6 +236,16 @@ export async function POST(req: Request) {
           if (error || !data) throw Error("Upload unavailable");
           urls.push(data.signedUrl);
         } else {
+          // Overlap the last STL check with the plate download. Both must
+          // succeed before we persist the plate or create any cart rows.
+          if (
+            !file.conversion &&
+            index === files.length - 1 &&
+            file.size <= 8 * 1024 * 1024
+          ) {
+            finalCheck = verifyOriginal(bucket, source, file);
+            continue;
+          }
           await verifyOriginal(bucket, source, file);
           if (file.conversion) {
             const conversion = jobs.verify(file.conversion, owner);
@@ -264,7 +275,10 @@ export async function POST(req: Request) {
         uploads.push(urls);
         continue;
       }
-      const bytes = await jobs.production(id, digest);
+      const [bytes] = await Promise.all([
+        jobs.production(id, digest),
+        finalCheck,
+      ]);
       const { error } = await bucket.upload(path, bytes, {
         contentType: "application/octet-stream",
         upsert: false,

@@ -25,30 +25,33 @@ export function useStudioSummary(
   useEffect(() => {
     if (!key) return;
     let live = true;
-    const timer = setTimeout(() => {
-      previewStudioCart({
-        fullName: "",
-        phone: "",
-        addressLine1: "",
-        city: "",
-        ...JSON.parse(key),
-      })
-        .then((result) => {
-          if (live) setResponse({ key, result });
+    const timer = setTimeout(
+      () => {
+        previewStudioCart({
+          fullName: "",
+          phone: "",
+          addressLine1: "",
+          city: "",
+          ...JSON.parse(key),
         })
-        .catch(() => {
-          if (live)
-            setResponse({
-              key,
-              result: { error: "Unable to verify totals. Please refresh." },
-            });
-        });
-    }, 350);
+          .then((result) => {
+            if (live) setResponse({ key, result });
+          })
+          .catch(() => {
+            if (live)
+              setResponse({
+                key,
+                result: { error: "Unable to verify totals. Please refresh." },
+              });
+          });
+      },
+      !pincode || /^\d{6}$/.test(pincode) ? 0 : 350,
+    );
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [key]);
+  }, [key, pincode]);
   const result = response?.key === key ? response.result : null;
   const q = result?.summary;
   const summary = q

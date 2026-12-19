@@ -3,6 +3,15 @@ import type { CartItem } from "./types";
 // An invalid or incomplete Buy Now link must never fall back to the full cart.
 export function projectItems(cart: CartItem[], selection?: string) {
   if (selection === undefined) return cart;
+  const ids = projectIds(selection);
+  if (!ids.length) return [];
+  const found = ids.map((id) =>
+    cart.find((item) => item.studio && item.quoteVersionId === id),
+  );
+  return found.every((item): item is CartItem => !!item) ? found : [];
+}
+
+export function projectIds(selection: string): string[] {
   const ids = selection.split(",");
   if (
     ids.length > 25 ||
@@ -15,8 +24,5 @@ export function projectItems(cart: CartItem[], selection?: string) {
     )
   )
     return [];
-  const found = ids.map((id) =>
-    cart.find((item) => item.studio && item.quoteVersionId === id),
-  );
-  return found.every((item): item is CartItem => !!item) ? found : [];
+  return ids;
 }
