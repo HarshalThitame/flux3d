@@ -1,0 +1,69 @@
+/* Also inlined into the standalone print studio by build.cjs. */
+.flux-spinner,
+.journey-loading::before,
+#importProgress:not(:empty)::before,
+svg.animate-spin,
+div.animate-spin.rounded-full {
+  --flux-ring: conic-gradient(
+    from 25deg,
+    #ffbf3230,
+    #ffbf32 67%,
+    #ffbf32 80%,
+    transparent 80% 84%,
+    currentColor 84% 97%,
+    transparent 97%
+  );
+  background: var(--flux-ring);
+  mask: radial-gradient(
+    closest-side,
+    transparent 71%,
+    #000 74% 97%,
+    transparent 100%
+  );
+  border-radius: 50%;
+  border: 0;
+  animation: flux-orbit 900ms linear infinite;
+  transform-origin: center;
+  will-change: transform;
+  flex: none;
+}
+svg.animate-spin > * {
+  visibility: hidden;
+}
+.flux-spinner,
+.journey-loading::before,
+#importProgress:not(:empty)::before {
+  display: inline-block;
+  width: var(--spinner-size, 44px);
+  height: var(--spinner-size, 44px);
+}
+.journey-loading::before,
+#importProgress:not(:empty)::before {
+  content: "";
+}
+@keyframes flux-orbit {
+  from {
+    transform: rotate(0turn);
+  }
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flux-spinner,
+  .journey-loading::before,
+  #importProgress:not(:empty)::before,
+  svg.animate-spin,
+  div.animate-spin.rounded-full {
+    animation: flux-breathe 1.5s ease-in-out infinite alternate;
+    will-change: opacity;
+  }
+}
+@keyframes flux-breathe {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}

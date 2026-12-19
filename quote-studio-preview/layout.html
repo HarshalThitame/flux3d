@@ -12,7 +12,7 @@
     </style>
   </head>
   <body>
-    <div id="studioStart" role="status"><span class="orbit"></span>Opening print studio…</div>
+    <div id="studioStart" role="status"><span class="flux-spinner"></span>Opening print studio…</div>
     <header>
       <a
         href="https://flux3d.in/"
@@ -178,11 +178,11 @@
           <strong id="price" aria-live="polite"></strong>
         </div>
         @ChevronUp</button
-      ><button id="action"></button>
+      ><button id="action"><span class="flux-spinner" aria-hidden="true"></span><span id="actionLabel"></span></button>
           <div class="projectActions" id="checkoutActions" hidden><button id="addProject" disabled>Add to cart</button><button id="buyProject" disabled>Buy now</button></div>
     </footer>
     <div id="savingProject" hidden role="status">
-      <div><span class="orbit"></span><strong id="saveTitle"></strong><p id="saveStage"></p></div>
+      <div><span class="flux-spinner"></span><strong id="saveTitle"></strong><p id="saveStage"></p></div>
     </div>
     <dialog>
       <button id="close" aria-label="Close">×</button>

@@ -372,9 +372,9 @@ body:has(.studio-home) {
 }
 .studio-camera {
   position: absolute;
-  width: min(122cqw, 156cqh);
+  width: min(122cqw, 126cqh);
   aspect-ratio: 1800/1012;
-  top: 48%;
+  top: 54%;
   left: 50%;
   transform: translate(-59%, -50%);
 }
@@ -391,6 +391,10 @@ body:has(.studio-home) {
       transparent 52%
     ),
     radial-gradient(ellipse, #55565b, transparent 71%);
+}
+.studio-camera .studio-ams {
+  overflow: visible;
+  filter: brightness(1.16);
 }
 .studio-camera > img {
   clip-path: url(#studio-silhouette);
@@ -918,8 +922,8 @@ body:has(.studio-home) {
     margin-left: 6px;
   }
   .studio-camera {
-    width: min(126cqw, 148cqh);
-    top: 44%;
+    width: min(126cqw, 116cqh);
+    top: 51%;
   }
   .studio-plate figcaption {
     padding: 0;
@@ -1261,20 +1265,25 @@ body:has(.studio-home) {
     padding-top: 0;
   }
   .studio-camera {
-    width: min(126cqw, 130cqh);
-    top: 40%;
+    width: min(126cqw, 97cqh);
+    top: 43%;
   }
 }
 /* Leave room for the floating WhatsApp shortcut. */
 .studio-plate figcaption {
   padding-right: 64px;
 }
-@media (max-width: 390px) {
+@media (max-width: 520px) {
   .studio-plate figcaption > span {
+    max-width: 108px;
+    line-height: 1.4;
+    white-space: normal;
+  }
+  .studio-palette span {
     display: none;
   }
-  .studio-plate figcaption {
-    justify-content: center;
+  .studio-palette button {
+    width: clamp(34px, 10vw, 44px);
   }
 }
 @media (min-width: 800px) and (max-width: 1079px) {

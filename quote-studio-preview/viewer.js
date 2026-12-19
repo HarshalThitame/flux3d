@@ -652,7 +652,7 @@ function refresh() {
     loading || running || batch || !compatible(selected?.name);
   $("breakdown").disabled = !metrics;
   if (!live) {
-    $("action").textContent = valid ? "Open local studio" : "Resize model";
+    $("actionLabel").textContent = valid ? "Open local studio" : "Resize model";
     $("price").textContent = "Offline";
   }
   if (live) {
@@ -660,8 +660,8 @@ function refresh() {
       ? metrics.grams + " g · " + duration(metrics.seconds)
       : phase || "Ready to slice";
     if (!running) $("sliceSteps").hidden = true;
-    $("action").classList.toggle("working", running || loading);
-    $("action").textContent = !valid
+    $("action").setAttribute("aria-busy", String(running || loading));
+    $("actionLabel").textContent = !valid
       ? currentPage.parts.children.length > 1
         ? "Check plate"
         : "Resize model"

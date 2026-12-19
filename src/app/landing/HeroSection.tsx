@@ -294,9 +294,30 @@ export default function HeroSection() {
                     />
                   ))}
                 </svg>
+                {/* Align the AMS in the Bambu Lab X2D Combo photo behind the original touchscreen. */}
+                <svg
+                  className="studio-ams"
+                  viewBox="0 0 900 506"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <clipPath id="studio-ams-outline">
+                      <path d="M169 195V155L183 154Q185 118 203 114L348 104Q370 105 375 156L379 157V208L367 207V211L185 214Z" />
+                    </clipPath>
+                  </defs>
+                  <path fill="#1a1a1b" d="M390 67L531 77V94L390 88Z" />
+                  <g transform="translate(-27 -236) scale(1.52)">
+                    <image
+                      href="/studio/x2d-combo.webp"
+                      width="520"
+                      height="520"
+                      clipPath="url(#studio-ams-outline)"
+                    />
+                  </g>
+                </svg>
                 <Image
                   src="/studio/x2d-studio.webp"
-                  alt={`Bambu Lab X2D with a ${filament.name.toLowerCase()} spiral print and three coloured filament reels`}
+                  alt={`Bambu Lab X2D with a ${filament.name.toLowerCase()} spiral print, AMS 2 Pro and three coloured filament reels`}
                   width={1800}
                   height={1012}
                   preload
@@ -424,7 +445,7 @@ export default function HeroSection() {
                 </div>
               </div>
               <figcaption>
-                <span>Bambu Lab X2D</span>
+                <span>Bambu Lab X2D + AMS 2 Pro</span>
                 <div
                   className="studio-palette"
                   role="group"

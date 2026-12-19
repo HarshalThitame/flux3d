@@ -1330,41 +1330,28 @@ footer:has(#checkoutActions:not([hidden])) {
   margin-top: 8px;
   font-size: 14px;
 }
-.orbit,
-#action.working::before,
-#importProgress:not(:empty)::before {
-  content: "";
-  display: inline-block;
-  width: 18px;
-  aspect-ratio: 1;
-  flex: none;
-  border: 2px solid #998c7666;
-  border-top-color: #ffbf32;
-  border-right-color: currentColor;
-  border-radius: 50%;
-  animation: fluxOrbit 0.85s linear infinite;
+
+#action:not([aria-busy="true"]) .flux-spinner {
+  display: none;
 }
-#savingProject .orbit {
+#action[aria-busy="true"] {
+  opacity: 1;
+  background: #171714;
+  color: #fffaf0;
+  cursor: progress;
+  gap: 8px;
+}
+#action .flux-spinner,
+#importProgress {
+  --spinner-size: 19px;
+}
+#savingProject .flux-spinner {
   display: block;
-  width: 44px;
-  border-width: 4px;
   margin: 0 auto 20px;
 }
 #importProgress::before {
   vertical-align: middle;
   margin-right: 8px;
-}
-@keyframes fluxOrbit {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .orbit,
-  #action.working::before,
-  #importProgress:not(:empty)::before {
-    animation: none;
-  }
 }
 @media (max-width: 960px) {
   .bedPicker {
@@ -1410,10 +1397,6 @@ footer:has(#checkoutActions:not([hidden])) {
   background: #f3efe5;
   z-index: 40;
   pointer-events: none;
-}
-#studioStart .orbit {
-  width: 44px;
-  border-width: 4px;
 }
 #sliceSteps:not([hidden]) {
   position: fixed;

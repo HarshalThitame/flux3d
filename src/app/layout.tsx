@@ -26,6 +26,7 @@ import "./globals.css";
 import "./shop-luxury.css";
 import "./landing-premium.css";
 import "./liquid-morph.css";
+import "./flux-spinner.css";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],

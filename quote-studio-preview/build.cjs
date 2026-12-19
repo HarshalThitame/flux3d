@@ -26,11 +26,15 @@ async function build() {
         react.createElement(icons[name], { size: 18, strokeWidth: 1.8 }),
       ),
     )
-    .replace("STYLES", () =>
-      read("studio.css").replace(
-        "FONTDATA",
-        fs.readFileSync("space.woff2").toString("base64"),
-      ),
+    .replace(
+      "STYLES",
+      () =>
+        read("../src/app/flux-spinner.css") +
+        "\n" +
+        read("studio.css").replace(
+          "FONTDATA",
+          fs.readFileSync("space.woff2").toString("base64"),
+        ),
     )
     .replace("SCRIPT", () =>
       output[0].code
