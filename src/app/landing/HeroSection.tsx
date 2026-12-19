@@ -5,12 +5,65 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUpRight } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Layers3 } from "lucide-react";
 import "./printer-studio.css";
 import {
   STUDIO_REVEAL_TRANSITION,
   STUDIO_REVEAL_VIEWPORT,
 } from "./studio-motion";
+
+function PrintPreview() {
+  const [progress, setProgress] = useState(78);
+  const [manual, setManual] = useState(false);
+
+  useEffect(() => {
+    if (manual || matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    let frame: number;
+    const start = performance.now();
+    function build(now: number) {
+      const t = Math.min(1, Math.max(0, (now - start) / 2400));
+      setProgress(Math.round(78 - 56 * (1 - t) ** 2));
+      if (t < 1) frame = requestAnimationFrame(build);
+    }
+    frame = requestAnimationFrame(build);
+    return () => cancelAnimationFrame(frame);
+  }, [manual]);
+
+  return (
+    <figure
+      className="studio-plate"
+      style={{ "--printed": progress + "%" } as React.CSSProperties}
+    >
+      <div className="studio-vase">
+        <Image
+          src="/studio/price-vase.webp"
+          width={1000}
+          height={1347}
+          alt="Spiral vase transitioning from digital layers to a finished orange print"
+          preload
+          unoptimized
+        />
+        <div className="studio-slice" aria-hidden="true" />
+      </div>
+      <figcaption>
+        <span>Model</span>
+        <input
+          type="range"
+          aria-label="Preview print progress"
+          value={progress}
+          onPointerDown={() => setManual(true)}
+          onFocus={() => setManual(true)}
+          onChange={(event) => {
+            setManual(true);
+            setProgress(event.target.valueAsNumber);
+          }}
+        />
+        <span>Print</span>
+      </figcaption>
+    </figure>
+  );
+}
 
 const services = [
   {
@@ -235,60 +288,24 @@ export default function HeroSection() {
       <div className="studio-runway">
         <div className="studio-stage">
           <section className="studio-outcome" aria-labelledby="outcome-title">
-            <h1 id="outcome-title">
-              Custom 3D printing<span>.</span>
-            </h1>
-            <figure className="studio-plate">
-              <div className="studio-camera">
-                <Image
-                  src="/studio/x2d-studio.webp"
-                  alt="Bambu Lab X2D with a yellow spiral print and three coloured filament reels"
-                  width={1800}
-                  height={1012}
-                  preload
-                  unoptimized
-                />
-                {/* Coordinates follow the original 1800 x 1012 studio photograph. */}
-                <svg viewBox="0 0 1800 1012" aria-hidden="true">
-                  <defs>
-                    <clipPath id="studio-head">
-                      <path d="M671 263 781 260V357H755L750 370H676L671 361Z" />
-                    </clipPath>
-                    <linearGradient id="studio-rail" x2="0" y2="1">
-                      <stop stopColor="#272729" />
-                      <stop offset=".7" stopColor="#101012" />
-                      <stop offset="1" stopColor="#1c1c1e" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    fill="url(#studio-rail)"
-                    d="M665 262 790 257V393H663Z"
-                  />
-                  <path
-                    stroke="#080809"
-                    strokeWidth="13"
-                    d="M660 286 790 281"
-                  />
-                  <path stroke="#646466" strokeWidth="6" d="M656 330 790 325" />
-                  <path stroke="#afafb0" strokeWidth="2" d="M656 329 790 324" />
-                  <g className="studio-carriage" transform="translate(-90 0)">
-                    <path
-                      fill="#161619"
-                      d="M679 359H747V412L727 424H694L679 409Z"
-                    />
-                    <path fill="#373739" d="M694 415H720V437H694Z" />
-                    <path fill="#bb9455" d="M699 437H715L709 448H705Z" />
-                    <image
-                      href="/studio/x2d-studio.webp"
-                      width="1800"
-                      height="1012"
-                      clipPath="url(#studio-head)"
-                    />
-                  </g>
-                </svg>
-              </div>
-              <figcaption>Bambu Lab X2D</figcaption>
-            </figure>
+            <div className="studio-pitch">
+              <h1 id="outcome-title">
+                Custom <br />
+                3D printing<span>.</span>
+              </h1>
+              <p>
+                Upload your model, choose a material and see what it costs to
+                print.
+              </p>
+              <Link href="/instant-quote" className="studio-start">
+                <Layers3 aria-hidden="true" size={22} />
+                Get Instant Quote
+                <span>
+                  <ArrowUpRight aria-hidden="true" />
+                </span>
+              </Link>
+            </div>
+            <PrintPreview />
             <div className="studio-footline">
               <span>Made in India</span>
               <button
