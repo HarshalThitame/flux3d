@@ -18,9 +18,11 @@ async function health() {
   if (!response.ok || !(await response.json()).isolated)
     throw Error("Update slicer service");
 }
-let active = "";
+let active = "",
+  stages = [];
 async function execute(params, bytes, remoteId) {
   active = remoteId;
+  stages = [];
   if (params.convert === "geometry")
     return convert(
       bytes,
@@ -47,6 +49,13 @@ async function execute(params, bytes, remoteId) {
     if (!res.ok) throw Error("Worker unavailable");
     const answer = await res.json();
     if (["ready", "failed"].includes(answer.state)) return answer;
+    if (
+      answer.stages?.length > stages.length &&
+      !process.argv.includes("--test")
+    ) {
+      stages = answer.stages;
+      await queue.heartbeat(remoteId, stages).catch(() => {});
+    }
   }
   throw Error("Timed out");
 }
@@ -99,7 +108,7 @@ if (process.argv.includes("--test")) {
       await health();
       await queue.heartbeat();
       const pulse = setInterval(() => {
-        queue.heartbeat(active).catch(() => {});
+        queue.heartbeat(active, stages).catch(() => {});
       }, 30000);
       try {
         if (await queue.pull(execute)) continue;

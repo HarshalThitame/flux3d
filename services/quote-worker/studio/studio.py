@@ -62,7 +62,34 @@ def slice_stl(work, layer='0.20', material='PLA', options=None, printer='A1'):
            '--orient','0','--arrange','1','--slice','0','--outputdir',str(work),'--export-3mf','result.3mf',str(work/'part.stl')]
     if os.environ.get('FLUX_ISOLATED') == '1':
         cmd = [sys.executable, '-I', str(ROOT/'isolated.py'), *cmd[1:]]
-    return subprocess.run(cmd,cwd=work,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=120)
+    # Stream only fixed stage identifiers. Never relay model paths or CLI logs.
+    import threading
+    stages = [(b'Slicing volumes', 'layers'), (b'Generating walls', 'walls'),
+              (b'Preparing fill surfaces', 'infill'), (b'detect_overhangs]', 'overhangs'),
+              (b'Support generator - Start', 'supports'),
+              (b'Tree support overhang detection done', 'supports'),
+              (b'Generating support', 'supports'),
+              (b'Exporting G-code...', 'gcode')]
+    with subprocess.Popen([*cmd, '--debug', '3'], cwd=work, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT) as process:
+        def monitor():
+            seen = set()
+            while line := process.stdout.readline(4096):
+                for marker, stage in stages:
+                    if marker in line and stage not in seen:
+                        seen.add(stage)
+                        if stage != 'supports' or supports_enabled:
+                            print(stage, file=sys.stderr, flush=True)
+        supports_enabled = (options or {}).get('enable_support') == '1'
+        reader = threading.Thread(target=monitor, daemon=True)
+        reader.start()
+        try:
+            process.wait(timeout=120)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            raise
+        reader.join()
+        return process
 
 LIMIT = 50 * 1024**2
 
@@ -203,6 +230,7 @@ def calculate(data, params):
         support_used=spool.attrib['used_for_support']
         if support_used not in ('true','false'):
             raise ValueError
+        print("metrics", file=sys.stderr, flush=True)
         split=material_split(work/'plate_1.gcode',header,grams,support_used=='true')
         message=str(plate.get('warning_message') or '').lower()
         needs_support = support=='off' and any(s in message for s in (

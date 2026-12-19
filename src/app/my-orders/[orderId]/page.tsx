@@ -1,3 +1,4 @@
+import "@/app/print-journey.css";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -229,10 +230,10 @@ export default async function OrderDetailPage({
   });
 
   return (
-    <div className="min-h-screen bg-[#f9f7f4] text-[#070b1d]">
+    <div className="print-journey min-h-screen">
       <Navbar transparent />
       <main className="px-4 pb-24 pt-6 md:px-6 md:pt-8">
-        <div className="mx-auto max-w-3xl space-y-4">
+        <div className="mx-auto max-w-5xl space-y-4">
           <div className="flex items-center justify-between gap-4">
             <Link
               href="/my-orders"
@@ -260,12 +261,12 @@ export default async function OrderDetailPage({
             </div>
           </div>
 
-          <div>
+          <div className="journey-title order-reference">
             <div className="text-[10px] font-medium uppercase tracking-widest text-gray-500">
               Order Details
             </div>
-            <div className="mt-1 flex items-center gap-2">
-              <h1 className="min-w-0 flex-1 truncate text-xl font-bold text-[#070b1d] md:text-2xl">
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <h1 className="min-w-0 grow break-all text-xl font-bold text-[#070b1d] md:text-2xl">
                 {row.order_number ?? row.id}
               </h1>
               <span

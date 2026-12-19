@@ -12,6 +12,7 @@
     </style>
   </head>
   <body>
+    <div id="studioStart" role="status"><span class="orbit"></span>Opening print studio…</div>
     <header>
       <a
         href="https://flux3d.in/"
@@ -102,7 +103,7 @@
             <label>Sets<input type="number" min="1" max="100" value="1" id="repeats" /></label>
           </div>
           <details><summary>Price details</summary><div id="costLines"></div></details>
-          <div class="projectActions"><button id="addProject" disabled>Add to cart</button><button id="buyProject" disabled>Buy now</button></div>
+
         </section>
         <p id="advice" aria-live="polite"></p><button id="retryPrice" hidden>Refresh price</button>
         <div class="projectHead">
@@ -167,6 +168,7 @@
         </div>
       </aside>
     </main>
+    <div id="sliceSteps" hidden></div>
     <footer>
       <b></b>
       <i></i
@@ -177,7 +179,11 @@
         </div>
         @ChevronUp</button
       ><button id="action"></button>
+          <div class="projectActions" id="checkoutActions" hidden><button id="addProject" disabled>Add to cart</button><button id="buyProject" disabled>Buy now</button></div>
     </footer>
+    <div id="savingProject" hidden role="status">
+      <div><span class="orbit"></span><strong id="saveTitle"></strong><p id="saveStage"></p></div>
+    </div>
     <dialog>
       <button id="close" aria-label="Close">×</button>
       <h2></h2>

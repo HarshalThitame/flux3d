@@ -158,9 +158,9 @@ export function createPlate(printer) {
     ctx.fillStyle = "#262729";
     ctx.fillRect(0, 0, 80, 16);
     ctx.textAlign = "center";
-    ctx.font = "900 15px Arial";
+    ctx.font = "900 12px Arial";
     ctx.fillStyle = "#fffaf0";
-    ctx.fillText("Flux3D", 40, 13.5);
+    ctx.fillText("Flux3D", 40, 12.5);
     ctx.fillStyle = "#ffbf32";
     ctx.fillRect(6, 7, 6, 2);
     ctx.fillRect(68, 7, 6, 2);

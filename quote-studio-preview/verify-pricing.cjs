@@ -19,7 +19,9 @@ const req = require,
       errors.push(e.message);
       console.log(e.message);
     });
-    let original, sourceDigest;
+    let original,
+      sourceDigest,
+      progressSent = false;
     let slices = 0,
       price = 0;
     await page.route("**/*", async (route) => {
@@ -27,6 +29,7 @@ const req = require,
         u = new URL(r.url());
       if (u.pathname === "/original") {
         original = r.postDataBuffer();
+        await new Promise((resolve) => setTimeout(resolve, 500));
         return route.fulfill({ status: 200, body: "" });
       }
       if (u.pathname === "/cart/delivery" || u.pathname === "/cart")
@@ -90,6 +93,12 @@ const req = require,
         slices++;
         return route.fulfill({ json: { id: "abc" } });
       }
+      if (u.searchParams.has("id") && !progressSent) {
+        progressSent = true;
+        return route.fulfill({
+          json: { state: "slicing", stages: ["layers", "walls", "supports"] },
+        });
+      }
       return route.fulfill({
         json: u.searchParams.has("id")
           ? {
@@ -122,6 +131,10 @@ const req = require,
     );
     await page.click("#action");
     await page.click("#sendPlate");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#price").textContent === "Generating supports",
+    );
     await page.waitForSelector("#buyProject:enabled", { state: "attached" });
     if (await page.locator("dialog[open]").count()) await page.click("#close");
     await page.fill("#repeats", "2");
@@ -141,6 +154,7 @@ const req = require,
     );
     const cart = process.argv.includes("--cart");
     await page.click(cart ? "#addProject" : "#buyProject");
+    await page.waitForSelector("#savingProject:visible");
     await page.waitForURL(cart ? "**/cart" : "**/cart/delivery?project=plate1");
     assert.deepEqual(original, buffer);
     assert.ok(price >= 4);

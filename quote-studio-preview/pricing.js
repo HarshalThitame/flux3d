@@ -98,6 +98,7 @@ export function projectPricing($, enabled) {
     const receipts = pages.map((p) => p.result?.receipt);
     sources = pages.map((p) => p.result?.sources);
     const complete = receipts.length && receipts.every(Boolean);
+    $("checkoutActions").hidden = !complete;
     $("projectOrder").hidden = !complete;
     $("estimate").textContent = "₹ —";
     if (complete) $("total").textContent = "—";
@@ -136,44 +137,85 @@ export function projectPricing($, enabled) {
       }
     }, 250);
   }
+  function unlockProject() {
+    $("savingProject").hidden = true;
+    for (const el of document.querySelectorAll("main, header, footer"))
+      el.inert = false;
+    saving = false;
+  }
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted && saving) {
+      unlockProject();
+      response = null;
+      $("retryPrice").click();
+    }
+  });
   buttons.forEach(
     (btn, i) =>
       (btn.onclick = async () => {
         if (!response || saving) return;
         saving = true;
         lock(true);
-        $("advice").textContent = "Securing your production files…";
+        $("savingProject").hidden = false;
+        $("saveTitle").textContent = i
+          ? "Preparing checkout"
+          : "Adding to cart";
+        $("saveStage").textContent = "Securing your production files…";
+        for (const el of document.querySelectorAll("main, header, footer"))
+          el.inert = true;
         try {
           const key = current,
             approval = response.key,
             batch = sources;
           const originals = batch.map((plate) => plate.manifest);
           const { uploads } = await request(key, approval, originals, true);
-          for (const [plate, source] of batch.entries()) {
-            for (const [index, file] of source.files.entries()) {
-              $("advice").textContent = "Saving original · " + file.name;
-              const res = await fetch(uploads[plate][index], {
+          const pending = batch.flatMap((source, plate) =>
+            source.files.map((file, index) => ({
+              file,
+              url: uploads[plate][index],
+            })),
+          );
+          const count = pending.length;
+          let done = 0;
+          $("saveStage").textContent =
+            "Saving " + count + (count === 1 ? " file…" : " files…");
+          async function upload() {
+            while (pending.length) {
+              const { file, url } = pending.shift();
+              const res = await fetch(url, {
                 method: "PUT",
                 body: file,
                 headers: { "Content-Type": "application/octet-stream" },
                 credentials: "omit",
               });
-              // A retried insert can already exist. The server still checks its full digest.
+              // Existing objects are verified by digest on commit.
               if (!res.ok && res.status !== 409 && res.status !== 400)
                 throw Error("Original upload interrupted. Please retry.");
+              $("saveStage").textContent = "Saved " + ++done + " of " + count;
             }
           }
+          const results = await Promise.allSettled(
+            Array.from({ length: Math.min(count, 3) }, upload),
+          );
+          const failed = results.find((r) => r.status === "rejected");
+          if (failed) throw failed.reason;
+          $("saveStage").textContent = "Verifying files and project total…";
           if (key !== current)
             throw Error("Project changed. Review your updated total.");
           const { ids, guest } = await request(key, approval, originals, false);
+          $("saveStage").textContent = i
+            ? "Opening delivery…"
+            : "Opening cart…";
           window.top.location.href = i
             ? (guest ? "/cart/guest?project=" : "/cart/delivery?project=") +
               ids.join(",")
             : "/cart";
         } catch (e) {
-          saving = false;
+          unlockProject();
           response = null;
           failure(e);
+          document.querySelector("#mobile button")?.click();
+          $("retryPrice").scrollIntoView({ block: "center" });
         }
       }),
   );

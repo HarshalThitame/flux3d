@@ -452,36 +452,23 @@ export default function DeliveryStepClient({
 
   return (
     <>
-      <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_top,rgba(109, 40, 217,0.08),transparent_24%),radial-gradient(circle_at_right,rgba(168, 85, 247,0.08),transparent_28%),#FFFFFF] px-4 pb-16 pt-8 text-[#070b1d] md:px-8 md:pt-10 xl:px-10">
-        <div className="mx-auto max-w-[1500px]">
-          <div className="mb-8 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-            <div className="max-w-[760px]">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#6d28d9]/25 bg-[#6d28d9]/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-[#6d28d9]">
-                Delivery Step
-              </div>
-              <h1 className="mt-5 font-[var(--font-syne)] text-[clamp(2.3rem,5vw,4.6rem)] font-extrabold leading-[0.98] tracking-[-2px] text-[#070b1d]">
-                Confirm Delivery and Submit{" "}
-                <span className="text-[#6d28d9]">Your Print Request</span>
-              </h1>
-              <p className="mt-5 max-w-[720px] text-base leading-8 text-[#6F7192]">
-                Review your quote, choose a saved address or add a new one, and
-                we will calculate shipping automatically before your order
-                request is sent.
+      <div className="delivery-shell px-4 pb-16 pt-6 md:px-8">
+        <div className="mx-auto max-w-[1280px]">
+          <div className="journey-title mb-7 flex flex-wrap items-end justify-between gap-5">
+            <div>
+              <span>Print request</span>
+              <h1>Delivery details</h1>
+              <p>
+                Choose an address to see shipping charges and review your total.
               </p>
             </div>
-
-            <div className="rounded-[24px] border border-[#6d28d9]/10 bg-white px-5 py-4">
-              <div className="text-[11px] uppercase tracking-[0.22em] text-[#6F7192]">
-                Signed in
-              </div>
-              <div className="mt-2 font-[var(--font-syne)] text-2xl font-bold text-[#070b1d]">
-                {user.name}
-              </div>
-              <div className="mt-1 text-sm text-[#6F7192]">{user.email}</div>
+            <div className="delivery-account">
+              <strong>{user.name}</strong>
+              <div>{user.email}</div>
             </div>
           </div>
 
-          <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+          <div className="delivery-grid grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
             <div className="space-y-6">
               {savedAddresses.length > 0 ? (
                 <motion.section

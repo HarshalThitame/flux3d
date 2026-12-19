@@ -206,8 +206,7 @@ model.userData.demo = true;
 const pages = [];
 let currentPage,
   adding = false,
-  batch = false,
-  checking = false;
+  batch = false;
 function newPage() {
   const page = {
     parts: new T.Group(),
@@ -659,8 +658,9 @@ function refresh() {
   if (live) {
     $("price").textContent = metrics
       ? metrics.grams + " g · " + duration(metrics.seconds)
-      : (checking && running && !remote ? "Checking supports…" : phase) ||
-        "Ready to slice";
+      : phase || "Ready to slice";
+    if (!running) $("sliceSteps").hidden = true;
+    $("action").classList.toggle("working", running || loading);
     $("action").textContent = !valid
       ? currentPage.parts.children.length > 1
         ? "Check plate"
@@ -679,7 +679,6 @@ function refresh() {
 function invalidate(local = false) {
   if (local === true) clearPage(currentPage);
   else pages.forEach(clearPage);
-  checking = false;
   ticket++;
   metrics = null;
   phase = "";
@@ -1204,6 +1203,22 @@ function sliceConfig() {
     if (value === "preset") params.delete(field);
   return params;
 }
+const stageNames = new Map(
+  Object.entries({
+    layers: "Generating layers",
+    walls: "Generating walls",
+    infill: "Preparing infill",
+    overhangs: "Checking overhangs",
+    supports: "Generating supports",
+    gcode: "Exporting G-code",
+    metrics: "Calculating print time and material",
+  }),
+);
+function stageLabels(stages) {
+  return Array.isArray(stages)
+    ? stages.map((key) => stageNames.get(key)).filter(Boolean)
+    : [];
+}
 function showMetrics() {
   if (!metrics) return;
   const r = metrics;
@@ -1238,6 +1253,13 @@ function showMetrics() {
           '<div class="row">' + k + "<b></b><strong>" + v + "</strong></div>",
       )
       .join("") +
+      (stageLabels(r.stages).length
+        ? '<details open class="sliceLog"><summary>Slice history</summary>' +
+          stageLabels(r.stages)
+            .map((label) => "<p>✓ " + label + "</p>")
+            .join("") +
+          "</details>"
+        : "") +
       "<p>One plate · 0.4 mm nozzle · Textured PEI<br>Bambu Studio " +
       r.version +
       " · Total includes supports. Split estimated from extrusion paths.</p>" +
@@ -1355,7 +1377,6 @@ async function sendPlate(bytes, config, current, conversionProgress) {
 async function slice(mode = "single") {
   if (!compatible(selectedMaterial()?.name) || loading) return;
   clearTimeout(timer);
-  checking = mode === "check";
   if (metrics) return showMetrics();
   if (remote && !allowedUpload) {
     show(
@@ -1398,13 +1419,18 @@ async function slice(mode = "single") {
   running = true;
   picking(false);
   animate();
-  phase = "Preparing STL";
+  $("sliceSteps").hidden = true;
+  phase = mode === "check" ? "Checking supports…" : "Preparing STL";
   refresh();
   try {
     if (84 + plateTriangles() * 50 > 50 * 1024 ** 2)
       throw Error(
         "Each plate can contain up to 50 MB of binary STL. Split the parts across plates or simplify the mesh.",
       );
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    if (current !== ticket) return;
     const bytes = exportPart(currentPage.parts);
     const config = sliceConfig();
     const sources = advancedPrice
@@ -1436,8 +1462,10 @@ async function slice(mode = "single") {
       phase = online === false ? "Offline · queued" : "Queued";
       refresh();
     }
-    for (let i = 0; i < (remote ? 180 : 900) && current === ticket; i++) {
-      await new Promise((resolve) => setTimeout(resolve, remote ? 5000 : 1000));
+    for (let i = 0; i < (remote ? 240 : 1500) && current === ticket; i++) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, remote ? (i < 60 ? 1250 : 5000) : 600),
+      );
       let res;
       try {
         res = await fetch(statusUrl(id));
@@ -1451,7 +1479,7 @@ async function slice(mode = "single") {
       if (current !== ticket) return;
       if (res.status >= 500) continue;
       if (!res.ok) throw Error("The job is no longer available.");
-      const { state, result, online: connected } = await res.json();
+      const { state, stages, result, online: connected } = await res.json();
       if (remote && connected !== undefined) workerState(connected);
       if (current !== ticket) return;
       if (state === "failed" && result?.error === "timeout")
@@ -1491,12 +1519,18 @@ async function slice(mode = "single") {
         if (mode === "single" && !modal.open) showMetrics();
         return true;
       }
+      const labels = stageLabels(stages);
+      const completed = labels.slice(0, -1);
+      $("sliceSteps").hidden = !completed.length;
+      $("sliceSteps").textContent = completed
+        .map((name) => "✓ " + name)
+        .join("   ");
       phase =
         state === "queued"
           ? connected === false
             ? "Offline · queued"
             : "Queued"
-          : "Generating toolpaths";
+          : labels.at(-1) || "Generating toolpaths";
       refresh();
     }
     throw Error("Slice is still pending. Check Saved slices.");
@@ -1509,7 +1543,6 @@ async function slice(mode = "single") {
   } finally {
     if (current === ticket) {
       running = false;
-      checking = false;
       animate();
       refresh();
     }
@@ -1625,7 +1658,9 @@ $("help").onclick = () =>
   show(
     "Quote Studio",
     remote
-      ? "Open a model. Add parts with + or start another plate with + Plate. Offline jobs wait up to 24 hours. View your latest request in Saved slices. For checkout, open Classic and upload there."
+      ? advancedPrice
+        ? "Open a model and slice every plate. Review the results, choose a finish and quantity, then use the checkout buttons next to View results."
+        : "Open a model. Add parts with + or start another plate with + Plate. Offline jobs wait up to 24 hours. View your latest request in Saved slices. For checkout, open Classic and upload there."
       : live
         ? "Open replaces the selected part. + adds parts to this plate. + Plate opens files on a new plate. Select a file in Pricing to orient or scale it. Auto supports are on by default. Turning them off runs a Bambu check. Drag below the plate to inspect it. Teal lines show generated supports after slicing. Rates and available colours come from Flux3D Materials. ABS and ASA select X1 Carbon."
         : "Drag to orbit. Pinch or scroll to zoom. Use the file name to preview an STL locally in millimetres. No files are uploaded.<br><br>Open the local studio to load current material prices and slice your model.",
@@ -1640,3 +1675,5 @@ if (live) {
   $("mat").replaceChildren(new Option("Open local studio", ""));
   $("rates").hidden = true;
 }
+
+$("studioStart").remove();

@@ -1,3 +1,4 @@
+import "@/app/print-journey.css";
 import { studioPaymentsAvailable } from "@/lib/payments/studio-mode";
 import type { Metadata } from "next";
 import { getSettings } from "@/lib/settings";
@@ -90,7 +91,7 @@ export default async function CartDeliveryPage({
   );
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#070b1d]">
+    <div className="print-journey min-h-screen">
       <Navbar transparent />
       <CartProvider
         initialSettings={{

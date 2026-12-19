@@ -1206,25 +1206,253 @@ h1 span {
     }
   }
 }
-#projectOrder[hidden],#retryPrice[hidden]{display:none}
-#projectOrder {font-size:13px;margin:14px 0; color:#413c31}
-.projectOptions,.projectActions {display:grid;grid-template-columns:minmax(0,1fr) 68px;gap:8px}
-#projectOrder label {display:block;font-size:12px}
-#projectOrder select,#projectOrder input {width:100%;padding:8px 6px;margin-top:5px;border-radius:10px;border:1px solid #29251b33;background:#ffffff70;font:inherit;color:inherit}
-#projectOrder summary {cursor:pointer;padding:12px 0}
-.projectActions {grid-template-columns:1fr 1fr;margin-top:6px}
-.projectActions button,#retryPrice {font-size:13px;justify-content:center;border-radius:12px;padding:12px 6px;border:1px solid #29251b4d}
-#buyProject {background:#242420;color:white}
-.projectActions button:disabled{opacity:.5}
-body[data-pricing="v2"] #purpose #estimate{font-size:clamp(28px,3vw,46px);letter-spacing:-.055em}
-body[data-pricing="v2"] #purpose #advice {display:block}
-@media(max-width:960px){
-  body[data-pricing="v2"] #purpose{padding-right:18px;padding-bottom:110px}
+#projectOrder[hidden],
+#retryPrice[hidden] {
+  display: none;
+}
+#projectOrder {
+  font-size: 13px;
+  margin: 14px 0;
+  color: #413c31;
+}
+.projectOptions,
+.projectActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 68px;
+  gap: 8px;
+}
+#projectOrder label {
+  display: block;
+  font-size: 12px;
+}
+#projectOrder select,
+#projectOrder input {
+  width: 100%;
+  padding: 8px 6px;
+  margin-top: 5px;
+  border-radius: 10px;
+  border: 1px solid #29251b33;
+  background: #ffffff70;
+  font: inherit;
+  color: inherit;
+}
+#projectOrder summary {
+  cursor: pointer;
+  padding: 12px 0;
+}
+.projectActions {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 6px;
+}
+.projectActions button,
+#retryPrice {
+  font-size: 13px;
+  justify-content: center;
+  border-radius: 12px;
+  padding: 12px 6px;
+  border: 1px solid #29251b4d;
+}
+#buyProject {
+  background: #242420;
+  color: white;
+}
+.projectActions button:disabled {
+  opacity: 0.5;
+}
+body[data-pricing="v2"] #purpose #estimate {
+  font-size: clamp(28px, 3vw, 46px);
+  letter-spacing: -0.055em;
+}
+body[data-pricing="v2"] #purpose #advice {
+  display: block;
+}
+@media (max-width: 960px) {
+  body[data-pricing="v2"] #purpose {
+    padding-right: 18px;
+    padding-bottom: 110px;
+  }
+}
+
+#checkoutActions[hidden],
+#savingProject[hidden],
+#checkoutActions button[hidden] {
+  display: none;
+}
+#checkoutActions {
+  display: flex;
+  margin: 0;
+  gap: 8px;
+}
+#checkoutActions button {
+  height: 50px;
+  padding: 0 20px;
+  border-radius: 99px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+#buyProject {
+  background: #ffbf32;
+  color: #101111;
+  border-color: transparent;
+}
+#checkoutActions button:hover {
+  background: #101111;
+  color: #fffaf0;
+}
+footer:has(#checkoutActions:not([hidden])) {
+  gap: 10px;
+}
+#price {
+  letter-spacing: -0.025em;
+}
+.sliceLog {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #10111108;
+}
+.sliceLog p {
+  margin: 5px 0;
+  font-size: 13px;
+}
+#savingProject {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: #10111175;
+  backdrop-filter: blur(9px);
+}
+#savingProject > div {
+  background: #f3efe5;
+  padding: 34px 18px;
+  border-radius: 28px;
+  text-align: center;
+  width: min(350px, 90vw);
+  box-shadow: 0 24px 70px #10111130;
+}
+#saveTitle {
+  font-size: 23px;
+  letter-spacing: -0.05em;
+}
+#saveStage {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.orbit,
+#action.working::before,
+#importProgress:not(:empty)::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  aspect-ratio: 1;
+  flex: none;
+  border: 2px solid #998c7666;
+  border-top-color: #ffbf32;
+  border-right-color: currentColor;
+  border-radius: 50%;
+  animation: fluxOrbit 0.85s linear infinite;
+}
+#savingProject .orbit {
+  display: block;
+  width: 44px;
+  border-width: 4px;
+  margin: 0 auto 20px;
+}
+#importProgress::before {
+  vertical-align: middle;
+  margin-right: 8px;
+}
+@keyframes fluxOrbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit,
+  #action.working::before,
+  #importProgress:not(:empty)::before {
+    animation: none;
+  }
+}
+@media (max-width: 960px) {
+  .bedPicker {
+    z-index: 0;
+  }
+  footer:has(#checkoutActions:not([hidden])) {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #checkoutActions {
+    width: 100%;
+  }
+  #checkoutActions button {
+    height: 42px;
+    flex: 1;
+  }
+  main:has(~ footer #checkoutActions:not([hidden])) {
+    padding-bottom: calc(145px + env(safe-area-inset-bottom));
+  }
+  #breakdown {
+    flex: 1;
+  }
+  #action {
+    flex-shrink: 0;
+  }
+}
+@media (min-width: 961px) and (max-width: 1250px) {
+  footer #checkoutActions button,
+  footer #action {
+    padding-inline: 12px;
+  }
+  .bedPicker > div:last-child {
+    display: none;
+  }
+}
+#studioStart {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: #f3efe5;
+  z-index: 40;
+  pointer-events: none;
+}
+#studioStart .orbit {
+  width: 44px;
+  border-width: 4px;
+}
+#sliceSteps:not([hidden]) {
+  position: fixed;
+  z-index: 4;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94vw;
+  padding: 10px 16px;
+  border-radius: 18px;
+  background: #171714;
+  color: #fff8e9;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  text-align: center;
+  pointer-events: none;
+}
+@media (max-width: 960px) {
+  #sliceSteps:not([hidden]) {
+    bottom: calc(83px + env(safe-area-inset-bottom));
+  }
 }
 
     </style>
   </head>
   <body>
+    <div id="studioStart" role="status"><span class="orbit"></span>Opening print studio…</div>
     <header>
       <a
         href="https://flux3d.in/"
@@ -1315,7 +1543,7 @@ body[data-pricing="v2"] #purpose #advice {display:block}
             <label>Sets<input type="number" min="1" max="100" value="1" id="repeats" /></label>
           </div>
           <details><summary>Price details</summary><div id="costLines"></div></details>
-          <div class="projectActions"><button id="addProject" disabled>Add to cart</button><button id="buyProject" disabled>Buy now</button></div>
+
         </section>
         <p id="advice" aria-live="polite"></p><button id="retryPrice" hidden>Refresh price</button>
         <div class="projectHead">
@@ -1380,6 +1608,7 @@ body[data-pricing="v2"] #purpose #advice {display:block}
         </div>
       </aside>
     </main>
+    <div id="sliceSteps" hidden></div>
     <footer>
       <b></b>
       <i></i
@@ -1390,7 +1619,11 @@ body[data-pricing="v2"] #purpose #advice {display:block}
         </div>
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-up" aria-hidden="true"><path d="m18 15-6-6-6 6"></path></svg></button
       ><button id="action"></button>
+          <div class="projectActions" id="checkoutActions" hidden><button id="addProject" disabled>Add to cart</button><button id="buyProject" disabled>Buy now</button></div>
     </footer>
+    <div id="savingProject" hidden role="status">
+      <div><span class="orbit"></span><strong id="saveTitle"></strong><p id="saveStage"></p></div>
+    </div>
     <dialog>
       <button id="close" aria-label="Close">×</button>
       <h2></h2>
@@ -54465,9 +54698,9 @@ void main() {
 	    ctx.fillStyle = "#262729";
 	    ctx.fillRect(0, 0, 80, 16);
 	    ctx.textAlign = "center";
-	    ctx.font = "900 15px Arial";
+	    ctx.font = "900 12px Arial";
 	    ctx.fillStyle = "#fffaf0";
-	    ctx.fillText("Flux3D", 40, 13.5);
+	    ctx.fillText("Flux3D", 40, 12.5);
 	    ctx.fillStyle = "#ffbf32";
 	    ctx.fillRect(6, 7, 6, 2);
 	    ctx.fillRect(68, 7, 6, 2);
@@ -57412,8 +57645,12 @@ void main() {
 	        ? "Add " + money(q.next.gap) + " for " + q.next.percent + "% off. "
 	        : "") +
 	      (q.guest
-	        ? q.cartAvailable ? "Guest prices are valid until the quote or this session expires." : "Guest checkout is unavailable in this preview."
-	        : "Print price locked for " + q.hours + "h when added. Delivery confirmed at checkout.");
+	        ? q.cartAvailable
+	          ? "Guest prices are valid until the quote or this session expires."
+	          : "Guest checkout is unavailable in this preview."
+	        : "Print price locked for " +
+	          q.hours +
+	          "h when added. Delivery confirmed at checkout.");
 	  }
 	  function failure(e) {
 	    $("advice").textContent = e.message;
@@ -57424,6 +57661,7 @@ void main() {
 	    const receipts = pages.map((p) => p.result?.receipt);
 	    sources = pages.map((p) => p.result?.sources);
 	    const complete = receipts.length && receipts.every(Boolean);
+	    $("checkoutActions").hidden = !complete;
 	    $("projectOrder").hidden = !complete;
 	    $("estimate").textContent = "₹ —";
 	    if (complete) $("total").textContent = "—";
@@ -57462,43 +57700,85 @@ void main() {
 	      }
 	    }, 250);
 	  }
+	  function unlockProject() {
+	    $("savingProject").hidden = true;
+	    for (const el of document.querySelectorAll("main, header, footer"))
+	      el.inert = false;
+	    saving = false;
+	  }
+	  window.addEventListener("pageshow", (event) => {
+	    if (event.persisted && saving) {
+	      unlockProject();
+	      response = null;
+	      $("retryPrice").click();
+	    }
+	  });
 	  buttons.forEach(
 	    (btn, i) =>
 	      (btn.onclick = async () => {
 	        if (!response || saving) return;
 	        saving = true;
 	        lock(true);
-	        $("advice").textContent = "Securing your production files…";
+	        $("savingProject").hidden = false;
+	        $("saveTitle").textContent = i
+	          ? "Preparing checkout"
+	          : "Adding to cart";
+	        $("saveStage").textContent = "Securing your production files…";
+	        for (const el of document.querySelectorAll("main, header, footer"))
+	          el.inert = true;
 	        try {
 	          const key = current,
 	            approval = response.key,
 	            batch = sources;
 	          const originals = batch.map((plate) => plate.manifest);
 	          const { uploads } = await request(key, approval, originals, true);
-	          for (const [plate, source] of batch.entries()) {
-	            for (const [index, file] of source.files.entries()) {
-	              $("advice").textContent = "Saving original · " + file.name;
-	              const res = await fetch(uploads[plate][index], {
+	          const pending = batch.flatMap((source, plate) =>
+	            source.files.map((file, index) => ({
+	              file,
+	              url: uploads[plate][index],
+	            })),
+	          );
+	          const count = pending.length;
+	          let done = 0;
+	          $("saveStage").textContent =
+	            "Saving " + count + (count === 1 ? " file…" : " files…");
+	          async function upload() {
+	            while (pending.length) {
+	              const { file, url } = pending.shift();
+	              const res = await fetch(url, {
 	                method: "PUT",
 	                body: file,
 	                headers: { "Content-Type": "application/octet-stream" },
 	                credentials: "omit",
 	              });
-	              // A retried insert can already exist. The server still checks its full digest.
+	              // Existing objects are verified by digest on commit.
 	              if (!res.ok && res.status !== 409 && res.status !== 400)
 	                throw Error("Original upload interrupted. Please retry.");
+	              $("saveStage").textContent = "Saved " + ++done + " of " + count;
 	            }
 	          }
+	          const results = await Promise.allSettled(
+	            Array.from({ length: Math.min(count, 3) }, upload),
+	          );
+	          const failed = results.find((r) => r.status === "rejected");
+	          if (failed) throw failed.reason;
+	          $("saveStage").textContent = "Verifying files and project total…";
 	          if (key !== current)
 	            throw Error("Project changed. Review your updated total.");
 	          const { ids, guest } = await request(key, approval, originals, false);
+	          $("saveStage").textContent = i
+	            ? "Opening delivery…"
+	            : "Opening cart…";
 	          window.top.location.href = i
-	            ? (guest ? "/cart/guest?project=" : "/cart/delivery?project=") + ids.join(",")
+	            ? (guest ? "/cart/guest?project=" : "/cart/delivery?project=") +
+	              ids.join(",")
 	            : "/cart";
 	        } catch (e) {
-	          saving = false;
+	          unlockProject();
 	          response = null;
 	          failure(e);
+	          document.querySelector("#mobile button")?.click();
+	          $("retryPrice").scrollIntoView({ block: "center" });
 	        }
 	      }),
 	  );
@@ -57767,8 +58047,7 @@ void main() {
 	const pages = [];
 	let currentPage,
 	  adding = false,
-	  batch = false,
-	  checking = false;
+	  batch = false;
 	function newPage() {
 	  const page = {
 	    parts: new Group(),
@@ -57988,7 +58267,7 @@ void main() {
 	      choose("swatches", i);
 	      $("colour").textContent = name;
 	      paint(color);
-	      if(advancedPrice) pricing();
+	      if (advancedPrice) pricing();
 	    };
 	    $("swatches").append(btn);
 	    btn.disabled = !context;
@@ -58068,8 +58347,11 @@ void main() {
 	  return Math.round((Math.round(r.grams * 100) * paise) / 100) / 100;
 	}
 	const advancedPrice = document.body.dataset.pricing === "v2";
-	const priceProject = projectPricing($,advancedPrice);
-	$("finishing").onchange = $("repeats").oninput = $("retryPrice").onclick = () => pricing();
+	const priceProject = projectPricing($, advancedPrice);
+	$("finishing").onchange =
+	  $("repeats").oninput =
+	  $("retryPrice").onclick =
+	    () => pricing();
 	function pricing() {
 	  const material = selectedMaterial();
 	  const complete = pages.filter((p) => p.result);
@@ -58093,7 +58375,7 @@ void main() {
 	      : complete.length + " / " + pages.length + " sliced";
 	  $("advice").textContent =
 	    "Total filament × rate per gram. Supports included. Shared settings across plates.";
-	  priceProject(pages,running || batch || loading);
+	  priceProject(pages, running || batch || loading);
 	  $("warning").hidden = !metrics?.needsSupport;
 	  $("warning").textContent = metrics?.needsSupport
 	    ? "Bambu detected unsupported regions. Enable supports or reorient before printing. You can keep Off."
@@ -58130,12 +58412,19 @@ void main() {
 	    $("picker").dataset.max = String(info.fileMiB || 50);
 	    $("picker").accept = ".stl";
 	    if (info.formats) {
-	      const extensions = ["stl", ...(info.supported||["obj","3mf","step","iges"])];
-	      if(extensions.includes("step")) extensions.push("stp");
-	      if(extensions.includes("iges")) extensions.push("igs");
-	      $("picker").accept = extensions.map(ext=>"."+ext).join(",");
+	      const extensions = [
+	        "stl",
+	        ...(info.supported || ["obj", "3mf", "step", "iges"]),
+	      ];
+	      if (extensions.includes("step")) extensions.push("stp");
+	      if (extensions.includes("iges")) extensions.push("igs");
+	      $("picker").accept = extensions.map((ext) => "." + ext).join(",");
 	      $("upload").querySelector("span").textContent = "Open model";
-	      $("upload").title = extensions.join(", ").toUpperCase()+" · "+$("picker").dataset.max+" MB per file";
+	      $("upload").title =
+	        extensions.join(", ").toUpperCase() +
+	        " · " +
+	        $("picker").dataset.max +
+	        " MB per file";
 	      $("add").lastChild.textContent = " Model";
 	    }
 	    workerState(info.online);
@@ -58210,8 +58499,9 @@ void main() {
 	  if (live) {
 	    $("price").textContent = metrics
 	      ? metrics.grams + " g · " + duration(metrics.seconds)
-	      : (checking && running && !remote ? "Checking supports…" : phase) ||
-	        "Ready to slice";
+	      : phase || "Ready to slice";
+	    if (!running) $("sliceSteps").hidden = true;
+	    $("action").classList.toggle("working", running || loading);
 	    $("action").textContent = !valid
 	      ? currentPage.parts.children.length > 1
 	        ? "Check plate"
@@ -58230,7 +58520,6 @@ void main() {
 	function invalidate(local = false) {
 	  if (local === true) clearPage(currentPage);
 	  else pages.forEach(clearPage);
-	  checking = false;
 	  ticket++;
 	  metrics = null;
 	  phase = "";
@@ -58444,43 +58733,82 @@ void main() {
 	  e.target.value = "";
 	  if (!files.length) return;
 	  const parts = [];
-	  const importing = files.some(file => !/\.stl$/i.test(file.name));
+	  const importing = files.some((file) => !/\.stl$/i.test(file.name));
 	  const current = ticket;
 	  let message = "Choose valid STL files up to 50 MB each.";
 	  try {
 	    if (importing) {
 	      if ($("picker").accept === ".stl") throw Error();
-	      show("Opening models", "<p id='importProgress'></p><p>STL and OBJ use millimetres. CAD and 3MF use file units. Parts in one file stay together. Only geometry is imported. Colours, project settings and G-code are ignored.</p>");
-	      message = "Check the file format and size. Each model must be 50 MB or smaller.";
+	      show(
+	        "Opening models",
+	        "<p id='importProgress'></p><p>STL and OBJ use millimetres. CAD and 3MF use file units. Parts in one file stay together. Only geometry is imported. Colours, project settings and G-code are ignored.</p>",
+	      );
+	      message =
+	        "Check the file format and size. Each model must be 50 MB or smaller.";
 	    }
 	    let total = 0;
-	    for (const [index,file] of files.entries()) {
+	    for (const [index, file] of files.entries()) {
 	      const max = Number($("picker").dataset.max || 50);
-	      if (file.size>max*1024**2) {
-	        message = "Choose a file up to "+max+" MB.";
+	      if (file.size > max * 1024 ** 2) {
+	        message = "Choose a file up to " + max + " MB.";
 	        throw Error(message);
 	      }
-	      if (!$("picker").accept.split(",").some(ext=>file.name.toLowerCase().endsWith(ext))) throw Error("This format is unavailable.");
-	      if (!file.size || file.size > 50 * 1024 ** 2 || !/\.(stl|obj|3mf|step|stp|iges|igs)$/i.test(file.name)) throw Error();
-	      const active = () => current === ticket && modal.open && !!$("importProgress");
-	      const progress = text => {
-	        if (active()) $("importProgress").textContent = (index+1)+" of "+files.length+" · "+file.name+" · "+text;
+	      if (
+	        !$("picker")
+	          .accept.split(",")
+	          .some((ext) => file.name.toLowerCase().endsWith(ext))
+	      )
+	        throw Error("This format is unavailable.");
+	      if (
+	        !file.size ||
+	        file.size > 50 * 1024 ** 2 ||
+	        !/\.(stl|obj|3mf|step|stp|iges|igs)$/i.test(file.name)
+	      )
+	        throw Error();
+	      const active = () =>
+	        current === ticket && modal.open && !!$("importProgress");
+	      const progress = (text) => {
+	        if (active())
+	          $("importProgress").textContent =
+	            index +
+	            1 +
+	            " of " +
+	            files.length +
+	            " · " +
+	            file.name +
+	            " · " +
+	            text;
 	      };
 	      const convert = !/\.stl$/i.test(file.name);
 	      progress("Securing upload…");
-	      const source = convert ? await convertedModel(file,
-	        bytes => sendPlate(bytes, "convert=geometry", current, progress), statusUrl, progress, active)
-	        : {stl: await file.arrayBuffer()};
+	      const source = convert
+	        ? await convertedModel(
+	            file,
+	            (bytes) => sendPlate(bytes, "convert=geometry", current, progress),
+	            statusUrl,
+	            progress,
+	            active,
+	          )
+	        : { stl: await file.arrayBuffer() };
 	      if (importing && !active()) throw Error();
 	      total += source.stl.byteLength;
-	      if (total > 100*1024**2) throw Error("Open fewer models at a time to keep the preview responsive.");
+	      if (total > 100 * 1024 ** 2)
+	        throw Error(
+	          "Open fewer models at a time to keep the preview responsive.",
+	        );
 	      // Reject truncated binary headers before STLLoader allocates by face count.
 	      const mesh = source.stl;
 	      if (mesh.byteLength < 84) throw Error();
-	      if (84 + new DataView(mesh).getUint32(80,true)*50 !== mesh.byteLength) {
+	      if (
+	        84 + new DataView(mesh).getUint32(80, true) * 50 !==
+	        mesh.byteLength
+	      ) {
 	        const decoder = new TextDecoder();
-	        if (!/^solid\b/.test(decoder.decode(mesh.slice(0,64))) ||
-	            !/\bendsolid\b/.test(decoder.decode(mesh.slice(-1024)))) throw Error();
+	        if (
+	          !/^solid\b/.test(decoder.decode(mesh.slice(0, 64))) ||
+	          !/\bendsolid\b/.test(decoder.decode(mesh.slice(-1024)))
+	        )
+	          throw Error();
 	      }
 	      const geo = new STLLoader().parse(mesh);
 	      geo.rotateX(-Math.PI / 2);
@@ -58506,7 +58834,8 @@ void main() {
 	    }
 	    if (importing && (!modal.open || !$("importProgress"))) return;
 	    show("Could not open file", "<p id='importError'></p>");
-	    $("importError").textContent = importing && error.message ? error.message : message;
+	    $("importError").textContent =
+	      importing && error.message ? error.message : message;
 	    return;
 	  }
 	  const target = adding === "plate" ? newPage() : currentPage;
@@ -58690,7 +59019,7 @@ void main() {
 	    material: $("mat").value,
 	    materialId: selectedMaterial().id,
 	    quotedRate: selectedMaterial().pricePerGram,
-	    ...(advancedPrice?{pricing:"v2"}:{}),
+	    ...(advancedPrice ? { pricing: "v2" } : {}),
 	    layer: $("height").textContent.split(" ")[0],
 	    support: $("supports").value,
 	    axes: "z-up-v1",
@@ -58715,6 +59044,22 @@ void main() {
 	    if (value === "preset") params.delete(field);
 	  return params;
 	}
+	const stageNames = new Map(
+	  Object.entries({
+	    layers: "Generating layers",
+	    walls: "Generating walls",
+	    infill: "Preparing infill",
+	    overhangs: "Checking overhangs",
+	    supports: "Generating supports",
+	    gcode: "Exporting G-code",
+	    metrics: "Calculating print time and material",
+	  }),
+	);
+	function stageLabels(stages) {
+	  return Array.isArray(stages)
+	    ? stages.map((key) => stageNames.get(key)).filter(Boolean)
+	    : [];
+	}
 	function showMetrics() {
 	  if (!metrics) return;
 	  const r = metrics;
@@ -58738,7 +59083,7 @@ void main() {
 	          ]
 	        : [["Weight split", "Unavailable"]]),
 	      ["Material used", r.grams + " g"],
-	      [advancedPrice?"Filament only":"Plate estimate", rupees(cost(r))],
+	      [advancedPrice ? "Filament only" : "Plate estimate", rupees(cost(r))],
 	      ["Supports generated", r.support ? "Yes" : "No"],
 	      ["Estimated print time", duration(r.seconds)],
 	      ["Total layers", r.layers + " · " + r.layer + " mm preset"],
@@ -58749,6 +59094,13 @@ void main() {
 	          '<div class="row">' + k + "<b></b><strong>" + v + "</strong></div>",
 	      )
 	      .join("") +
+	      (stageLabels(r.stages).length
+	        ? '<details open class="sliceLog"><summary>Slice history</summary>' +
+	          stageLabels(r.stages)
+	            .map((label) => "<p>✓ " + label + "</p>")
+	            .join("") +
+	          "</details>"
+	        : "") +
 	      "<p>One plate · 0.4 mm nozzle · Textured PEI<br>Bambu Studio " +
 	      r.version +
 	      " · Total includes supports. Split estimated from extrusion paths.</p>" +
@@ -58788,7 +59140,10 @@ void main() {
 	async function sendPlate(bytes, config, current, conversionProgress) {
 	  const url = endpoint + "?" + config;
 	  const headers = { "Content-Type": "application/octet-stream" };
-	  if (!remote || (!conversionProgress && !guestUpload && bytes.byteLength <= 4 * 1024 ** 2))
+	  if (
+	    !remote ||
+	    (!conversionProgress && !guestUpload && bytes.byteLength <= 4 * 1024 ** 2)
+	  )
 	    return fetch(url, { method: "POST", body: bytes, headers });
 	  const stage = (name, extra = {}) =>
 	    fetch(url, {
@@ -58863,7 +59218,6 @@ void main() {
 	async function slice(mode = "single") {
 	  if (!compatible(selectedMaterial()?.name) || loading) return;
 	  clearTimeout(timer);
-	  checking = mode === "check";
 	  if (metrics) return showMetrics();
 	  if (remote && !allowedUpload) {
 	    show(
@@ -58882,11 +59236,12 @@ void main() {
 	          : "The slicer is offline. Your job will wait up to 24 hours and start automatically when it reconnects.";
 	    if (!info) return;
 	    send.disabled = false;
-	    send.textContent = !info.signedIn && !info.guestSlicing
-	      ? "Sign in ↗"
-	      : online
-	        ? "Send for slicing"
-	        : "Join queue";
+	    send.textContent =
+	      !info.signedIn && !info.guestSlicing
+	        ? "Sign in ↗"
+	        : online
+	          ? "Send for slicing"
+	          : "Join queue";
 	    send.onclick = () => {
 	      if (!info.signedIn && !info.guestSlicing) {
 	        window.open("/login?next=%2Finstant-quote", "_blank", "noopener");
@@ -58905,18 +59260,25 @@ void main() {
 	  running = true;
 	  picking(false);
 	  animate();
-	  phase = "Preparing STL";
+	  $("sliceSteps").hidden = true;
+	  phase = mode === "check" ? "Checking supports…" : "Preparing STL";
 	  refresh();
 	  try {
 	    if (84 + plateTriangles() * 50 > 50 * 1024 ** 2)
 	      throw Error(
 	        "Each plate can contain up to 50 MB of binary STL. Split the parts across plates or simplify the mesh.",
 	      );
+	    await new Promise((resolve) =>
+	      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+	    );
+	    if (current !== ticket) return;
 	    const bytes = exportPart(currentPage.parts);
-	    const config=sliceConfig();
-	    const sources=advancedPrice?await prepareSources(currentPage.parts.children):null;
-	    if(current!==ticket)return
-	    if(sources)config.set("sourceDigest",sources.digest);
+	    const config = sliceConfig();
+	    const sources = advancedPrice
+	      ? await prepareSources(currentPage.parts.children)
+	      : null;
+	    if (current !== ticket) return;
+	    if (sources) config.set("sourceDigest", sources.digest);
 	    const req = await sendPlate(bytes, config, current);
 	    if (req.status === 401) {
 	      allowedUpload = false;
@@ -58941,8 +59303,10 @@ void main() {
 	      phase = online === false ? "Offline · queued" : "Queued";
 	      refresh();
 	    }
-	    for (let i = 0; i < (remote ? 180 : 900) && current === ticket; i++) {
-	      await new Promise((resolve) => setTimeout(resolve, remote ? 5000 : 1000));
+	    for (let i = 0; i < (remote ? 240 : 1500) && current === ticket; i++) {
+	      await new Promise((resolve) =>
+	        setTimeout(resolve, remote ? (i < 60 ? 1250 : 5000) : 600),
+	      );
 	      let res;
 	      try {
 	        res = await fetch(statusUrl(id));
@@ -58956,7 +59320,7 @@ void main() {
 	      if (current !== ticket) return;
 	      if (res.status >= 500) continue;
 	      if (!res.ok) throw Error("The job is no longer available.");
-	      const { state, result, online: connected } = await res.json();
+	      const { state, stages, result, online: connected } = await res.json();
 	      if (remote && connected !== undefined) workerState(connected);
 	      if (current !== ticket) return;
 	      if (state === "failed" && result?.error === "timeout")
@@ -58986,19 +59350,28 @@ void main() {
 	          currentPage.paths = preview;
 	          scene.add(preview);
 	        }
-	        if(advancedPrice) {result.receipt=id;result.sources=sources;}
+	        if (advancedPrice) {
+	          result.receipt = id;
+	          result.sources = sources;
+	        }
 	        metrics = currentPage.result = result;
 
 	        phase = "";
 	        if (mode === "single" && !modal.open) showMetrics();
 	        return true;
 	      }
+	      const labels = stageLabels(stages);
+	      const completed = labels.slice(0, -1);
+	      $("sliceSteps").hidden = !completed.length;
+	      $("sliceSteps").textContent = completed
+	        .map((name) => "✓ " + name)
+	        .join("   ");
 	      phase =
 	        state === "queued"
 	          ? connected === false
 	            ? "Offline · queued"
 	            : "Queued"
-	          : "Generating toolpaths";
+	          : labels.at(-1) || "Generating toolpaths";
 	      refresh();
 	    }
 	    throw Error("Slice is still pending. Check Saved slices.");
@@ -59011,7 +59384,6 @@ void main() {
 	  } finally {
 	    if (current === ticket) {
 	      running = false;
-	      checking = false;
 	      animate();
 	      refresh();
 	    }
@@ -59051,7 +59423,9 @@ void main() {
 	        )
 	        .join("") +
 	        "<h2>" +
-	        (advancedPrice?"See Pricing for your project total":$("total").textContent) +
+	        (advancedPrice
+	          ? "See Pricing for your project total"
+	          : $("total").textContent) +
 	        "</h2>",
 	    );
 	  } finally {
@@ -59125,7 +59499,9 @@ void main() {
 	  show(
 	    "Quote Studio",
 	    remote
-	      ? "Open a model. Add parts with + or start another plate with + Plate. Offline jobs wait up to 24 hours. View your latest request in Saved slices. For checkout, open Classic and upload there."
+	      ? advancedPrice
+	        ? "Open a model and slice every plate. Review the results, choose a finish and quantity, then use the checkout buttons next to View results."
+	        : "Open a model. Add parts with + or start another plate with + Plate. Offline jobs wait up to 24 hours. View your latest request in Saved slices. For checkout, open Classic and upload there."
 	      : live
 	        ? "Open replaces the selected part. + adds parts to this plate. + Plate opens files on a new plate. Select a file in Pricing to orient or scale it. Auto supports are on by default. Turning them off runs a Bambu check. Drag below the plate to inspect it. Teal lines show generated supports after slicing. Rates and available colours come from Flux3D Materials. ABS and ASA select X1 Carbon."
 	        : "Drag to orbit. Pinch or scroll to zoom. Use the file name to preview an STL locally in millimetres. No files are uploaded.<br><br>Open the local studio to load current material prices and slice your model.",
@@ -59140,6 +59516,8 @@ void main() {
 	  $("mat").replaceChildren(new Option("Open local studio", ""));
 	  $("rates").hidden = true;
 	}
+
+	$("studioStart").remove();
 
 })();
 ;

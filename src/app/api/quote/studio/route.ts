@@ -243,9 +243,9 @@ export async function GET(req: Request) {
         },
         { headers },
       );
-    const { online, slicing } = await jobs.status(id);
+    const { online, slicing, stages } = await jobs.status(id);
     return Response.json(
-      { online, state: slicing ? "slicing" : "queued" },
+      { online, stages, state: slicing ? "slicing" : "queued" },
       { headers },
     );
   } catch {

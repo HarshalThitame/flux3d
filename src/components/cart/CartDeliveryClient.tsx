@@ -442,7 +442,7 @@ export default function CartDeliveryClient({
 
   if (isLoading)
     return (
-      <div role="status" className="mx-auto max-w-xl px-5 pt-36">
+      <div role="status" className="journey-loading">
         Loading your project…
       </div>
     );
@@ -452,8 +452,8 @@ export default function CartDeliveryClient({
 
   return (
     <>
-      <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_top,rgba(109, 40, 217,0.08),transparent_24%),radial-gradient(circle_at_right,rgba(168, 85, 247,0.08),transparent_28%),#FFFFFF] px-4 pb-16 pt-8 text-[#070b1d] md:px-8 md:pt-10 xl:px-10">
-        <div className="mx-auto max-w-[1500px]">
+      <div className="delivery-shell px-4 pb-16 pt-6 md:px-8">
+        <div className="mx-auto max-w-[1280px]">
           <Link
             href="/cart"
             className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-[#6d28d9] transition-colors hover:text-[#070b1d]"
@@ -461,37 +461,24 @@ export default function CartDeliveryClient({
             <ArrowLeft className="h-4 w-4" />
             Back to Cart
           </Link>
-
-          <div className="mb-8 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-            <div className="max-w-[760px]">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#6d28d9]/25 bg-[#6d28d9]/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-[#6d28d9]">
-                Cart Delivery
-              </div>
-              <h1 className="mt-5 font-[var(--font-syne)] text-[clamp(2.3rem,5vw,4.6rem)] font-extrabold leading-[0.98] tracking-[-2px] text-[#070b1d]">
-                Confirm Delivery for{" "}
-                <span className="text-[#6d28d9]">
-                  {items.length} Item{items.length !== 1 ? "s" : ""}
-                </span>
-              </h1>
-              <p className="mt-5 max-w-[720px] text-base leading-8 text-[#6F7192]">
-                Review your cart items, choose a saved address or add a new one,
-                and we will calculate shipping automatically before your order
-                is sent.
+          <div className="journey-title mb-7 flex flex-wrap items-end justify-between gap-5">
+            <div>
+              <span>
+                Checkout · {items.length}{" "}
+                {items.length === 1 ? "item" : "items"}
+              </span>
+              <h1>Delivery details</h1>
+              <p>
+                Choose an address to see shipping charges and review your total.
               </p>
             </div>
-
-            <div className="rounded-[24px] border border-[#6d28d9]/10 bg-white/[0.03] px-5 py-4 backdrop-blur-xl">
-              <div className="text-[11px] uppercase tracking-[0.22em] text-[#6F7192]">
-                Signed in
-              </div>
-              <div className="mt-2 font-[var(--font-syne)] text-2xl font-bold text-[#070b1d]">
-                {user.name}
-              </div>
-              <div className="mt-1 text-sm text-[#6F7192]">{user.email}</div>
+            <div className="delivery-account">
+              <strong>{user.name}</strong>
+              <div>{user.email}</div>
             </div>
           </div>
 
-          <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+          <div className="delivery-grid grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
             <div className="space-y-6">
               {savedAddresses.length > 0 ? (
                 <motion.section

@@ -1262,3 +1262,179 @@ body[data-pricing="v2"] #purpose #advice {
     padding-bottom: 110px;
   }
 }
+
+#checkoutActions[hidden],
+#savingProject[hidden],
+#checkoutActions button[hidden] {
+  display: none;
+}
+#checkoutActions {
+  display: flex;
+  margin: 0;
+  gap: 8px;
+}
+#checkoutActions button {
+  height: 50px;
+  padding: 0 20px;
+  border-radius: 99px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+#buyProject {
+  background: #ffbf32;
+  color: #101111;
+  border-color: transparent;
+}
+#checkoutActions button:hover {
+  background: #101111;
+  color: #fffaf0;
+}
+footer:has(#checkoutActions:not([hidden])) {
+  gap: 10px;
+}
+#price {
+  letter-spacing: -0.025em;
+}
+.sliceLog {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #10111108;
+}
+.sliceLog p {
+  margin: 5px 0;
+  font-size: 13px;
+}
+#savingProject {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: #10111175;
+  backdrop-filter: blur(9px);
+}
+#savingProject > div {
+  background: #f3efe5;
+  padding: 34px 18px;
+  border-radius: 28px;
+  text-align: center;
+  width: min(350px, 90vw);
+  box-shadow: 0 24px 70px #10111130;
+}
+#saveTitle {
+  font-size: 23px;
+  letter-spacing: -0.05em;
+}
+#saveStage {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.orbit,
+#action.working::before,
+#importProgress:not(:empty)::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  aspect-ratio: 1;
+  flex: none;
+  border: 2px solid #998c7666;
+  border-top-color: #ffbf32;
+  border-right-color: currentColor;
+  border-radius: 50%;
+  animation: fluxOrbit 0.85s linear infinite;
+}
+#savingProject .orbit {
+  display: block;
+  width: 44px;
+  border-width: 4px;
+  margin: 0 auto 20px;
+}
+#importProgress::before {
+  vertical-align: middle;
+  margin-right: 8px;
+}
+@keyframes fluxOrbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit,
+  #action.working::before,
+  #importProgress:not(:empty)::before {
+    animation: none;
+  }
+}
+@media (max-width: 960px) {
+  .bedPicker {
+    z-index: 0;
+  }
+  footer:has(#checkoutActions:not([hidden])) {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #checkoutActions {
+    width: 100%;
+  }
+  #checkoutActions button {
+    height: 42px;
+    flex: 1;
+  }
+  main:has(~ footer #checkoutActions:not([hidden])) {
+    padding-bottom: calc(145px + env(safe-area-inset-bottom));
+  }
+  #breakdown {
+    flex: 1;
+  }
+  #action {
+    flex-shrink: 0;
+  }
+}
+@media (min-width: 961px) and (max-width: 1250px) {
+  footer #checkoutActions button,
+  footer #action {
+    padding-inline: 12px;
+  }
+  .bedPicker > div:last-child {
+    display: none;
+  }
+}
+#studioStart {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: #f3efe5;
+  z-index: 40;
+  pointer-events: none;
+}
+#studioStart .orbit {
+  width: 44px;
+  border-width: 4px;
+}
+#sliceSteps:not([hidden]) {
+  position: fixed;
+  z-index: 4;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94vw;
+  padding: 10px 16px;
+  border-radius: 18px;
+  background: #171714;
+  color: #fff8e9;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  text-align: center;
+  pointer-events: none;
+}
+@media (max-width: 960px) {
+  #sliceSteps:not([hidden]) {
+    bottom: calc(83px + env(safe-area-inset-bottom));
+  }
+}

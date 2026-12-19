@@ -1,0 +1,255 @@
+.print-journey {
+  --paper: #f3efe5;
+  --ink: #101111;
+  --gold: #ffbf32;
+  --line: #10111123;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-space), Arial, sans-serif;
+}
+.print-journey .journey-title {
+  padding: clamp(18px, 3vw, 38px) 0;
+  border-bottom: 1px solid var(--ink);
+  overflow-wrap: anywhere;
+}
+.print-journey .journey-title h1 {
+  font:
+    600 clamp(2.6rem, 6.2vw, 5.4rem)/1.06 var(--font-space),
+    Arial,
+    sans-serif;
+  letter-spacing: -0.065em;
+  margin-top: 12px;
+  color: var(--ink);
+}
+.print-journey .order-reference h1 {
+  font-size: clamp(1.65rem, 4vw, 3.4rem);
+  letter-spacing: -0.045em;
+}
+.journey-title > span:first-child,
+.journey-title > div:first-child > :first-child,
+.order-reference > div:first-child {
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+.journey-title > span:first-child::before,
+.journey-title > div:first-child > :first-child::before,
+.order-reference > div:first-child::before {
+  content: "";
+  display: inline-block;
+  width: 20px;
+  height: 9px;
+  margin-right: 10px;
+  background: repeating-linear-gradient(
+    115deg,
+    var(--gold) 0 4px,
+    transparent 4px 6px
+  );
+}
+.print-journey .journey-title > a {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 13px 19px;
+  border: 0;
+}
+.journey-title p,
+.delivery-account div {
+  font-size: 14px;
+  color: #55544e;
+  margin-top: 10px;
+}
+.delivery-account {
+  border-left: 3px solid var(--gold);
+  padding: 4px 16px;
+}
+.delivery-account div {
+  margin-top: 2px;
+}
+.print-journey
+  :is(
+    .delivery-grid section,
+    .delivery-grid aside,
+    .order-section,
+    .order-list-card,
+    .order-detail-grid > .rounded-2xl,
+    .guest-delivery form,
+    .guest-delivery section
+  ) {
+  min-width: 0;
+  background: #fffdf7;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: clamp(17px, 2.3vw, 30px);
+  box-shadow: 0 5px 16px #33240905;
+  overflow-wrap: anywhere;
+}
+.print-journey :is(.order-section, .delivery-grid, .order-detail-grid) h2 {
+  font:
+    600 clamp(20px, 2vw, 26px)/1.2 var(--font-space),
+    Arial,
+    sans-serif;
+  letter-spacing: -0.045em;
+}
+.print-journey .delivery-grid aside {
+  border-top: 5px solid var(--gold);
+}
+.delivery-grid > *,
+.order-tools > *,
+.order-tools input {
+  min-width: 0;
+}
+.print-journey
+  :is(.delivery-grid, .guest-delivery, .order-tools)
+  input:not([type="checkbox"]),
+.print-journey .order-filter-select {
+  min-height: 46px;
+  font-size: 16px;
+  border-radius: 13px;
+  box-shadow: none;
+}
+.print-journey :is(input, select):focus-visible {
+  outline: 2px solid #956400;
+  outline-offset: 2px;
+}
+.print-journey
+  :is(main, .delivery-shell)
+  :is(
+    [class~="text-[#6d28d9]"],
+    [class~="text-[#070b1d]"],
+    .text-violet-700,
+    .text-violet-800
+  ) {
+  color: var(--ink);
+}
+.print-journey .delivery-grid [class~="text-[#6F7192]"] {
+  color: #595951;
+}
+.print-journey
+  :is(.delivery-grid, .order-detail-grid, .order-list-card, .guest-delivery)
+  :is(
+    [class~="bg-[#6d28d9]/10"],
+    [class~="bg-[#6d28d9]/8"],
+    .bg-violet-50,
+    .bg-gray-50
+  ) {
+  background: #f5eedb;
+  border-color: #ccb985;
+}
+.print-journey .delivery-grid aside [class~="rounded-[24px]"] {
+  background: var(--paper);
+  box-shadow: none;
+  border-color: var(--line);
+}
+.print-journey
+  :is(
+    .delivery-grid aside button.w-full,
+    .guest-delivery .bg-violet-700,
+    .sticky-bottom-bar a,
+    .order-section a.bg-gradient-to-r
+  ) {
+  background: var(--ink);
+  color: white;
+  border-radius: 99px;
+  box-shadow: none;
+  min-height: 50px;
+}
+.print-journey
+  :is(
+    .delivery-grid aside button.w-full,
+    .guest-delivery .bg-violet-700,
+    .sticky-bottom-bar a,
+    .journey-title a
+  ):hover {
+  background: var(--gold);
+  color: var(--ink);
+}
+.print-journey .order-list-card {
+  padding: 5px;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.print-journey .order-list-card:hover {
+  border-color: #796b4e;
+  box-shadow: 0 6px 20px #3525040d;
+}
+.order-list-card .truncate.font-semibold {
+  font-size: 17px;
+  letter-spacing: -0.025em;
+}
+.order-list-card .font-bold {
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+}
+.order-filter-chip {
+  padding: 5px 10px;
+  border-radius: 100px;
+  background: #ffe098;
+  font-size: 13px;
+}
+.order-detail-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.order-item-accordion {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+.order-item-accordion-header {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  min-height: 44px;
+}
+.order-detail-grid .sticky-bottom-bar {
+  grid-column: 1/-1;
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  z-index: 2;
+}
+@media (min-width: 768px) {
+  .order-detail-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+  .order-detail-grid > :first-child {
+    grid-row: span 2;
+  }
+}
+.journey-loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  min-height: 65vh;
+}
+.journey-loading::before {
+  content: "";
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 4px solid #998c7666;
+  border-top-color: #ffbf32;
+  border-right-color: #101111;
+  animation: journey-spin 0.85s linear infinite;
+}
+@keyframes journey-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journey-loading::before {
+    animation: none;
+  }
+}
+.delivery-grid button[class~="bg-[#6d28d9]/12"] {
+  background: #fff1ca;
+  border-color: #856318;
+}

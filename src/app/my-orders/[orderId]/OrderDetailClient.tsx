@@ -101,6 +101,7 @@ function OrderItemAccordion({ item }: { item: OrderDetailRow }) {
     <div className="order-item-accordion">
       <button
         type="button"
+        aria-expanded={expanded}
         className="order-item-accordion-header"
         onClick={() => setExpanded(!expanded)}
       >
@@ -248,7 +249,7 @@ export function OrderDetailClient({
   };
 
   return (
-    <>
+    <div className="order-detail-grid">
       {/* Status Timeline */}
       <div className="order-section">
         <h2 className="mb-3 text-sm font-semibold text-[#070b1d]">
@@ -551,6 +552,6 @@ export function OrderDetailClient({
           <CancelOrderButton orderId={orderId} />
         </div>
       )}
-    </>
+    </div>
   );
 }

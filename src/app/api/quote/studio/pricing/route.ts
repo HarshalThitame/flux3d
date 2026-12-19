@@ -98,15 +98,25 @@ export async function POST(req: Request) {
   try {
     const secret = process.env.FLUX_STUDIO_KEY!;
     const jobs = relay(admin.storage, secret);
-    const [{ settings: s }, materials] = await Promise.all([
-      studioSettings(),
-      getPublicQuoteMaterials(true),
-    ]);
-    const lines = [];
+    const ids: string[] = [];
     for (const receipt of receipts) {
       const id = jobs.verify(receipt, owner);
       if (!id) return unavailable("Slice expired. Slice the plate again.");
-      const answer = await jobs.result(id);
+      ids.push(id);
+    }
+    // Overlap catalog and receipt reads without retaining all 25 plate previews.
+    const readBatch = (start: number) =>
+      Promise.all(ids.slice(start, start + 3).map((id) => jobs.result(id)));
+    const [{ settings: s }, materials, firstBatch] = await Promise.all([
+      studioSettings(),
+      getPublicQuoteMaterials(true),
+      readBatch(0),
+    ]);
+    const lines = [];
+    let batch = firstBatch;
+    for (const [index, id] of ids.entries()) {
+      if (index && index % 3 === 0) batch = await readBatch(index);
+      const answer = batch[index % 3];
       if (answer.state !== "ready" || !answer.production)
         return unavailable(
           "A verified production slice is required. Please slice again.",
@@ -115,7 +125,7 @@ export async function POST(req: Request) {
       const files: Manifest | undefined = originals?.[lines.length];
       if (commit && (!files || manifestDigest(files) !== params.sourceDigest))
         return unavailable("The source files changed. Slice the plates again.");
-      const r = answer.result;
+      const r = { ...answer.result, paths: undefined };
       const m = materials.find(
         (m) => m.id === params.materialId && m.name === r.material,
       );

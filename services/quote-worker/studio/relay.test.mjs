@@ -66,6 +66,9 @@ test("Offline jobs resume with a signed, owner-specific 24-hour receipt", async 
   await q.pull(async (settings, data, job) => {
     assert.equal(settings.printer, "A1");
     assert.deepEqual(data, stl);
+    await q.heartbeat(job, ["layers", "walls"]);
+    assert.deepEqual((await q.status(id)).stages, ["layers", "walls"]);
+    assert.equal((await q.status("another-job")).stages, undefined);
     await q.heartbeat(job);
     assert.deepEqual(await q.status(id), { online: true, slicing: true });
     return { state: "ready", result: { paths } };

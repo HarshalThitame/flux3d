@@ -1,3 +1,4 @@
+import "@/app/print-journey.css";
 import { guestCheckoutEnabled } from "@/lib/quote/guest-controls";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -79,21 +80,24 @@ export default async function GuestCheckout({
     );
   }
   return (
-    <main className="mx-auto max-w-2xl px-5 py-12 text-slate-900">
-      <Link href="/cart" className="text-violet-700">
-        ← Cart
-      </Link>
-      <h1 className="my-5 text-3xl font-bold">
-        {purchase ? "Your payment" : "Continue as guest"}
-      </h1>
-      {process.env.FLUX_STUDIO_TEST_CHECKOUT === "1" &&
-        process.env.RAZORPAY_ENVIRONMENT === "test" && (
-          <p className="mb-5 rounded-xl bg-amber-50 p-4 font-medium text-amber-950">
-            Razorpay Test Mode · No real charge. Test orders will not be printed
-            or shipped.
-          </p>
-        )}
-      {contents}
-    </main>
+    <div className="print-journey min-h-screen">
+      <main className="guest-delivery mx-auto max-w-2xl px-5 py-12 text-slate-900">
+        <Link href="/cart" className="text-violet-700">
+          ← Cart
+        </Link>
+        <div className="journey-title my-6">
+          <span>Print studio · Checkout</span>
+          <h1>{purchase ? "Your payment" : "Continue as guest"}</h1>
+        </div>
+        {process.env.FLUX_STUDIO_TEST_CHECKOUT === "1" &&
+          process.env.RAZORPAY_ENVIRONMENT === "test" && (
+            <p className="mb-5 rounded-xl bg-amber-50 p-4 font-medium text-amber-950">
+              Razorpay Test Mode · No real charge. Test orders will not be
+              printed or shipped.
+            </p>
+          )}
+        {contents}
+      </main>
+    </div>
   );
 }

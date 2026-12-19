@@ -97,8 +97,8 @@ export function relay(storage, secret) {
       ? id
       : null;
   }
-  async function heartbeat(active = "") {
-    await put(path("worker", "pulse"), { at: Date.now(), active });
+  async function heartbeat(active = "", stages = []) {
+    await put(path("worker", "pulse"), { at: Date.now(), active, stages });
   }
   async function status(id = "") {
     const { data, error } = await bucket.list(root + "/worker", {
@@ -109,7 +109,12 @@ export function relay(storage, secret) {
       return { online: false, slicing: false };
     const [pulse] = await read(path("worker", "pulse"));
     const online = Date.now() - pulse.at < 90000;
-    return { online, slicing: online && !!id && pulse.active === id };
+    const slicing = online && !!id && pulse.active === id;
+    return {
+      online,
+      slicing,
+      ...(slicing && pulse.stages?.length ? { stages: pulse.stages } : {}),
+    };
   }
   // The client receives only a per-upload key. A separate purpose-bound
   // receipt authorizes publishing this particular job after the PUT.

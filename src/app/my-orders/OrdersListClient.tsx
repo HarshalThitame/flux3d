@@ -257,7 +257,7 @@ export default function OrdersListClient({
   return (
     <div className="space-y-4">
       {/* Search + Filter Bar */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div className="order-tools flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <svg
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
@@ -336,7 +336,7 @@ export default function OrdersListClient({
               setCustomStart(e.target.value);
               setVisibleCount(PAGE_SIZE);
             }}
-            className="flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-[#070b1d] shadow-sm focus:border-[#6d28d9]/40 focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/10"
+            className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-[#070b1d] shadow-sm focus:border-[#6d28d9]/40 focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/10"
           />
           <span className="text-xs text-gray-400">to</span>
           <input
@@ -346,7 +346,7 @@ export default function OrdersListClient({
               setCustomEnd(e.target.value);
               setVisibleCount(PAGE_SIZE);
             }}
-            className="flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-[#070b1d] shadow-sm focus:border-[#6d28d9]/40 focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/10"
+            className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-[#070b1d] shadow-sm focus:border-[#6d28d9]/40 focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/10"
           />
         </div>
       )}
@@ -476,7 +476,7 @@ export default function OrdersListClient({
         </div>
       ) : (
         <>
-          <div className="flex flex-col gap-4">
+          <div className="grid gap-4 md:grid-cols-2">
             {visibleOrders.map((order, index) => {
               const statusClass = getOrderStatusClasses(order.status);
               const statusLabel = getOrderStatusLabel(order.status);
@@ -551,7 +551,10 @@ export default function OrdersListClient({
                       </div>
 
                       {/* Row 4: Item count badge */}
-                      <div className="mt-2 flex justify-end">
+                      <div className="mt-4 flex items-center justify-between border-t border-black/10 pt-3">
+                        <span className="text-xs font-semibold">
+                          View details ↗
+                        </span>
                         <div className="rounded-full bg-[#6d28d9]/8 px-2 py-0.5 text-[10px] font-medium text-[#6d28d9]">
                           {order.itemCount}{" "}
                           {order.itemCount === 1 ? "item" : "items"}

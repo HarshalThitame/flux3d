@@ -33,6 +33,7 @@ const eligible = db.prepare(
 const finish = db.prepare(
   "UPDATE jobs SET state=?,result=?,stl=NULL WHERE id=?",
 );
+const stages = [];
 const status = db.prepare("SELECT state,result FROM jobs WHERE id=?");
 const count = db.prepare(
   "SELECT count(*) AS n FROM jobs WHERE stl IS NOT NULL",
@@ -50,6 +51,7 @@ async function run() {
   const job = eligible.get();
   if (!job) return;
   busy = true;
+  stages.length = 0;
   db.prepare("UPDATE jobs SET state='slicing' WHERE id=?").run(job.id);
   try {
     const stl = job.stl;
@@ -69,7 +71,19 @@ async function run() {
       });
       let text = "";
       child.stdout.on("data", (chunk) => (text += chunk));
-      child.stderr.resume();
+      let pending = "";
+      child.stderr.on("data", (chunk) => {
+        const lines = (pending + chunk).split("\n");
+        pending = lines.pop().slice(-64);
+        for (const line of lines)
+          if (
+            /^(layers|walls|infill|overhangs|supports|gcode|metrics)$/.test(
+              line,
+            ) &&
+            !stages.includes(line)
+          )
+            stages.push(line);
+      });
       child.stdin.on("error", () => {});
       child.on("error", reject);
       child.once("close", (code) =>
@@ -94,6 +108,7 @@ async function run() {
           100,
       );
     }
+    result.stages = [...stages];
     finish.run("ready", JSON.stringify(result), job.id);
   } catch (error) {
     finish.run(
@@ -137,7 +152,11 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && /^\/slice\/[a-f0-9-]{36}$/.test(url.pathname)) {
       const row = status.get(url.pathname.slice(7));
       return row
-        ? send(200, { state: row.state, result: JSON.parse(row.result) })
+        ? send(200, {
+            state: row.state,
+            stages: row.state === "slicing" ? stages : undefined,
+            result: JSON.parse(row.result),
+          })
         : send(404, {});
     }
     if (
