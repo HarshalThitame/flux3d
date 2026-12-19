@@ -9,6 +9,7 @@ import { getCspNonce } from "@/lib/csp";
 import "./landing-luxury-unified.css";
 import TestimonialsSection from "@/components/TestimonialsSection";
 import HeroSection from "./landing/HeroSection";
+import IndustrialAssembly from "./landing/IndustrialAssembly";
 import LandingPageBoundary from "./landing/LandingPageBoundary";
 import ShopPromoSection from "./landing/ShopPromoSection";
 import Navbar from "@/components/Navbar";
@@ -89,6 +90,7 @@ export default function Home() {
       </Suspense>
       <main>
         <HeroSection />
+        <IndustrialAssembly />
         <LuxuryOfferBanner />
         <ShopPromoSection />
         <TestimonialsSection />
