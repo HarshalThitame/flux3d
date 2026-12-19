@@ -5,65 +5,18 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUpRight, Layers3 } from "lucide-react";
+import { ArrowDown, ArrowUpRight, ZoomIn, ZoomOut } from "lucide-react";
 import "./printer-studio.css";
 import {
   STUDIO_REVEAL_TRANSITION,
   STUDIO_REVEAL_VIEWPORT,
 } from "./studio-motion";
 
-function PrintPreview() {
-  const [progress, setProgress] = useState(78);
-  const [manual, setManual] = useState(false);
-
-  useEffect(() => {
-    if (manual || matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return;
-    let frame: number;
-    const start = performance.now();
-    function build(now: number) {
-      const t = Math.min(1, Math.max(0, (now - start) / 2400));
-      setProgress(Math.round(78 - 56 * (1 - t) ** 2));
-      if (t < 1) frame = requestAnimationFrame(build);
-    }
-    frame = requestAnimationFrame(build);
-    return () => cancelAnimationFrame(frame);
-  }, [manual]);
-
-  return (
-    <figure
-      className="studio-plate"
-      style={{ "--printed": progress + "%" } as React.CSSProperties}
-    >
-      <div className="studio-vase">
-        <Image
-          src="/studio/price-vase.webp"
-          width={1000}
-          height={1347}
-          alt="Spiral vase transitioning from digital layers to a finished orange print"
-          preload
-          unoptimized
-        />
-        <div className="studio-slice" aria-hidden="true" />
-      </div>
-      <figcaption>
-        <span>Model</span>
-        <input
-          type="range"
-          aria-label="Preview print progress"
-          value={progress}
-          onPointerDown={() => setManual(true)}
-          onFocus={() => setManual(true)}
-          onChange={(event) => {
-            setManual(true);
-            setProgress(event.target.valueAsNumber);
-          }}
-        />
-        <span>Print</span>
-      </figcaption>
-    </figure>
-  );
-}
+const filaments = [
+  { name: "Gold", color: "#ffbf31", hue: 0 },
+  { name: "Turquoise", color: "#32e0d0", hue: 128 },
+  { name: "Coral", color: "#ff725a", hue: -44 },
+];
 
 const services = [
   {
@@ -93,6 +46,8 @@ function ramp(value: number, start: number, end: number) {
 }
 
 export default function HeroSection() {
+  const [inspect, setInspect] = useState(false);
+  const [filament, setFilament] = useState(filaments[0]);
   const story = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const quality = useRef<HTMLElement>(null);
@@ -287,25 +242,208 @@ export default function HeroSection() {
     >
       <div className="studio-runway">
         <div className="studio-stage">
-          <section className="studio-outcome" aria-labelledby="outcome-title">
+          <section
+            className="studio-outcome"
+            aria-labelledby="outcome-title"
+            style={{ "--filament": filament.color } as React.CSSProperties}
+          >
             <div className="studio-pitch">
+              <div className="studio-kicker">
+                <i /> On-demand manufacturing
+              </div>
               <h1 id="outcome-title">
-                Custom <br />
-                3D printing<span>.</span>
+                Custom 3D <br />
+                printing<span>.</span>
               </h1>
               <p>
-                Upload your model, choose a material and see what it costs to
-                print.
+                From a single prototype to a full batch. Upload your model for
+                instant pricing.
               </p>
               <Link href="/instant-quote" className="studio-start">
-                <Layers3 aria-hidden="true" size={22} />
-                Get Instant Quote
+                <svg
+                  viewBox="0 0 28 28"
+                  width="28"
+                  height="28"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                >
+                  <path d="M2 8 14 2 26 8 14 14Z" />
+                  <path d="M2 14 14 20 26 14" />
+                  <path d="M2 20 14 26 26 20" />
+                </svg>
+                Get Instant Quote{" "}
                 <span>
                   <ArrowUpRight aria-hidden="true" />
                 </span>
               </Link>
             </div>
-            <PrintPreview />
+            <figure className="studio-plate">
+              <div className="studio-camera">
+                <svg
+                  className="studio-traces"
+                  viewBox="0 0 900 506"
+                  aria-hidden="true"
+                >
+                  {Array.from({ length: 18 }, (_, n) => (
+                    <path
+                      key={n}
+                      d={`M -500 ${435 + n * 9} C 180 ${650 + n * 2} 415 ${-330 + n * 24} 720 ${85 + n * 11} S 1100 460 1360 ${100 + n * 12}`}
+                    />
+                  ))}
+                </svg>
+                <Image
+                  src="/studio/x2d-studio.webp"
+                  alt={`Bambu Lab X2D with a ${filament.name.toLowerCase()} spiral print and three coloured filament reels`}
+                  width={1800}
+                  height={1012}
+                  preload
+                  unoptimized
+                />
+                {/* Coordinates follow the original 1800 x 1012 studio photograph. */}
+                <svg viewBox="0 0 1800 1012" aria-hidden="true">
+                  <defs>
+                    <clipPath id="studio-lens">
+                      <circle cx="620" cy="496" r="300" />
+                    </clipPath>
+                    <image
+                      id="studio-photo"
+                      href="/studio/x2d-studio.webp"
+                      width="1800"
+                      height="1012"
+                    />
+                    <clipPath
+                      id="studio-silhouette"
+                      clipPathUnits="objectBoundingBox"
+                    >
+                      <path
+                        transform="scale(.00111111 .00197628)"
+                        d="M185 427V85L197 84L203 62L279 57L283 61L279 80L421 74L555 92V423L521 426L514 415L481 417L472 429L424 435Z
+                      M659 297C610 265 772 260 833 273Q887 284 854 296V320Q873 332 854 342V364Q873 377 854 387V409C912 446 609 453 659 409V387Q638 377 659 364V342Q638 332 659 320Z"
+                      />
+                    </clipPath>
+                    <clipPath id="studio-object">
+                      <path
+                        transform="scale(2)"
+                        d="M295 224H324Q350 243 340 256Q350 270 322 290H296Q266 270 279 254Q271 242 295 224"
+                      />
+                    </clipPath>
+                    <clipPath id="studio-head">
+                      <path d="M671 263 781 260V357H755L750 370H676L671 361Z" />
+                    </clipPath>
+                    <linearGradient id="studio-rail" x2="0" y2="1">
+                      <stop stopColor="#272729" />
+                      <stop offset=".7" stopColor="#101012" />
+                      <stop offset="1" stopColor="#1c1c1e" />
+                    </linearGradient>
+                  </defs>
+                  <g id="studio-detail">
+                    <path
+                      fill="url(#studio-rail)"
+                      d="M665 262 790 257V393H663Z"
+                    />
+                    <path
+                      stroke="#080809"
+                      strokeWidth="13"
+                      d="M660 286 790 281"
+                    />
+                    <path
+                      stroke="#646466"
+                      strokeWidth="6"
+                      d="M656 330 790 325"
+                    />
+                    <path
+                      stroke="#afafb0"
+                      strokeWidth="2"
+                      d="M656 329 790 324"
+                    />
+                    <use
+                      key={filament.name}
+                      href="#studio-photo"
+                      clipPath="url(#studio-object)"
+                      style={{
+                        filter: `hue-rotate(${filament.hue}deg) brightness(1.34) saturate(1.24)`,
+                      }}
+                      className="studio-sample"
+                    />
+
+                    <g className="studio-carriage" transform="translate(-90 0)">
+                      <path
+                        fill="#161619"
+                        d="M679 359H747V412L727 424H694L679 409Z"
+                      />
+                      <path fill="#373739" d="M694 415H720V437H694Z" />
+                      <path fill="#bb9455" d="M699 437H715L709 448H705Z" />
+                      <use href="#studio-photo" clipPath="url(#studio-head)" />
+                    </g>
+                  </g>
+                  <path
+                    className="studio-thread"
+                    transform="scale(2)"
+                    d="M854 320 C914 365 881 460 794 453 S621 465 597 480"
+                  />
+                  {inspect && (
+                    <g className="studio-loupe">
+                      <g clipPath="url(#studio-lens)">
+                        <g transform="translate(620 496) scale(3) translate(-620 -496)">
+                          <use href="#studio-photo" />
+                          <use href="#studio-detail" />
+                        </g>
+                      </g>
+                      <circle
+                        cx="620"
+                        cy="496"
+                        r="300"
+                        fill="none"
+                        stroke="var(--filament)"
+                        strokeWidth="5"
+                      />
+                    </g>
+                  )}
+                </svg>
+                <button
+                  className="studio-zoom"
+                  type="button"
+                  aria-label="Inspect print"
+                  aria-pressed={inspect}
+                  onClick={() => setInspect(!inspect)}
+                >
+                  {inspect ? <ZoomOut size={18} /> : <ZoomIn size={18} />}
+                </button>
+                <div className="studio-reels">
+                  {filaments.map((item) => (
+                    <button
+                      key={item.name}
+                      type="button"
+                      aria-label={`Preview ${item.name} filament`}
+                      onClick={() => setFilament(item)}
+                    />
+                  ))}
+                </div>
+              </div>
+              <figcaption>
+                <span>Bambu Lab X2D</span>
+                <div
+                  className="studio-palette"
+                  role="group"
+                  aria-label="Preview filament colour"
+                >
+                  <span>Try a colour</span>
+                  {filaments.map((item) => (
+                    <button
+                      key={item.name}
+                      type="button"
+                      aria-label={item.name}
+                      aria-pressed={item === filament}
+                      style={{ "--swatch": item.color } as React.CSSProperties}
+                      onClick={() => setFilament(item)}
+                    />
+                  ))}
+                </div>
+              </figcaption>
+            </figure>
             <div className="studio-footline">
               <span>Made in India</span>
               <button

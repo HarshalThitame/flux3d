@@ -11,7 +11,7 @@ test.describe("Flux3D homepage", () => {
     await page.goto("/");
   });
 
-  test("opens on the print preview and fits the viewport", async ({ page }) => {
+  test("opens on the X2D and fits the viewport", async ({ page }) => {
     await expect(
       page.getByRole("heading", { level: 1, name: /custom 3d printing/i }),
     ).toBeInViewport();
@@ -22,11 +22,17 @@ test.describe("Flux3D homepage", () => {
     await expect(quote).toBeInViewport();
     await expect(quote).toHaveAttribute("href", "/instant-quote");
     await quote.click({ trial: true });
-    const slider = page.getByRole("slider", { name: "Preview print progress" });
-    await slider.click();
-    await slider.press("End");
-    await expect(slider).toHaveValue("100");
-    const image = page.getByRole("img", { name: /Spiral vase/ });
+    await page.getByRole("button", { name: "Coral", exact: true }).click();
+    const teal = page.getByRole("button", { name: "Turquoise", exact: true });
+    await teal.click();
+    const zoom = page.getByRole("button", { name: "Inspect print" });
+    await zoom.click();
+    await expect(zoom).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".studio-loupe")).toBeVisible();
+    await expect(teal).toHaveAttribute("aria-pressed", "true");
+    const image = page.getByRole("img", {
+      name: /Bambu Lab X2D with a turquoise/i,
+    });
     await expect(image).toBeInViewport();
     await expect
       .poll(() =>
@@ -111,7 +117,7 @@ test.describe("Flux3D homepage", () => {
       .not.toBe(initialTransform);
   });
 
-  test("shows the A1 Combo and returns to the print preview on reverse scroll", async ({
+  test("shows the A1 Combo and returns to the X2D on reverse scroll", async ({
     page,
   }) => {
     const assembly = page.getByRole("img", { name: /Full-size Bambu Lab A1/ });
