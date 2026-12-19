@@ -1,4 +1,5 @@
 .factory-film {
+  scroll-margin-top: 54px;
   --accent: #ffbf32;
   background: #101111;
   color: var(--studio-paper);
@@ -40,6 +41,7 @@
   );
 }
 .factory-film h2 {
+  color: #f3efe5;
   font:
     650 clamp(40px, 5.2vw, 80px)/0.99 var(--font-space),
     Arial,
@@ -169,6 +171,9 @@
   color: var(--accent);
 }
 @media (max-width: 799px) {
+  .factory-film {
+    padding-block: 32px 50px;
+  }
   .factory-layout {
     display: flex;
     flex-direction: column;
@@ -176,24 +181,25 @@
   }
   .factory-film h2 {
     font-size: clamp(38px, 10.8vw, 58px);
-    margin: 14px 0 24px;
+    margin: 10px 0 16px;
   }
   .factory-guide,
   .factory-intro {
     align-self: stretch;
   }
   .factory-stage {
-    padding: 14px 0;
+    padding: 8px 0;
   }
   .factory-player {
-    width: min(84%, 368px, 49svh);
+    width: min(84%, 368px, 33svh);
     min-width: min(100%, 245px);
   }
   .factory-chapters {
-    margin-top: 22px;
+    margin-top: 15px;
   }
   .factory-guide p {
-    margin: 14px 0;
+    margin: 9px 0;
+    min-height: 3em;
   }
 }
 .factory-progress {
