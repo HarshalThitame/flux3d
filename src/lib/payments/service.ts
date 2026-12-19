@@ -657,6 +657,9 @@ export async function verifyCheckoutPayment(params: {
     );
   }
 
+  if (attempt.metadata?.studio_guest === true)
+    throw new Error("Use the private Studio checkout for this payment.");
+
   // Signature is checked up-front: it is cryptographic proof from Razorpay
   // that THIS browser completed THIS payment, and for guest orders it doubles
   // as authorization (the guest access token can be rotated by the receipt
@@ -1004,6 +1007,37 @@ async function processPaymentLifecycleEvent(
 
   if (!attempt) {
     return { handled: false, processingStatus: "ignored" as const };
+  }
+
+  if (
+    attempt.internal_order_type === "custom_quote" &&
+    attempt.internal_order_id.startsWith("GSTU-") &&
+    attempt.metadata?.studio_guest === true
+  ) {
+    if (eventName === "payment.captured" || eventName === "order.paid") {
+      const { finishGuestPayment } = await import("@/lib/quote/guest-payment");
+      await finishGuestPayment(
+        attempt.internal_order_id.slice(5),
+        providerOrderId,
+        providerPaymentId,
+      );
+    }
+    return { handled: true, processingStatus: "processed" as const };
+  }
+
+  // A paid attempt can still be missing its orders after an interrupted callback.
+  // Failed bank tries remain retryable under the same Studio checkout.
+  if (
+    attempt.internal_order_type === "custom_quote" &&
+    attempt.internal_order_id.startsWith("QCAP-") &&
+    attempt.metadata?.studio_checkout === true
+  ) {
+    if (eventName === "payment.captured" || eventName === "order.paid") {
+      const { recoverStudioPayment } =
+        await import("@/lib/quote/finalize-cart");
+      await recoverStudioPayment(attempt, providerOrderId, providerPaymentId);
+    }
+    return { handled: true, processingStatus: "processed" as const };
   }
 
   // Already captured by an earlier event for the same payment — record missing
@@ -1480,6 +1514,8 @@ export async function processWebhookEventById(
   if (!event) {
     throw new Error("Webhook event not found.");
   }
+  if (event.signature_verified !== true)
+    throw Error("Unverified payment event.");
   if (event.processing_status === "processed") {
     return { acknowledged: true, duplicate: true };
   }

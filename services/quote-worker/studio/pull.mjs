@@ -1,4 +1,5 @@
 // The local SQLite queue serializes all Bambu jobs, including remote ones.
+import { convert } from "./conversion.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { setTimeout as wait } from "node:timers/promises";
 import { relay } from "../../../src/lib/quote/studio-relay.mjs";
@@ -20,6 +21,12 @@ async function health() {
 let active = "";
 async function execute(params, bytes, remoteId) {
   active = remoteId;
+  if (params.convert === "geometry")
+    return convert(
+      bytes,
+      process.env.FLUX_CONVERSION_PYTHON,
+      params.allowedFormats,
+    );
   await health();
   const req = await fetch(
     origin + "/slice?" + new URLSearchParams({ ...params, isolated: "1" }),

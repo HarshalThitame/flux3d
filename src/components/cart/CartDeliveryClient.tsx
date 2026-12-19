@@ -1,5 +1,6 @@
 "use client";
 
+import { useStudioSummary } from "./useStudioSummary";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -20,11 +21,11 @@ import {
 import { useGlobalLoading } from "@/hooks/useGlobalLoading";
 import AddressForm from "@/components/instant-quote/AddressForm";
 import Toast, { type ToastState } from "@/components/quote/Toast";
+import { projectItems } from "@/lib/cart/studio-project";
+import { calculateCartSummary } from "@/lib/cart/utils";
 import { useCart } from "@/lib/cart/context";
 import type { AppUserProfile } from "@/lib/auth/server";
 import { getClientCspNonce } from "@/lib/csp-client";
-import { getCartFromStorage, getCartStorageKey } from "@/lib/cart/utils";
-import type { CartItem } from "@/lib/cart/types";
 import {
   addressesEqual,
   formatAddressSummary,
@@ -36,21 +37,35 @@ import {
 } from "@/lib/orders";
 
 type CartDeliveryClientProps = {
+  studioPaymentsEnabled: boolean;
+  selection?: string;
   user: AppUserProfile;
   savedAddresses: SavedAddress[];
   supportEmail?: string;
 };
 
 export default function CartDeliveryClient({
+  studioPaymentsEnabled,
+  selection,
   user,
   savedAddresses,
   supportEmail = "support@flux3d.in",
 }: CartDeliveryClientProps) {
   const router = useRouter();
-  const { items, summary, clearItems } = useCart();
-  const [localItems] = useState<CartItem[]>(() =>
-    getCartFromStorage(getCartStorageKey(user.id)),
-  );
+  const {
+    items: cart,
+    summary: cartSummary,
+    isLoading,
+    forgetPurchased,
+    setAppliedCoupon,
+  } = useCart();
+  const items = projectItems(cart, selection);
+  const studioPaused =
+    !studioPaymentsEnabled && items.some((item) => item.studio);
+  const baseSummary =
+    selection === undefined
+      ? cartSummary
+      : calculateCartSummary(items, { appliedOffer: cartSummary.appliedOffer });
   const [selectedAddressId, setSelectedAddressId] = useState<string | "new">(
     savedAddresses[0]?.id ?? "new",
   );
@@ -81,6 +96,9 @@ export default function CartDeliveryClient({
     amount: number;
   } | null>(null);
   const { withLoading } = useGlobalLoading();
+  const [retryVerification, setRetryVerification] = useState<
+    null | (() => void)
+  >(null);
   const checkoutRef = useRef<{
     open: () => void;
     on?: (
@@ -134,15 +152,21 @@ export default function CartDeliveryClient({
     savedAddresses[0]?.pincode ?? "",
   );
 
+  const { summary, verified, notice } = useStudioSummary(
+    items,
+    baseSummary,
+    address.state,
+    address.pincode,
+  );
   const payableTotal = summary.grandTotal;
   const itemsTotal = summary.itemsTotal;
-  const cartDiscountPercent = Math.round(summary.cartDiscountPercent);
+  const cartDiscountPercent = summary.cartDiscountPercent;
 
   useEffect(() => {
-    if (localItems.length === 0 && !paymentResult) {
+    if (!isLoading && items.length === 0 && !paymentResult) {
       router.replace("/cart");
     }
-  }, [localItems, paymentResult, router]);
+  }, [isLoading, items, paymentResult, router]);
 
   useEffect(() => {
     if (!toast) {
@@ -241,6 +265,7 @@ export default function CartDeliveryClient({
   }, [address.pincode, lastLookupPincode, lookupPincode, selectedAddressId]);
 
   const handleSubmitOrder = async () => {
+    if (studioPaused) return;
     if (items.length === 0) {
       setToast({
         type: "error",
@@ -277,6 +302,7 @@ export default function CartDeliveryClient({
       const paymentResult = await withLoading(async () => {
         const result = await prepareCartPaymentAction({
           quoteVersionIds: quoteVersionIds as string[],
+          expectedPaise: verified?.amountPaise,
           couponCode: summary.appliedCoupon?.code ?? null,
           offerId: summary.appliedOffer?.id ?? null,
           fullName: address.fullName,
@@ -300,6 +326,7 @@ export default function CartDeliveryClient({
       if (!RazorpayCtor)
         throw new Error("Secure payment script is unavailable.");
 
+      let receivedPayment = false;
       const options = {
         key: paymentResult.session.keyId,
         amount: paymentResult.session.amount,
@@ -318,7 +345,7 @@ export default function CartDeliveryClient({
           escape: false,
           backdropclose: false,
           ondismiss: () => {
-            if (paymentStatus !== "paid") {
+            if (!receivedPayment) {
               setPaymentStatus("failed");
               setPaymentMessage("Payment dialog was closed before completion.");
             }
@@ -327,6 +354,8 @@ export default function CartDeliveryClient({
         },
         retry: { enabled: true, max_count: 2 },
         handler: async (response: Record<string, string>) => {
+          receivedPayment = true;
+          setSubmitting(true);
           setPaymentStatus("verifying");
           setPaymentMessage("Verifying payment...");
           try {
@@ -341,23 +370,36 @@ export default function CartDeliveryClient({
             // (cart/delivery/actions.ts) on capture; no client pixel here
             // avoids duplicate Purchase events with different eventIds.
 
+            setRetryVerification(null);
             setPaymentStatus("paid");
             setPaymentResult({
               orderId: orderResult.orderId,
               orderNumber: orderResult.orderNumber,
               amount: paymentResult.session.amount / 100,
             });
-            clearItems();
+            try {
+              forgetPurchased(items.map((item) => item.quoteVersionId ?? ""));
+              if (selection === undefined) setAppliedCoupon(null);
+            } catch {
+              // A storage failure cannot undo a verified payment.
+            }
             const successData = {
               orderId: orderResult.orderId,
               orderNumber: orderResult.orderNumber,
               itemCount: orderResult.itemCount,
             };
-            sessionStorage.setItem(
-              "flux3d-order-success",
-              JSON.stringify(successData),
-            );
+            try {
+              sessionStorage.setItem(
+                "flux3d-order-success",
+                JSON.stringify(successData),
+              );
+            } catch {
+              /* The order has already been verified. */
+            }
           } catch (error) {
+            setRetryVerification(() => () => {
+              void options.handler(response);
+            });
             setPaymentStatus("failed");
             setPaymentMessage(
               error instanceof Error
@@ -374,6 +416,7 @@ export default function CartDeliveryClient({
       checkoutRef.current.on?.(
         "payment.failed",
         (response: Record<string, string>) => {
+          if (receivedPayment) return;
           setPaymentStatus("failed");
           setSubmitting(false);
           setPaymentMessage(
@@ -397,7 +440,13 @@ export default function CartDeliveryClient({
     }
   };
 
-  if (localItems.length === 0 && !paymentResult) {
+  if (isLoading)
+    return (
+      <div role="status" className="mx-auto max-w-xl px-5 pt-36">
+        Loading your project…
+      </div>
+    );
+  if (!isLoading && items.length === 0 && !paymentResult) {
     return null;
   }
 
@@ -535,8 +584,8 @@ export default function CartDeliveryClient({
                     Order Summary
                   </h2>
                   <p className="mt-2 text-sm leading-6 text-[#6F7192]">
-                    Final review before your {items.length} item
-                    {items.length !== 1 ? "s are" : " is"} submitted.
+                    Review your print settings and delivery charges before
+                    paying.
                   </p>
                 </div>
                 <div className="rounded-2xl border border-[#6d28d9]/20 bg-[#6d28d9]/10 p-3 text-[#6d28d9]">
@@ -556,9 +605,18 @@ export default function CartDeliveryClient({
                       </div>
                       <div className="mt-1 text-xs text-[#6F7192]">
                         {item.material}, {item.color}, {item.infill}% infill
+                        {item.studio && (
+                          <div>
+                            {item.quantity} set{item.quantity !== 1 ? "s" : ""}{" "}
+                            · {item.layerHeight} mm ·{" "}
+                            {item.config?.postProcessingLevel === "none"
+                              ? "Standard"
+                              : item.config?.postProcessingLevel}
+                          </div>
+                        )}
                       </div>
                       <div className="mt-1 text-sm font-medium text-[#6d28d9]">
-                        ₹{item.price.toFixed(0)}
+                        ₹{item.price.toFixed(2)}
                       </div>
                     </div>
                   ))}
@@ -569,13 +627,29 @@ export default function CartDeliveryClient({
                     Grand Total
                   </div>
                   <div className="mt-2 font-[var(--font-syne)] text-4xl font-bold text-[#070b1d]">
-                    ₹{payableTotal.toFixed(2)}
+                    {notice ? "—" : "₹" + payableTotal.toFixed(2)}
                   </div>
                   <div className="mt-3 grid gap-2 text-sm text-[#6F7192]">
                     <div className="flex justify-between">
-                      <span>Items Total ({items.length} items)</span>
+                      <span>
+                        Items Total ({items.length} item
+                        {items.length !== 1 ? "s" : ""})
+                      </span>
                       <span>₹{itemsTotal.toFixed(2)}</span>
                     </div>
+                    {notice && <p role="status">{notice}</p>}
+                    {!!verified?.minimumPaise && (
+                      <div>
+                        Minimum adjustment +₹
+                        {(verified.minimumPaise / 100).toFixed(2)}
+                      </div>
+                    )}
+                    {!!verified?.taxPaise && (
+                      <div>
+                        GST {verified.inclusive ? "included" : "added"} ₹
+                        {(verified.taxPaise / 100).toFixed(2)}
+                      </div>
+                    )}
                     {summary.cartDiscountAmount > 0 && (
                       <div className="flex justify-between text-emerald-700">
                         <span>Cart Discount {cartDiscountPercent}%</span>
@@ -609,7 +683,7 @@ export default function CartDeliveryClient({
                       <span>
                         {summary.deliveryCharge === 0
                           ? "FREE"
-                          : `₹${summary.deliveryCharge.toFixed(0)}`}
+                          : `₹${summary.deliveryCharge.toFixed(2)}`}
                       </span>
                     </div>
                   </div>
@@ -617,10 +691,33 @@ export default function CartDeliveryClient({
               </div>
 
               <div className="mt-6 flex flex-col gap-3">
+                {process.env.NEXT_PUBLIC_STUDIO_TEST_CHECKOUT === "1" &&
+                  items.some((item) => item.studio) && (
+                    <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+                      Razorpay Test Mode · No real charge. Test orders will not
+                      be printed or shipped.
+                    </p>
+                  )}
+                {studioPaused && (
+                  <p
+                    role="status"
+                    className="rounded-2xl bg-violet-50 p-4 text-sm text-violet-900"
+                  >
+                    Studio payments are temporarily unavailable. Your cart is
+                    saved.
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={handleSubmitOrder}
-                  disabled={submitting || paymentStatus === "verifying"}
+                  disabled={
+                    studioPaused ||
+                    !!notice ||
+                    submitting ||
+                    !!retryVerification ||
+                    paymentStatus === "verifying" ||
+                    paymentStatus === "opened"
+                  }
                   className="inline-flex w-full items-center justify-center gap-2 rounded-[20px] bg-[#6d28d9] px-5 py-4 text-sm font-semibold text-white transition-all hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   {submitting ||
@@ -633,7 +730,7 @@ export default function CartDeliveryClient({
                   ) : (
                     <>
                       <ShieldCheck className="h-4 w-4" /> Pay & Place Order (
-                      {items.length} items)
+                      {items.length} item{items.length !== 1 ? "s" : ""})
                     </>
                   )}
                 </button>
@@ -682,7 +779,7 @@ export default function CartDeliveryClient({
                 transition={{ delay: 0.3 }}
                 className="mt-2 text-lg text-[#6b7280]"
               >
-                ₹{paymentResult.amount.toFixed(0)} · {paymentResult.orderNumber}
+                ₹{paymentResult.amount.toFixed(2)} · {paymentResult.orderNumber}
               </motion.p>
               <motion.p
                 initial={{ opacity: 0 }}
@@ -728,7 +825,7 @@ export default function CartDeliveryClient({
                 transition={{ delay: 0.2 }}
                 className="text-3xl font-black text-[#070b1d]"
               >
-                Payment Failed
+                {retryVerification ? "Check payment status" : "Payment Failed"}
               </motion.h2>
               <motion.p
                 initial={{ opacity: 0, y: 10 }}
@@ -746,10 +843,16 @@ export default function CartDeliveryClient({
               >
                 <button
                   type="button"
-                  onClick={() => setPaymentStatus("idle")}
+                  onClick={() =>
+                    retryVerification
+                      ? retryVerification()
+                      : setPaymentStatus("idle")
+                  }
                   className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#6d28d9] px-6 text-sm font-bold text-white shadow-[0_8px_24px_rgba(109,40,217,0.3)] transition hover:bg-[#5b21b6]"
                 >
-                  Try Again
+                  {retryVerification
+                    ? "Verify again without paying"
+                    : "Try Again"}
                 </button>
                 <a
                   href={`mailto:${supportEmail}`}

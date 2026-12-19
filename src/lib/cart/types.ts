@@ -1,4 +1,4 @@
-import { type QuoteConfig } from '@/lib/quote/types';
+import { type QuoteConfig } from "@/lib/quote/types";
 
 export type CartDiscountTier = {
   minCartValue: number;
@@ -6,6 +6,8 @@ export type CartDiscountTier = {
 };
 
 export type CartItem = {
+  studio?: boolean;
+  expiresAt?: string;
   id: string;
   quoteId?: string;
   quoteVersionId?: string;
@@ -46,7 +48,7 @@ export type CartItem = {
   config?: QuoteConfig;
   addedAt?: string;
   serverLineId?: string;
-}
+};
 
 export type CartOrderItem = {
   quoteId?: string;
@@ -57,7 +59,7 @@ export type CartOrderItem = {
   color: string;
   infill: number;
   layerHeight: number;
-  postProcessingLevel: QuoteConfig['postProcessingLevel'];
+  postProcessingLevel: QuoteConfig["postProcessingLevel"];
   supports: boolean;
   materialCost?: number;
   machineCost?: number;
@@ -82,38 +84,39 @@ export type CartOrderItem = {
     y: number;
     z: number;
   };
-}
+};
 
 export type AppliedCoupon = {
-  id: string
-  code: string
-  discount_type: 'percentage' | 'fixed_amount' | 'free_shipping'
-  discount_value: number
-  max_discount: number | null
-  min_order_value: number
-  discount_amount: number
-  applicable_categories?: string[] | null
-  applicable_materials?: string[] | null
-  applicable_products?: string[] | null
-  free_shipping?: boolean
-}
+  id: string;
+  code: string;
+  discount_type: "percentage" | "fixed_amount" | "free_shipping";
+  discount_value: number;
+  max_discount: number | null;
+  min_order_value: number;
+  discount_amount: number;
+  applicable_categories?: string[] | null;
+  applicable_materials?: string[] | null;
+  applicable_products?: string[] | null;
+  free_shipping?: boolean;
+};
 
 export type AppliedOffer = {
-  id: string
-  title: string
-  code: string
-  discount_type: 'percentage' | 'fixed_amount' | 'free_shipping' | 'buy_x_get_y'
-  discount_value: number
-  max_discount: number | null
-  min_order_value: number
-  discount_amount: number
-  sale_label?: string | null
-  badge_text?: string | null
-  applicable_categories?: string[] | null
-  applicable_materials?: string[] | null
-  applicable_products?: string[] | null
-  free_shipping?: boolean
-}
+  id: string;
+  title: string;
+  code: string;
+  discount_type:
+    "percentage" | "fixed_amount" | "free_shipping" | "buy_x_get_y";
+  discount_value: number;
+  max_discount: number | null;
+  min_order_value: number;
+  discount_amount: number;
+  sale_label?: string | null;
+  badge_text?: string | null;
+  applicable_categories?: string[] | null;
+  applicable_materials?: string[] | null;
+  applicable_products?: string[] | null;
+  free_shipping?: boolean;
+};
 
 export type CartSummary = {
   items: CartItem[];
@@ -125,12 +128,12 @@ export type CartSummary = {
   couponDiscountAmount: number;
   couponCode: string | null;
   couponId: string | null;
-  couponDiscountType: AppliedCoupon['discount_type'] | null;
+  couponDiscountType: AppliedCoupon["discount_type"] | null;
   offerDiscountAmount: number;
   offerId: string | null;
   offerName: string | null;
   offerCode: string | null;
-  offerDiscountType: AppliedOffer['discount_type'] | null;
+  offerDiscountType: AppliedOffer["discount_type"] | null;
   deliveryCharge: number;
   discount: number;
   finalPrice: number;
@@ -138,13 +141,13 @@ export type CartSummary = {
   total: number;
   appliedCoupon: AppliedCoupon | null;
   appliedOffer: AppliedOffer | null;
-}
+};
 
-export const CART_STORAGE_KEY = 'flux3d-cart';
+export const CART_STORAGE_KEY = "flux3d-cart";
 
 export function getAnonymousCartKey(): string {
-  if (typeof window === 'undefined') return `${CART_STORAGE_KEY}_anon`;
-  const SESSION_KEY = 'flux3d-anon-session-id';
+  if (typeof window === "undefined") return `${CART_STORAGE_KEY}_anon`;
+  const SESSION_KEY = "flux3d-anon-session-id";
   let sessionId = window.localStorage.getItem(SESSION_KEY);
   if (!sessionId) {
     sessionId =

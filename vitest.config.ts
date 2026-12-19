@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 
@@ -33,6 +33,13 @@ export default defineConfig({
     },
   },
   test: {
+    // Root e2e specs use Playwright. The Studio relay uses node:test.
+    // Keep src/__tests__/e2e (Vitest database integration) included.
+    exclude: [
+      ...configDefaults.exclude,
+      "e2e/**",
+      "services/quote-worker/studio/relay.test.mjs",
+    ],
     environment: "node",
     globals: true,
     testTimeout: 60000,

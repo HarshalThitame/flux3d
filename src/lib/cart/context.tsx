@@ -109,6 +109,7 @@ type CartContextType = {
   removeItem: (addedAt: string) => void;
   updateItem: (addedAt: string, updates: Partial<CartItem>) => void;
   clearItems: () => void;
+  forgetPurchased: (ids: string[]) => void;
   resetCartState: () => void;
   isInCart: (quoteId: string) => boolean;
   isLoading: boolean;
@@ -131,11 +132,15 @@ function quoteItemKey(
 function readSavedCoupon(storageKey: string): AppliedCoupon | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(`${CART_PROMOTION_STORAGE_PREFIX}${storageKey}`);
+    const raw = window.localStorage.getItem(
+      `${CART_PROMOTION_STORAGE_PREFIX}${storageKey}`,
+    );
     if (!raw) return null;
     const value = JSON.parse(raw) as { coupon?: AppliedCoupon | null };
     const coupon = value?.coupon;
-    return coupon && typeof coupon.id === "string" && typeof coupon.code === "string"
+    return coupon &&
+      typeof coupon.id === "string" &&
+      typeof coupon.code === "string"
       ? coupon
       : null;
   } catch {
@@ -221,18 +226,22 @@ export function CartProvider({
 
   const appliedCoupon = userCoupon;
 
-  const setAppliedCoupon = useCallback((coupon: AppliedCoupon | null) => {
-    setUserCoupon(coupon);
-    if (typeof window !== "undefined") {
-      try {
-        const key = `${CART_PROMOTION_STORAGE_PREFIX}${storageKey}`;
-        if (coupon) window.localStorage.setItem(key, JSON.stringify({ coupon }));
-        else window.localStorage.removeItem(key);
-      } catch {
-        // The active React state still works if browser storage is unavailable.
+  const setAppliedCoupon = useCallback(
+    (coupon: AppliedCoupon | null) => {
+      setUserCoupon(coupon);
+      if (typeof window !== "undefined") {
+        try {
+          const key = `${CART_PROMOTION_STORAGE_PREFIX}${storageKey}`;
+          if (coupon)
+            window.localStorage.setItem(key, JSON.stringify({ coupon }));
+          else window.localStorage.removeItem(key);
+        } catch {
+          // The active React state still works if browser storage is unavailable.
+        }
       }
-    }
-  }, [storageKey]);
+    },
+    [storageKey],
+  );
 
   useEffect(() => {
     if (isLoading || initialSettings) return;
@@ -483,7 +492,10 @@ export function CartProvider({
       }
     }
 
-    void syncCartForUser(null);
+    // Studio writes the cart on the server before navigating directly to delivery.
+    // Wait for the authenticated load before deciding that the cart is empty.
+    if (!window.location.pathname.startsWith("/cart"))
+      void syncCartForUser(null);
     const scheduleBootstrap = shouldBootstrapAuthCartImmediately()
       ? runWhenIdle
       : runOnFirstIntent;
@@ -587,6 +599,19 @@ export function CartProvider({
     [currentUserId, storageKey],
   );
 
+  // The server already converted these rows. Keep other projects and new additions.
+  const forgetPurchased = useCallback(
+    (ids: string[]) => {
+      const paid = new Set(ids);
+      const remaining = getCartFromStorage(storageKey).filter(
+        (item) => !item.quoteVersionId || !paid.has(item.quoteVersionId),
+      );
+      setItems(remaining);
+      saveCartToStorage(remaining, storageKey);
+    },
+    [storageKey],
+  );
+
   const clearItems = useCallback(() => {
     clearCart(storageKey);
     setItems([]);
@@ -625,6 +650,7 @@ export function CartProvider({
       removeItem,
       updateItem,
       clearItems,
+      forgetPurchased,
       resetCartState,
       isInCart,
       isLoading,
@@ -637,6 +663,7 @@ export function CartProvider({
       appliedCoupon,
       autoApplyOffer,
       clearItems,
+      forgetPurchased,
       isInCart,
       isLoading,
       items,

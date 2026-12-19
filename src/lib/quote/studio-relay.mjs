@@ -39,9 +39,9 @@ export function relay(storage, secret) {
     );
     if (error) throw Error("Storage write failed");
   }
-  async function read(name) {
+  async function read(name, limit = max) {
     const { data, error } = await bucket.download(name);
-    if (error || !data || data.size > max + 8192)
+    if (error || !data || data.size > limit + 8192)
       throw Error("Storage read failed");
     const b = Buffer.from(await data.arrayBuffer());
     const cipher = createDecipheriv("aes-256-gcm", key, b.subarray(0, 12));
@@ -68,7 +68,7 @@ export function relay(storage, secret) {
     const { error } = await bucket.remove([path(kind, id)]);
     if (error) throw Error("Storage cleanup failed");
   }
-  async function enqueue(settings, bytes) {
+  async function enqueue(settings, bytes, id = randomUUID()) {
     if (
       bytes.length < 134 ||
       bytes.length > max ||
@@ -77,7 +77,6 @@ export function relay(storage, secret) {
       throw Error("Invalid binary STL");
     if (JSON.stringify(settings).length > 2048)
       throw Error("Invalid parameters");
-    const id = randomUUID();
     await put(path("in", id), { settings, created: Date.now() }, bytes);
     return id;
   }
@@ -123,9 +122,9 @@ export function relay(storage, secret) {
   async function startUpload(owner, size, settings) {
     if (
       !Number.isSafeInteger(size) ||
-      size < 134 ||
+      size < 1 ||
       size > plateLimit ||
-      (size - 84) % 50
+      (settings.convert !== "geometry" && (size < 134 || (size - 84) % 50))
     )
       throw Error("Invalid STL length");
     const id = randomUUID();
@@ -139,8 +138,11 @@ export function relay(storage, secret) {
       ticket: receipt(id, uploadOwner(owner, size, settings)),
     };
   }
+  function verifyUpload(ticket, owner, size, settings) {
+    return verify(ticket, uploadOwner(owner, size, settings));
+  }
   async function finishUpload(owner, size, settings, ticket, iv, tag) {
-    const id = verify(ticket, uploadOwner(owner, size, settings));
+    const id = verifyUpload(ticket, owner, size, settings);
     if (
       !id ||
       !/^[a-f0-9]{24}$/.test(iv) ||
@@ -158,7 +160,7 @@ export function relay(storage, secret) {
       });
     return receipt(id, owner);
   }
-  async function downloadPlate(id, upload) {
+  async function downloadPlate(id, upload, conversion) {
     const { data, error } = await bucket.download(path("uploads", id));
     if (error || !data) {
       if (!(await list("uploads", id)).length) return null;
@@ -175,10 +177,64 @@ export function relay(storage, secret) {
       cipher.setAuthTag(Buffer.from(upload.tag, "hex"));
       const bytes = cipher.update(ciphertext);
       cipher.final();
-      return bytes.readUInt32LE(80) * 50 + 84 === bytes.length ? bytes : null;
+      return conversion || bytes.readUInt32LE(80) * 50 + 84 === bytes.length
+        ? bytes
+        : null;
     } catch {
       return null;
     }
+  }
+  // The browser receives only the key for this one preview. The authenticated
+  // result envelope protects the key, tag and digest from storage tampering.
+  async function sealPreview(id, model, original) {
+    const secret = randomBytes(32),
+      iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", secret, iv);
+    const data = Buffer.concat([cipher.update(model), cipher.final()]);
+    const { error } = await bucket.upload(path("preview", id), data, {
+      contentType: "application/octet-stream",
+      upsert: true,
+      cacheControl: "0",
+    });
+    if (error) throw Error("Preview unavailable");
+    return {
+      key: secret.toString("hex"),
+      iv: iv.toString("hex"),
+      tag: cipher.getAuthTag().toString("hex"),
+      size: data.length,
+      digest: createHash("sha256").update(original).digest("hex"),
+    };
+  }
+  // Only use metadata read from the authenticated worker result. Never
+  // accept decryption keys or converted STL bytes from a cart request.
+  async function convertedModel(id, sourceDigest) {
+    const { preview: meta } = await result(id);
+    if (!meta || meta.digest !== sourceDigest || meta.size > plateLimit)
+      throw Error("Conversion mismatch");
+    const { data, error } = await bucket.download(path("preview", id));
+    if (error || !data || data.size !== meta.size)
+      throw Error("Missing converted model");
+    const cipher = createDecipheriv(
+      "aes-256-gcm",
+      Buffer.from(meta.key, "hex"),
+      Buffer.from(meta.iv, "hex"),
+    );
+    cipher.setAuthTag(Buffer.from(meta.tag, "hex"));
+    const model = Buffer.concat([
+      cipher.update(Buffer.from(await data.arrayBuffer())),
+      cipher.final(),
+    ]);
+    if (model.length < 134 || model.readUInt32LE(80) * 50 + 84 !== model.length)
+      throw Error("Invalid converted STL");
+    return model;
+  }
+  async function preview(id, metadata) {
+    const { data, error } = await bucket.createSignedUrl(
+      path("preview", id),
+      120,
+    );
+    if (error || !data) throw Error("Preview unavailable");
+    return { ...metadata, url: data.signedUrl };
   }
   async function result(id) {
     if (!(await list("out", id)).some((x) => x.name === id))
@@ -198,6 +254,12 @@ export function relay(storage, secret) {
       )
         await remove("uploads", f.name);
     }
+    for (const f of await list("preview")) {
+      if (Date.parse(f.created_at) < cutoff) await remove("preview", f.name);
+    }
+    for (const f of await list("retained")) {
+      if (Date.parse(f.created_at) < cutoff) await remove("retained", f.name);
+    }
     for (const f of await list("out")) {
       if (Date.parse(f.created_at) < cutoff) await remove("out", f.name);
     }
@@ -214,11 +276,29 @@ export function relay(storage, secret) {
       if (job.created >= cutoff) {
         if (pendingResult?.id !== id) {
           const input = job.upload
-            ? await downloadPlate(id, job.upload)
+            ? await downloadPlate(
+                id,
+                job.upload,
+                job.settings.convert === "geometry",
+              )
             : bytes;
           const answer = input
             ? await execute(job.settings, input, id)
             : { state: "failed" };
+          if (job.settings.convert === "geometry" && answer.state === "ready") {
+            answer.preview = await sealPreview(id, answer.model, input);
+            delete answer.model;
+          } else if (
+            job.settings.pricing === "v2" &&
+            answer.state === "ready" &&
+            input
+          ) {
+            // Re-seal verified bytes with the worker-only key, including direct uploads.
+            const digest = createHash("sha256").update(input).digest("hex");
+            if (!(await list("retained", id)).length)
+              await put(path("retained", id), { digest }, input);
+            answer.production = { digest, settings: job.settings };
+          }
           let body = Buffer.from(JSON.stringify(answer));
           if (body.length > max && answer.result?.paths) {
             answer.result.paths = null;
@@ -236,13 +316,25 @@ export function relay(storage, secret) {
     return true;
   }
   return {
+    preview,
+    convertedModel,
     startUpload,
     finishUpload,
+    verifyUpload,
     receipt,
     verify,
     heartbeat,
     status,
     enqueue,
+    async production(id, digest) {
+      const [header, bytes] = await read(path("retained", id), plateLimit);
+      if (
+        header.digest !== digest ||
+        createHash("sha256").update(bytes).digest("hex") !== digest
+      )
+        throw Error("Plate verification failed");
+      return bytes;
+    },
     result,
     pull,
     remove,

@@ -1196,3 +1196,69 @@ h1 span {
     }
   }
 }
+#projectOrder[hidden],
+#retryPrice[hidden] {
+  display: none;
+}
+#projectOrder {
+  font-size: 13px;
+  margin: 14px 0;
+  color: #413c31;
+}
+.projectOptions,
+.projectActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 68px;
+  gap: 8px;
+}
+#projectOrder label {
+  display: block;
+  font-size: 12px;
+}
+#projectOrder select,
+#projectOrder input {
+  width: 100%;
+  padding: 8px 6px;
+  margin-top: 5px;
+  border-radius: 10px;
+  border: 1px solid #29251b33;
+  background: #ffffff70;
+  font: inherit;
+  color: inherit;
+}
+#projectOrder summary {
+  cursor: pointer;
+  padding: 12px 0;
+}
+.projectActions {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 6px;
+}
+.projectActions button,
+#retryPrice {
+  font-size: 13px;
+  justify-content: center;
+  border-radius: 12px;
+  padding: 12px 6px;
+  border: 1px solid #29251b4d;
+}
+#buyProject {
+  background: #242420;
+  color: white;
+}
+.projectActions button:disabled {
+  opacity: 0.5;
+}
+body[data-pricing="v2"] #purpose #estimate {
+  font-size: clamp(28px, 3vw, 46px);
+  letter-spacing: -0.055em;
+}
+body[data-pricing="v2"] #purpose #advice {
+  display: block;
+}
+@media (max-width: 960px) {
+  body[data-pricing="v2"] #purpose {
+    padding-right: 18px;
+    padding-bottom: 110px;
+  }
+}

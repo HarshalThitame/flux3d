@@ -13,7 +13,7 @@ export async function GET() {
   );
   return new Response(
     html
-      .replace("<body>", '<body data-relay="true">')
+      .replace("<body>", '<body data-relay="true" data-pricing="v2">')
       .replace(
         "<script>",
         nonce ? '<script nonce="' + nonce + '">' : "<script>",

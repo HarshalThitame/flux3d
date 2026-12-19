@@ -1,73 +1,103 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Trash2, ShoppingCart, ArrowRight, Plus, IndianRupee, Edit2, AlertTriangle, X, Tag } from 'lucide-react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useCart } from '@/lib/cart/context'
-import type { AppUserProfile } from '@/lib/auth/server'
-import EmptyState from '@/components/admin/EmptyState'
-import type { QuoteMaterial } from '@/lib/quote/types'
-import { formatDurationMinutes } from '@/lib/quote/pricing-engine'
-import CouponInput, { type CouponResult } from '@/components/offers/CouponInput'
-import { calculatePricingWaterfall } from '@/lib/quote/pricing-waterfall'
-import CartSwitcher from '@/components/cart/CartSwitcher'
+import { useStudioSummary } from "./useStudioSummary";
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Trash2,
+  ShoppingCart,
+  ArrowRight,
+  Plus,
+  IndianRupee,
+  Edit2,
+  AlertTriangle,
+  X,
+  Tag,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCart } from "@/lib/cart/context";
+import type { AppUserProfile } from "@/lib/auth/server";
+import EmptyState from "@/components/admin/EmptyState";
+import type { QuoteMaterial } from "@/lib/quote/types";
+import { formatDurationMinutes } from "@/lib/quote/pricing-engine";
+import CouponInput, {
+  type CouponResult,
+} from "@/components/offers/CouponInput";
+import { calculatePricingWaterfall } from "@/lib/quote/pricing-waterfall";
+import CartSwitcher from "@/components/cart/CartSwitcher";
 
 type CartClientProps = {
-  user: AppUserProfile | null
-  materials: QuoteMaterial[]
-}
+  user: AppUserProfile | null;
+  materials: QuoteMaterial[];
+};
 
 type EditingItem = {
-  id: string
-  addedAt: string
-}
+  id: string;
+  addedAt: string;
+};
 
 export default function CartClient({ user }: CartClientProps) {
-  const router = useRouter()
-  const { items, summary, removeItem, updateItem, clearItems, isLoading, setAppliedCoupon } = useCart()
-  const [editingItem, setEditingItem] = useState<EditingItem | null>(null)
-  const [showClearConfirm, setShowClearConfirm] = useState(false)
-  const couponOrderAmount = Math.max(0, summary.itemsTotal - summary.cartDiscountAmount)
-  const cartDiscountPercent = Math.round(summary.cartDiscountPercent)
+  const router = useRouter();
+  const {
+    items,
+    summary: baseSummary,
+    removeItem,
+    updateItem,
+    clearItems,
+    isLoading,
+    setAppliedCoupon,
+  } = useCart();
+  const [editingItem, setEditingItem] = useState<EditingItem | null>(null);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const { summary, verified, notice } = useStudioSummary(items, baseSummary);
+  const couponOrderAmount = Math.max(
+    0,
+    summary.itemsTotal - summary.cartDiscountAmount,
+  );
+  const cartDiscountPercent = summary.cartDiscountPercent;
 
   const handleRemoveItem = (addedAt: string) => {
-    removeItem(addedAt)
-  }
+    removeItem(addedAt);
+  };
 
   const handleClearCart = () => {
-    clearItems()
-    setShowClearConfirm(false)
-  }
+    clearItems();
+    setShowClearConfirm(false);
+  };
 
   const handleCheckout = () => {
     if (!user) {
-      router.push('/login?next=%2Fcart')
-      return
+      router.push("/login?next=%2Fcart");
+      return;
     }
-    router.push('/cart/delivery')
-  }
+    router.push("/cart/delivery");
+  };
 
-  const handleEditItem = (item: typeof items[0]) => {
+  const handleEditItem = (item: (typeof items)[0]) => {
     setEditingItem({
-      id: item.id ?? '',
-      addedAt: item.addedAt ?? '',
-    })
-  }
+      id: item.id ?? "",
+      addedAt: item.addedAt ?? "",
+    });
+  };
 
-  const getQuantityPricingSnapshot = (item: typeof items[number], nextQuantity: number) => {
-    const currentQuantity = Math.max(1, item.quantity ?? 1)
-    const quantity = Math.max(1, nextQuantity)
+  const getQuantityPricingSnapshot = (
+    item: (typeof items)[number],
+    nextQuantity: number,
+  ) => {
+    const currentQuantity = Math.max(1, item.quantity ?? 1);
+    const quantity = Math.max(1, nextQuantity);
     const waterfall = calculatePricingWaterfall({
-      materialCost: (Number(item.materialCost ?? 0) / currentQuantity) * quantity,
+      materialCost:
+        (Number(item.materialCost ?? 0) / currentQuantity) * quantity,
       machineCost: (Number(item.machineCost ?? 0) / currentQuantity) * quantity,
-      postProcessingCharges: (Number(item.postProcessingCharges ?? 0) / currentQuantity) * quantity,
+      postProcessingCharges:
+        (Number(item.postProcessingCharges ?? 0) / currentQuantity) * quantity,
       quantity,
       overheadPercent: Number(item.overheadPercentage ?? 0),
       marginPercent: Number(item.marginPercentage ?? 0),
       deliveryCharge: 0,
-    })
+    });
 
     return {
       materialCost: waterfall.materialCost,
@@ -81,12 +111,12 @@ export default function CartClient({ user }: CartClientProps) {
       deliveryCharge: 0,
       grandTotal: waterfall.finalPrice,
       price: waterfall.finalPrice,
-    }
-  }
+    };
+  };
 
   const handleCancelEdit = () => {
-    setEditingItem(null)
-  }
+    setEditingItem(null);
+  };
 
   if (isLoading) {
     return (
@@ -96,7 +126,7 @@ export default function CartClient({ user }: CartClientProps) {
           <p className="mt-4 text-sm text-[#6F7192]">Loading your cart...</p>
         </div>
       </div>
-    )
+    );
   }
 
   if (items.length === 0) {
@@ -114,7 +144,7 @@ export default function CartClient({ user }: CartClientProps) {
           </div>
         </div>
       </div>
-    )
+    );
   }
 
   return (
@@ -132,7 +162,8 @@ export default function CartClient({ user }: CartClientProps) {
             Review Your <span className="text-[#7dd3fc]">Print Items</span>
           </h1>
           <p className="mt-4 max-w-[600px] text-base leading-7 text-[#6F7192]">
-            You have {items.length} item{items.length !== 1 ? 's' : ''} in your cart. Modify settings and proceed to delivery.
+            You have {items.length} item{items.length !== 1 ? "s" : ""} in your
+            cart. Modify settings and proceed to delivery.
           </p>
         </motion.div>
 
@@ -143,7 +174,9 @@ export default function CartClient({ user }: CartClientProps) {
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
           <div className="space-y-4">
             {items.map((item, index) => {
-              const isEditing = editingItem?.id === item.id && (editingItem?.addedAt ?? '') === (item.addedAt ?? '')
+              const isEditing =
+                editingItem?.id === item.id &&
+                (editingItem?.addedAt ?? "") === (item.addedAt ?? "");
               return (
                 <motion.div
                   key={`${item.id}-${item.addedAt ?? index}-${index}`}
@@ -151,18 +184,25 @@ export default function CartClient({ user }: CartClientProps) {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.05 }}
                   className={`rounded-[24px] border bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(255,255,255,0.92))] p-5 shadow-[0_12px_50px_rgba(0,0,0,0.25)] transition-colors ${
-                    isEditing ? 'border-[#6d28d9]/40' : 'border-[#6d28d9]/10'
+                    isEditing ? "border-[#6d28d9]/40" : "border-[#6d28d9]/10"
                   }`}
                 >
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex-1">
                       <div className="flex items-start justify-between gap-4">
                         <div>
-                          <h3 className="text-lg font-semibold text-[#070b1d]">{item.name}</h3>
-                          <p className="mt-1 text-sm text-[#6F7192]">Quote: {item.id}</p>
+                          <h3 className="text-lg font-semibold text-[#070b1d]">
+                            {item.name}
+                          </h3>
+                          <p className="mt-1 text-sm text-[#6F7192]">
+                            {item.studio && item.expiresAt
+                              ? "Price valid until " +
+                                new Date(item.expiresAt).toLocaleString("en-IN")
+                              : "Quote " + item.id}
+                          </p>
                         </div>
                         <div className="flex gap-2">
-                          {!isEditing && (
+                          {!isEditing && !item.studio && (
                             <button
                               type="button"
                               onClick={() => handleEditItem(item)}
@@ -174,7 +214,7 @@ export default function CartClient({ user }: CartClientProps) {
                           )}
                           <button
                             type="button"
-                            onClick={() => handleRemoveItem(item.addedAt ?? '')}
+                            onClick={() => handleRemoveItem(item.addedAt ?? "")}
                             className="rounded-lg border border-rose-400/20 bg-rose-400/10 p-2.5 text-rose-400 transition-colors hover:bg-rose-400/20 min-h-[44px] min-w-[44px] flex items-center justify-center"
                             aria-label={`Remove ${item.name} from cart`}
                           >
@@ -183,44 +223,70 @@ export default function CartClient({ user }: CartClientProps) {
                         </div>
                       </div>
 
-                        <div className="mt-4 grid gap-3 grid-cols-2 sm:grid-cols-3">
+                      <div className="mt-4 grid gap-3 grid-cols-2 sm:grid-cols-3">
                         <div className="rounded-lg border border-[#6d28d9]/10 bg-white/[0.02] px-3 py-2">
-                          <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">Material</div>
-                          <div className="mt-1 text-sm font-medium text-[#070b1d]">{item.material}</div>
+                          <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">
+                            Material
+                          </div>
+                          <div className="mt-1 text-sm font-medium text-[#070b1d]">
+                            {item.material}
+                          </div>
                         </div>
 
                         <div className="rounded-lg border border-[#6d28d9]/10 bg-white/[0.02] px-3 py-2">
-                          <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">Color</div>
+                          <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">
+                            Color
+                          </div>
                           <div className="mt-1 text-sm font-medium text-[#070b1d]">
                             {item.color}
                           </div>
                         </div>
 
                         <div className="rounded-lg border border-[#6d28d9]/10 bg-white/[0.02] px-3 py-2">
-                          <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">Infill</div>
-                          <div className="mt-1 text-sm font-medium text-[#070b1d]">{item.infill}%</div>
+                          <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">
+                            Infill
+                          </div>
+                          <div className="mt-1 text-sm font-medium text-[#070b1d]">
+                            {item.infill}%
+                          </div>
                         </div>
 
                         <div className="rounded-lg border border-[#6d28d9]/10 bg-white/[0.02] px-3 py-2">
-                          <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">Layer Height</div>
-                          <div className="mt-1 text-sm font-medium text-[#070b1d]">{item.layerHeight} mm</div>
+                          <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">
+                            Layer Height
+                          </div>
+                          <div className="mt-1 text-sm font-medium text-[#070b1d]">
+                            {item.layerHeight} mm
+                          </div>
                         </div>
 
                         <div className="rounded-lg border border-[#6d28d9]/10 bg-white/[0.02] px-3 py-2">
-                          <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">Weight</div>
-                          <div className="mt-1 text-sm font-medium text-[#070b1d]">{(item.weight ?? 0).toFixed(1)} g</div>
+                          <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">
+                            Weight
+                          </div>
+                          <div className="mt-1 text-sm font-medium text-[#070b1d]">
+                            {(item.weight ?? 0).toFixed(1)} g
+                          </div>
                         </div>
 
                         <div className="rounded-lg border border-[#6d28d9]/10 bg-white/[0.02] px-3 py-2">
-                          <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">Print Time</div>
-                           <div className="mt-1 text-sm font-medium text-[#070b1d]">{formatDurationMinutes((item.estimatedTime ?? 0) * 60)}</div>
+                          <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">
+                            Print Time
+                          </div>
+                          <div className="mt-1 text-sm font-medium text-[#070b1d]">
+                            {formatDurationMinutes(
+                              (item.estimatedTime ?? 0) * 60,
+                            )}
+                          </div>
                         </div>
                       </div>
 
                       {isEditing && (
                         <div className="mt-4 rounded-2xl border border-amber-300/40 bg-amber-50 px-4 py-3">
                           <p className="text-sm font-medium text-amber-800">
-                            Re-upload or re-quote to change material settings. Cart items do not keep the STL mesh data required for an exact recalculation.
+                            Re-upload or re-quote to change material settings.
+                            Cart items do not keep the STL mesh data required
+                            for an exact recalculation.
                           </p>
                           <div className="mt-3 flex gap-3">
                             <Link
@@ -229,20 +295,22 @@ export default function CartClient({ user }: CartClientProps) {
                             >
                               Re-quote item
                             </Link>
-                          <button
-                            type="button"
-                            onClick={handleCancelEdit}
-                            className="inline-flex items-center gap-2 rounded-lg border border-[#6d28d9]/10 bg-white/[0.03] px-4 py-2 text-sm font-medium text-[#070b1d] transition-colors hover:bg-white/[0.07]"
-                          >
-                            Cancel
-                          </button>
+                            <button
+                              type="button"
+                              onClick={handleCancelEdit}
+                              className="inline-flex items-center gap-2 rounded-lg border border-[#6d28d9]/10 bg-white/[0.03] px-4 py-2 text-sm font-medium text-[#070b1d] transition-colors hover:bg-white/[0.07]"
+                            >
+                              Cancel
+                            </button>
                           </div>
                         </div>
                       )}
 
                       <div className="mt-3 flex flex-wrap gap-2 text-xs text-[#6F7192]">
                         <span className="rounded-full border border-[#6d28d9]/10 bg-white/[0.03] px-2 py-1">
-                          {(item.dimensions?.x ?? 0).toFixed(0)} × {(item.dimensions?.y ?? 0).toFixed(0)} × {(item.dimensions?.z ?? 0).toFixed(0)} mm
+                          {(item.dimensions?.x ?? 0).toFixed(0)} ×{" "}
+                          {(item.dimensions?.y ?? 0).toFixed(0)} ×{" "}
+                          {(item.dimensions?.z ?? 0).toFixed(0)} mm
                         </span>
                         {item.supports && (
                           <span className="rounded-full border border-[#6d28d9]/20 bg-[#6d28d9]/10 px-2 py-1 text-[#6d28d9]">
@@ -254,32 +322,45 @@ export default function CartClient({ user }: CartClientProps) {
 
                     <div className="flex flex-col items-end gap-3 md:w-44">
                       <div className="w-full">
-                        <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">Quantity</div>
+                        <div className="text-[10px] uppercase tracking-[0.18em] text-[#6F7192]">
+                          Quantity
+                        </div>
                         <input
                           type="number"
                           min={1}
                           max={99}
+                          readOnly={item.studio}
+                          title={
+                            item.studio
+                              ? "Change repeats in Quote Studio"
+                              : undefined
+                          }
                           value={item.quantity ?? 1}
                           onChange={(e) => {
-                            const qty = Math.max(1, Math.floor(Number(e.target.value) || 1))
-                            updateItem(item.addedAt ?? '', {
+                            const qty = Math.max(
+                              1,
+                              Math.floor(Number(e.target.value) || 1),
+                            );
+                            updateItem(item.addedAt ?? "", {
                               quantity: qty,
                               ...getQuantityPricingSnapshot(item, qty),
-                            })
+                            });
                           }}
                           className="mt-1 w-full rounded-lg border border-[#6d28d9]/10 bg-white/[0.02] px-2.5 py-1.5 text-right text-sm font-medium text-[#070b1d] outline-none"
                         />
                       </div>
                       <div className="text-right">
-                        <div className="text-[11px] uppercase tracking-[0.22em] text-[#6F7192]">Price</div>
+                        <div className="text-[11px] uppercase tracking-[0.22em] text-[#6F7192]">
+                          Price
+                        </div>
                         <div className="font-[var(--font-syne)] text-3xl font-bold text-[#070b1d]">
-                          ₹{item.price.toFixed(0)}
+                          ₹{item.price.toFixed(2)}
                         </div>
                       </div>
                     </div>
                   </div>
                 </motion.div>
-              )
+              );
             })}
           </div>
 
@@ -294,9 +375,7 @@ export default function CartClient({ user }: CartClientProps) {
                 <h2 className="font-[var(--font-syne)] text-xl font-bold text-[#070b1d]">
                   Order Summary
                 </h2>
-                <p className="mt-1 text-sm text-[#6F7192]">
-                  Before delivery
-                </p>
+                <p className="mt-1 text-sm text-[#6F7192]">Before delivery</p>
               </div>
               <div className="rounded-xl border border-[#6d28d9]/20 bg-[#6d28d9]/10 p-2.5 text-[#6d28d9]">
                 <IndianRupee className="h-5 w-5" />
@@ -305,13 +384,34 @@ export default function CartClient({ user }: CartClientProps) {
 
             <div className="space-y-3 rounded-[20px] border border-[#6d28d9]/10 bg-white/[0.03] p-4">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-[#aeb8d8]">Items Total ({summary.itemCount})</span>
-                <span className="font-medium text-[#070b1d]">₹{summary.itemsTotal.toFixed(0)}</span>
+                <span className="text-[#aeb8d8]">
+                  Items Total ({summary.itemCount})
+                </span>
+                <span className="font-medium text-[#070b1d]">
+                  ₹{summary.itemsTotal.toFixed(2)}
+                </span>
               </div>
+              {notice && <p role="status">{notice}</p>}
+              {!!verified?.minimumPaise && (
+                <div>
+                  Minimum adjustment +₹
+                  {(verified.minimumPaise / 100).toFixed(2)}
+                </div>
+              )}
+              {!!verified?.taxPaise && (
+                <div>
+                  GST {verified.inclusive ? "included" : "added"} ₹
+                  {(verified.taxPaise / 100).toFixed(2)}
+                </div>
+              )}
               {summary.cartDiscountAmount > 0 && (
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-[#10B981]">Cart Discount {cartDiscountPercent}%</span>
-                  <span className="font-medium text-[#10B981]">-₹{summary.cartDiscountAmount.toFixed(2)}</span>
+                  <span className="text-[#10B981]">
+                    Cart Discount {cartDiscountPercent}%
+                  </span>
+                  <span className="font-medium text-[#10B981]">
+                    -₹{summary.cartDiscountAmount.toFixed(2)}
+                  </span>
                 </div>
               )}
               {summary.couponDiscountAmount > 0 && summary.appliedCoupon && (
@@ -319,7 +419,9 @@ export default function CartClient({ user }: CartClientProps) {
                   <span className="text-[#10B981]">
                     Coupon ({summary.appliedCoupon.code})
                   </span>
-                  <span className="font-medium text-[#10B981]">-₹{summary.couponDiscountAmount.toFixed(2)}</span>
+                  <span className="font-medium text-[#10B981]">
+                    -₹{summary.couponDiscountAmount.toFixed(2)}
+                  </span>
                 </div>
               )}
               {summary.offerDiscountAmount > 0 && summary.appliedOffer && (
@@ -327,24 +429,32 @@ export default function CartClient({ user }: CartClientProps) {
                   <span className="text-[#10B981]">
                     Offer ({summary.appliedOffer.title})
                   </span>
-                  <span className="font-medium text-[#10B981]">-₹{summary.offerDiscountAmount.toFixed(2)}</span>
+                  <span className="font-medium text-[#10B981]">
+                    -₹{summary.offerDiscountAmount.toFixed(2)}
+                  </span>
                 </div>
               )}
               <div className="flex items-center justify-between text-sm">
                 <span className="text-[#aeb8d8]">Final Price</span>
-                <span className="font-medium text-[#070b1d]">₹{summary.finalPrice.toFixed(2)}</span>
+                <span className="font-medium text-[#070b1d]">
+                  ₹{summary.finalPrice.toFixed(2)}
+                </span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-[#aeb8d8]">Delivery</span>
                 <span className="font-medium text-[#070b1d]">
-                  {summary.deliveryCharge === 0 ? 'FREE' : `₹${summary.deliveryCharge.toFixed(0)}`}
+                  {summary.deliveryCharge === 0
+                    ? "FREE"
+                    : `₹${summary.deliveryCharge.toFixed(2)}`}
                 </span>
               </div>
               <div className="border-t border-[#6d28d9]/10 pt-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-base font-semibold text-[#070b1d]">Grand Total</span>
+                  <span className="text-base font-semibold text-[#070b1d]">
+                    Grand Total
+                  </span>
                   <span className="font-[var(--font-syne)] text-3xl font-bold text-[#070b1d]">
-                    ₹{summary.grandTotal.toFixed(2)}
+                    {notice ? "—" : "₹" + summary.grandTotal.toFixed(2)}
                   </span>
                 </div>
               </div>
@@ -359,24 +469,32 @@ export default function CartClient({ user }: CartClientProps) {
                       {summary.appliedOffer.badge_text ??
                         `${summary.appliedOffer.title} — ${summary.appliedOffer.sale_label ?? `${summary.appliedOffer.discount_value}% Off`} Applied 🎉`}
                     </span>
-                    <span className="text-xs opacity-70">-₹{summary.offerDiscountAmount.toFixed(2)}</span>
+                    <span className="text-xs opacity-70">
+                      -₹{summary.offerDiscountAmount.toFixed(2)}
+                    </span>
                   </div>
                 </div>
               )}
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <Tag className="w-3.5 h-3.5 text-[#6F7192]" />
-                  <span className="text-xs font-medium text-[#6F7192] uppercase tracking-wider">Have a coupon?</span>
+                  <span className="text-xs font-medium text-[#6F7192] uppercase tracking-wider">
+                    Have a coupon?
+                  </span>
                 </div>
                 <CouponInput
                   orderAmount={couponOrderAmount}
                   userId={user?.id ?? null}
                   onApply={(result: CouponResult) => {
                     if (result.valid && result.coupon) {
-                      setAppliedCoupon(result.coupon)
+                      setAppliedCoupon(result.coupon);
                     }
                   }}
-                  appliedCoupon={summary.appliedCoupon ? { valid: true, coupon: summary.appliedCoupon } : null}
+                  appliedCoupon={
+                    summary.appliedCoupon
+                      ? { valid: true, coupon: summary.appliedCoupon }
+                      : null
+                  }
                   onRemove={() => setAppliedCoupon(null)}
                 />
               </div>
@@ -423,7 +541,7 @@ export default function CartClient({ user }: CartClientProps) {
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              transition={{ type: 'spring', duration: 0.4, bounce: 0.15 }}
+              transition={{ type: "spring", duration: 0.4, bounce: 0.15 }}
               onClick={(e) => e.stopPropagation()}
               className="mx-4 w-full max-w-md overflow-hidden rounded-[28px] border border-[#6d28d9]/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(255,255,255,0.96))] shadow-[0_24px_80px_rgba(0,0,0,0.45)]"
             >
@@ -441,9 +559,15 @@ export default function CartClient({ user }: CartClientProps) {
                   <AlertTriangle className="h-7 w-7 text-rose-400" />
                 </div>
 
-                <h3 className="text-center text-xl font-semibold text-[#070b1d]">Clear Your Cart?</h3>
+                <h3 className="text-center text-xl font-semibold text-[#070b1d]">
+                  Clear Your Cart?
+                </h3>
                 <p className="mt-2 text-center text-sm leading-6 text-[#6F7192]">
-                  This will remove all <span className="font-medium text-[#070b1d]">{items.length} item{items.length !== 1 ? 's' : ''}</span> from your cart. This action cannot be undone.
+                  This will remove all{" "}
+                  <span className="font-medium text-[#070b1d]">
+                    {items.length} item{items.length !== 1 ? "s" : ""}
+                  </span>{" "}
+                  from your cart. This action cannot be undone.
                 </p>
               </div>
 
@@ -468,5 +592,5 @@ export default function CartClient({ user }: CartClientProps) {
         )}
       </AnimatePresence>
     </div>
-  )
+  );
 }

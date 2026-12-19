@@ -1,5 +1,6 @@
 "use client";
 
+import StudioProfit from "./StudioProfit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -48,7 +49,9 @@ import {
 } from "../order-ui";
 import TestimonialLinkPanel from "@/components/admin/TestimonialLinkPanel";
 
+import type { ProductionDetails } from "@/lib/admin/studio-production";
 type Props = {
+  production?: Record<string, ProductionDetails>;
   initialOrder: AdminOrder;
 };
 
@@ -80,7 +83,10 @@ const STATUS_INDEX: Partial<Record<OrderStatus, number>> = {
   completed: 5,
 };
 
-export default function OrderDetailClient({ initialOrder }: Props) {
+export default function OrderDetailClient({
+  initialOrder,
+  production = {},
+}: Props) {
   const [order, setOrder] = useState(initialOrder);
   const [notesDraft, setNotesDraft] = useState(initialOrder.notes ?? "");
   const [updatingStatus, setUpdatingStatus] = useState(false);
@@ -497,6 +503,7 @@ export default function OrderDetailClient({ initialOrder }: Props) {
                     <PrintItemCard
                       key={item.id}
                       item={item}
+                      production={production[item.id]}
                       index={index}
                       count={itemCount}
                       copyToClipboard={copyToClipboard}
@@ -507,11 +514,18 @@ export default function OrderDetailClient({ initialOrder }: Props) {
 
               <Card title="Pricing Breakdown">
                 <PricingTable
+                  production={production}
                   order={order}
                   postProcessingCharges={postProcessingCharges}
                   discountTotal={discountTotal}
                 />
               </Card>
+
+              {Object.keys(production).length > 0 && (
+                <Card title="Actual costs & profit">
+                  <StudioProfit key={order.groupId} groupId={order.groupId} />
+                </Card>
+              )}
 
               <Card title="Order Timeline">
                 <div className="space-y-4">
@@ -612,10 +626,11 @@ export default function OrderDetailClient({ initialOrder }: Props) {
                           </div>
                           <button
                             type="button"
+                            disabled={notif.status !== "failed"}
                             onClick={() =>
                               resendNotification(notif.order_status)
                             }
-                            className="text-xs text-violet-600 hover:underline"
+                            className="text-xs text-violet-600 hover:underline disabled:opacity-40 disabled:no-underline"
                           >
                             Resend
                           </button>
@@ -1191,11 +1206,13 @@ export default function OrderDetailClient({ initialOrder }: Props) {
 }
 
 function PrintItemCard({
+  production,
   item,
   index,
   count,
   copyToClipboard,
 }: {
+  production?: ProductionDetails;
   item: AdminOrderItem;
   index: number;
   count: number;
@@ -1250,10 +1267,18 @@ function PrintItemCard({
           label="Difficulty"
           value={`${formatNumber(item.difficultyFactor, 2)}x`}
         />
-        <Spec label="Dimensions" value="—" className="md:col-span-2" />
+        <Spec
+          label="Dimensions"
+          value={production?.dimensions ?? "—"}
+          className="md:col-span-2"
+        />
         <Spec
           label="Weight"
-          value={`${formatNumber(item.weight, 2)} g/unit`}
+          value={
+            production
+              ? `${formatNumber(production.grams, 2)} g total`
+              : `${formatNumber(item.weight, 2)} g/unit`
+          }
           className="md:col-span-2"
         />
       </div>
@@ -1264,12 +1289,80 @@ function PrintItemCard({
         <span>{formatNumber(item.estimatedTime, 1)} hrs</span>
       </div>
 
+      {production && (
+        <section className="mt-4 rounded-xl border border-violet-100 bg-violet-50/50 p-4">
+          <div className="flex flex-wrap justify-between gap-2 text-sm font-semibold text-violet-950">
+            <span>
+              Bambu {production.printer} · {item.quantity} set
+              {item.quantity !== 1 ? "s" : ""}
+            </span>
+            <span>
+              {Math.floor(production.seconds / 3600)}h{" "}
+              {Math.floor((production.seconds % 3600) / 60)}m{" "}
+              {production.seconds % 60}s
+            </span>
+          </div>
+          <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
+            Original model files
+          </p>
+          {!production.files.length && (
+            <p className="mt-2 text-sm">
+              Only the prepared plate was saved for this order.
+            </p>
+          )}
+          {production.files.map((file, i) => (
+            <a
+              key={i}
+              title={"SHA-256 " + file.digest}
+              href={`/api/admin/orders/${item.id}/file?original=${i}`}
+              className="mt-2 flex items-center gap-2 rounded-lg bg-white p-3 text-sm font-medium text-violet-800 hover:underline"
+            >
+              <Download className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1 break-all">{file.name}</span>
+              <span className="text-xs text-gray-500">
+                {(file.size / 1048576).toFixed(2)} MB
+              </span>
+            </a>
+          ))}
+          {production.files.map(
+            (file, i) =>
+              file.convertedDigest && (
+                <a
+                  key={i}
+                  title={"SHA-256 " + file.convertedDigest}
+                  href={`/api/admin/orders/${item.id}/file?converted=${i}`}
+                  className="mt-2 flex items-center gap-2 rounded-lg bg-white p-3 text-sm font-medium text-violet-800 hover:underline"
+                >
+                  <Download className="h-4 w-4 shrink-0" />
+                  <span className="break-all">Converted STL · {file.name}</span>
+                </a>
+              ),
+          )}
+          <details className="mt-4">
+            <summary className="cursor-pointer text-sm font-semibold text-gray-800">
+              Print settings · Bambu Studio {production.slicer}
+            </summary>
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+              {production.settings.map(({ label, value }) => (
+                <div key={label}>
+                  <dt className="text-gray-500">{label}</dt>
+                  <dd className="mt-1 break-words font-semibold text-gray-900">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        </section>
+      )}
       <div className="mt-4 border-t border-gray-100 pt-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-2 font-semibold text-gray-900">
               <FileText className="h-4 w-4 shrink-0 text-violet-600" />
-              <span className="truncate">{safeText(item.fileName)}</span>
+              <span className="truncate">
+                {safeText(production ? "Print plate STL" : item.fileName)}
+              </span>
             </div>
             <div
               className="mt-1 max-w-full truncate text-xs text-gray-500"
@@ -1296,7 +1389,7 @@ function PrintItemCard({
                 className="inline-flex h-9 items-center gap-2 rounded-lg bg-violet-600 px-3 text-xs font-semibold text-white transition hover:bg-violet-700"
               >
                 <Download className="h-3.5 w-3.5" />
-                Download STL
+                {production ? "Download plate STL" : "Download STL"}
               </a>
             )}
           </div>
@@ -1307,6 +1400,7 @@ function PrintItemCard({
 }
 
 function PricingTable({
+  production,
   order,
   postProcessingCharges,
   discountTotal,
@@ -1314,7 +1408,11 @@ function PricingTable({
   order: AdminOrder;
   postProcessingCharges: number;
   discountTotal: number;
+  production: Record<string, ProductionDetails>;
 }) {
+  const plates = Object.values(production);
+  const extra = (key: keyof ProductionDetails["costs"]) =>
+    plates.reduce((sum, plate) => sum + plate.costs[key], 0);
   return (
     <div className="w-full overflow-hidden">
       <table className="w-full table-fixed text-sm">
@@ -1322,32 +1420,48 @@ function PricingTable({
           {order.items.map((item, index) => (
             <PricingRow
               key={item.id}
-              label={`Item ${index + 1} subtotal${item.fileName ? ` (${item.fileName})` : ""}`}
+              label={`Item ${index + 1} subtotal${!production[item.id] && item.fileName ? ` (${item.fileName})` : ""}`}
               value={formatMoney(item.subtotal)}
             />
           ))}
           {order.items.length > 1 && <PricingDivider />}
           <PricingRow
             label="Material Cost"
-            value={formatMoney(order.materialCost)}
+            value={formatMoney(order.materialCost + extra("material"))}
           />
           <PricingRow
             label="Machine Cost"
-            value={formatMoney(order.machineCost)}
+            value={formatMoney(order.machineCost + extra("machine"))}
           />
           <PricingRow
             label="Post-processing"
             value={formatMoney(postProcessingCharges)}
           />
           <PricingDivider />
-          <PricingRow label="Subtotal" value={formatMoney(order.subtotal)} />
+          {extra("setup") > 0 && (
+            <PricingRow label="Setup" value={formatMoney(extra("setup"))} />
+          )}
           <PricingRow
-            label={`Overhead (${formatNumber(order.overheadPercentage, 2)}%)`}
-            value={formatMoney(order.overheadAmount)}
+            label="Subtotal"
+            value={formatMoney(
+              order.subtotal - extra("overhead") - extra("margin"),
+            )}
           />
           <PricingRow
-            label={`Margin (${formatNumber(order.marginPercentage, 2)}%)`}
-            value={formatMoney(order.marginAmount)}
+            label={
+              plates.length
+                ? "Overhead"
+                : `Overhead (${formatNumber(order.overheadPercentage, 2)}%)`
+            }
+            value={formatMoney(order.overheadAmount + extra("overhead"))}
+          />
+          <PricingRow
+            label={
+              plates.length
+                ? "Margin"
+                : `Margin (${formatNumber(order.marginPercentage, 2)}%)`
+            }
+            value={formatMoney(order.marginAmount + extra("margin"))}
           />
           <PricingDivider />
           <PricingRow

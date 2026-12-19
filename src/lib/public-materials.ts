@@ -258,9 +258,11 @@ function sortMaterials(materials: AdminMaterial[]) {
     });
 }
 
-export async function getPublicQuoteMaterials(): Promise<QuoteMaterial[]> {
+export async function getPublicQuoteMaterials(
+  requireProductionRates = false,
+): Promise<QuoteMaterial[]> {
   try {
-    const materials = await getAdminMaterialsData();
+    const materials = await getAdminMaterialsData(requireProductionRates);
     if (materials.length > 0) {
       return sortMaterials(materials).map(mapAdminMaterialToQuoteMaterial);
     }

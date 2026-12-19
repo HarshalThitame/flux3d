@@ -3,12 +3,31 @@ on:
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
+permissions: {}
+concurrency:
+  group: retry-payment-events
+  cancel-in-progress: false
 jobs:
   retry:
     runs-on: ubuntu-latest
+    timeout-minutes: 7
     steps:
       - name: Call retry endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          RETRY_HOST: ${{ vars.VERCEL_URL || 'flux3d.in' }}
+        shell: bash
         run: |
-          curl -sS --retry 3 \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            "https://${{ vars.VERCEL_URL || 'flux3d.vercel.app' }}/api/cron/retry-payment-events"
+          set -euo pipefail
+          : "${CRON_SECRET:?Missing cron secret}"
+          case "$RETRY_HOST" in
+            flux3d.in|www.flux3d.in|flux3d.vercel.app) ;;
+            *) echo "Unexpected retry host"; exit 1 ;;
+          esac
+          response=$(curl --fail --silent --show-error --connect-timeout 10 --max-time 310 \
+            --retry 3 --retry-max-time 60 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "https://$RETRY_HOST/api/cron/retry-payment-events")
+          jq -es 'length == 1 and (.[0] | (.retriedCount | type == "number") and
+            (.failedCount // 0) == 0 and (.success != false))' <<<"$response" >/dev/null
+          jq '{retriedCount, failedCount: (.failedCount // 0)}' <<<"$response"

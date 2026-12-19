@@ -176,6 +176,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      { source: "/logo.png", destination: "/logo.webp", permanent: false },
       {
         source: "/shelf",
         destination: "/3d-shop",

@@ -124,7 +124,6 @@ export default function OrdersListClient({
   const [customEnd, setCustomEnd] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [isLoading, setIsLoading] = useState(true);
-  const observerRef = useRef<IntersectionObserver | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -534,7 +533,7 @@ export default function OrdersListClient({
                           {order.orderNumber}
                         </div>
                         <div className="flex-shrink-0 text-base font-bold text-[#6d28d9]">
-                          ₹{order.grandTotal.toFixed(0)}
+                          ₹{order.grandTotal.toFixed(2)}
                         </div>
                       </div>
 

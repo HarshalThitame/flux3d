@@ -138,3 +138,97 @@ test("retrying a result upload reuses the completed slice", async () => {
   assert.equal(calls, 1);
   assert.equal((await q.result(id)).state, "ready");
 });
+
+test("production copy is bound to the completed plate and expires independently", async () => {
+  const { q, files, stl } = fixture();
+  const id = await q.enqueue({ pricing: "v2", materialId: "pla" }, stl);
+  await q.pull(async () => ({ state: "ready", result: { grams: 5 } }));
+  const { production } = await q.result(id);
+  assert.equal(production.settings.materialId, "pla");
+  assert.deepEqual(await q.production(id, production.digest), stl);
+  await assert.rejects(q.production(id, "bad"));
+  const retained = [...files.entries()].find(([k]) =>
+    k.includes("/retained/"),
+  )[1];
+  retained.data[35] ^= 1;
+  await assert.rejects(q.production(id, production.digest));
+  retained.created_at = new Date(Date.now() - 86400001).toISOString();
+  await q.pull(async () => {
+    throw Error();
+  });
+  assert.equal((await q.list("retained")).length, 0);
+});
+
+test("eight guest conversions retain separate encrypted previews and receipts", async () => {
+  const { q, bucket, files, stl } = fixture();
+  bucket.createSignedUrl = async (key) => ({ data: { signedUrl: key } });
+  const { createDecipheriv, createHash } = await import("node:crypto");
+  const settings = { convert: "geometry" };
+  const customers = await Promise.all(
+    Array.from({ length: 8 }, async (_, i) => {
+      const owner = "guest:" + i;
+      const bytes = Buffer.from("v " + i + " 0 0\n");
+      const { ticket, key, url } = await q.startUpload(
+        owner,
+        bytes.length,
+        settings,
+      );
+      const iv = randomBytes(12);
+      const cipher = createCipheriv("aes-256-gcm", Buffer.from(key, "hex"), iv);
+      await bucket.upload(
+        url,
+        Buffer.concat([cipher.update(bytes), cipher.final()]),
+      );
+      const token = await q.finishUpload(
+        owner,
+        bytes.length,
+        settings,
+        ticket,
+        iv.toString("hex"),
+        cipher.getAuthTag().toString("hex"),
+      );
+      assert.ok(token);
+      return { owner, token, bytes };
+    }),
+  );
+  assert.equal((await q.list("in")).length, 8);
+  for (const { owner, token, bytes } of customers) {
+    const id = q.verify(token, owner);
+    for (const other of customers)
+      if (other.owner !== owner)
+        assert.equal(q.verify(token, other.owner), null);
+    await q.pull(async (_, input) => {
+      assert.deepEqual(input, bytes);
+      const model = Buffer.from(stl);
+      input.copy(model);
+      return { state: "ready", model };
+    });
+    const answer = await q.result(id);
+    assert.equal(answer.production, undefined);
+    const preview = await q.preview(id, answer.preview);
+    assert.equal(
+      preview.digest,
+      createHash("sha256").update(bytes).digest("hex"),
+    );
+    const encrypted = files.get(preview.url).data;
+    assert.ok(!encrypted.includes(bytes));
+    const decode = (hex) => Buffer.from(hex, "hex");
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      decode(preview.key),
+      decode(preview.iv),
+    );
+    decipher.setAuthTag(decode(preview.tag));
+    const plain = Buffer.concat([decipher.update(encrypted), decipher.final()]);
+    assert.deepEqual(plain.subarray(0, bytes.length), bytes);
+    assert.deepEqual(await q.convertedModel(id, preview.digest), plain);
+    await assert.rejects(q.convertedModel(id, "wrong digest"));
+    encrypted[0] ^= 1;
+    await assert.rejects(q.convertedModel(id, preview.digest));
+  }
+  assert.equal((await q.list("uploads")).length, 0);
+  for (const file of files.values())
+    file.created_at = new Date(0).toISOString();
+  await q.pull(() => assert.fail("unexpected job"));
+  assert.equal(files.size, 0);
+});

@@ -14,6 +14,8 @@ import {
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
+import { projectPricing, prepareSources } from "./pricing.js";
+import { convertedModel } from "./import-model.js";
 const $ = (s) => document.getElementById(s),
   view = $("view"),
   scene = new T.Scene(),
@@ -44,7 +46,15 @@ orbit.enablePan = false;
 orbit.minZoom = 0.01;
 orbit.maxZoom = 4;
 orbit.maxPolarAngle = Math.PI;
+// A single interaction can change camera, fit, materials and selection at once.
+let queuedFrame = false;
 function draw() {
+  if (queuedFrame) return;
+  queuedFrame = true;
+  requestAnimationFrame(renderFrame);
+}
+function renderFrame() {
+  queuedFrame = false;
   if (plate) {
     ghostPlate(plate, cam.position.y < 0);
     if (shadow) shadow.visible = cam.position.y >= 0;
@@ -66,7 +76,11 @@ function fit() {
     bottom: (-h * unit) / 2,
   });
   cam.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  const compact = w <= 600;
+  const dense = compact && plateTriangles() > 250000;
+  const ratio = Math.min(dense ? 1 : compact ? 1.5 : 2, devicePixelRatio);
+  if (context) renderer.shadowMap.enabled = !dense;
+  if (renderer.getPixelRatio?.() !== ratio) renderer.setPixelRatio(ratio);
   renderer.setSize(w, h);
   draw();
 }
@@ -413,6 +427,7 @@ function renderColors(preferred = "orange") {
       choose("swatches", i);
       $("colour").textContent = name;
       paint(color);
+      if (advancedPrice) pricing();
     };
     $("swatches").append(btn);
     btn.disabled = !context;
@@ -491,6 +506,12 @@ function cost(r) {
   const paise = Math.round(100 * selectedMaterial().pricePerGram);
   return Math.round((Math.round(r.grams * 100) * paise) / 100) / 100;
 }
+const advancedPrice = document.body.dataset.pricing === "v2";
+const priceProject = projectPricing($, advancedPrice);
+$("finishing").onchange =
+  $("repeats").oninput =
+  $("retryPrice").onclick =
+    () => pricing();
 function pricing() {
   const material = selectedMaterial();
   const complete = pages.filter((p) => p.result);
@@ -514,6 +535,7 @@ function pricing() {
       : complete.length + " / " + pages.length + " sliced";
   $("advice").textContent =
     "Total filament × rate per gram. Supports included. Shared settings across plates.";
+  priceProject(pages, running || batch || loading);
   $("warning").hidden = !metrics?.needsSupport;
   $("warning").textContent = metrics?.needsSupport
     ? "Bambu detected unsupported regions. Enable supports or reorient before printing. You can keep Off."
@@ -547,6 +569,24 @@ async function checkWorker() {
     });
     if (!res.ok) throw Error();
     const info = await res.json();
+    $("picker").dataset.max = String(info.fileMiB || 50);
+    $("picker").accept = ".stl";
+    if (info.formats) {
+      const extensions = [
+        "stl",
+        ...(info.supported || ["obj", "3mf", "step", "iges"]),
+      ];
+      if (extensions.includes("step")) extensions.push("stp");
+      if (extensions.includes("iges")) extensions.push("igs");
+      $("picker").accept = extensions.map((ext) => "." + ext).join(",");
+      $("upload").querySelector("span").textContent = "Open model";
+      $("upload").title =
+        extensions.join(", ").toUpperCase() +
+        " · " +
+        $("picker").dataset.max +
+        " MB per file";
+      $("add").lastChild.textContent = " Model";
+    }
     workerState(info.online);
     return info;
   } catch {
@@ -853,14 +893,84 @@ $("picker").onchange = async (e) => {
   e.target.value = "";
   if (!files.length) return;
   const parts = [];
+  const importing = files.some((file) => !/\.stl$/i.test(file.name));
+  const current = ticket;
+  let message = "Choose valid STL files up to 50 MB each.";
   try {
-    for (const file of files) {
+    if (importing) {
+      if ($("picker").accept === ".stl") throw Error();
+      show(
+        "Opening models",
+        "<p id='importProgress'></p><p>STL and OBJ use millimetres. CAD and 3MF use file units. Parts in one file stay together. Only geometry is imported. Colours, project settings and G-code are ignored.</p>",
+      );
+      message =
+        "Check the file format and size. Each model must be 50 MB or smaller.";
+    }
+    let total = 0;
+    for (const [index, file] of files.entries()) {
+      const max = Number($("picker").dataset.max || 50);
+      if (file.size > max * 1024 ** 2) {
+        message = "Choose a file up to " + max + " MB.";
+        throw Error(message);
+      }
       if (
+        !$("picker")
+          .accept.split(",")
+          .some((ext) => file.name.toLowerCase().endsWith(ext))
+      )
+        throw Error("This format is unavailable.");
+      if (
+        !file.size ||
         file.size > 50 * 1024 ** 2 ||
-        !file.name.toLowerCase().endsWith(".stl")
+        !/\.(stl|obj|3mf|step|stp|iges|igs)$/i.test(file.name)
       )
         throw Error();
-      const geo = new STLLoader().parse(await file.arrayBuffer());
+      const active = () =>
+        current === ticket && modal.open && !!$("importProgress");
+      const progress = (text) => {
+        if (active())
+          $("importProgress").textContent =
+            index +
+            1 +
+            " of " +
+            files.length +
+            " · " +
+            file.name +
+            " · " +
+            text;
+      };
+      const convert = !/\.stl$/i.test(file.name);
+      progress("Securing upload…");
+      const source = convert
+        ? await convertedModel(
+            file,
+            (bytes) => sendPlate(bytes, "convert=geometry", current, progress),
+            statusUrl,
+            progress,
+            active,
+          )
+        : { stl: await file.arrayBuffer() };
+      if (importing && !active()) throw Error();
+      total += source.stl.byteLength;
+      if (total > 100 * 1024 ** 2)
+        throw Error(
+          "Open fewer models at a time to keep the preview responsive.",
+        );
+      // Reject truncated binary headers before STLLoader allocates by face count.
+      const mesh = source.stl;
+      if (mesh.byteLength < 84) throw Error();
+      if (
+        84 + new DataView(mesh).getUint32(80, true) * 50 !==
+        mesh.byteLength
+      ) {
+        const decoder = new TextDecoder();
+        if (
+          !/^solid\b/.test(decoder.decode(mesh.slice(0, 64))) ||
+          !/\bendsolid\b/.test(decoder.decode(mesh.slice(-1024)))
+        )
+          throw Error();
+      }
+      const geo = new STLLoader().parse(mesh);
       geo.rotateX(-Math.PI / 2);
       geo.center();
       geo.computeBoundingBox();
@@ -871,28 +981,33 @@ $("picker").onchange = async (e) => {
       geo.computeVertexNormals();
       const part = new T.Mesh(geo, model.material.clone());
       part.name = file.name;
+      part.sourceFile = file;
+      part.conversion = source.receipt;
       part.castShadow = true;
       parts.push(part);
     }
-  } catch {
+    if (importing) modal.close();
+  } catch (error) {
     for (const p of parts) {
       p.geometry.dispose();
       p.material.dispose();
     }
-    return show(
-      "Could not open file",
-      "Choose valid STL files up to 50 MB each.",
-    );
+    if (importing && (!modal.open || !$("importProgress"))) return;
+    show("Could not open file", "<p id='importError'></p>");
+    $("importError").textContent =
+      importing && error.message ? error.message : message;
+    return;
   }
   const target = adding === "plate" ? newPage() : currentPage;
   if ((adding !== "add" || model.userData.demo) && target === currentPage)
     removePart(target, model);
   target.parts.add(...parts);
   target.selected = parts[0];
-  switchPage(target);
-  selectPart(parts[0]);
-  resetView();
-  measure();
+  if (target !== currentPage) switchPage(target);
+  else {
+    resetView();
+    selectPart(parts[0]);
+  }
   invalidate(true);
 };
 function choose(group, index) {
@@ -1064,6 +1179,7 @@ function sliceConfig() {
     material: $("mat").value,
     materialId: selectedMaterial().id,
     quotedRate: selectedMaterial().pricePerGram,
+    ...(advancedPrice ? { pricing: "v2" } : {}),
     layer: $("height").textContent.split(" ")[0],
     support: $("supports").value,
     axes: "z-up-v1",
@@ -1111,7 +1227,7 @@ function showMetrics() {
           ]
         : [["Weight split", "Unavailable"]]),
       ["Material used", r.grams + " g"],
-      ["Plate estimate", rupees(cost(r))],
+      [advancedPrice ? "Filament only" : "Plate estimate", rupees(cost(r))],
       ["Supports generated", r.support ? "Yes" : "No"],
       ["Estimated print time", duration(r.seconds)],
       ["Total layers", r.layers + " · " + r.layer + " mm preset"],
@@ -1157,10 +1273,14 @@ function showMetrics() {
     modal.close();
   };
 }
-async function sendPlate(bytes, config, current) {
+let guestUpload = false;
+async function sendPlate(bytes, config, current, conversionProgress) {
   const url = endpoint + "?" + config;
   const headers = { "Content-Type": "application/octet-stream" };
-  if (!remote || bytes.byteLength <= 4 * 1024 ** 2)
+  if (
+    !remote ||
+    (!conversionProgress && !guestUpload && bytes.byteLength <= 4 * 1024 ** 2)
+  )
     return fetch(url, { method: "POST", body: bytes, headers });
   const stage = (name, extra = {}) =>
     fetch(url, {
@@ -1173,6 +1293,7 @@ async function sendPlate(bytes, config, current) {
       },
     });
   const progress = (text) => {
+    if (conversionProgress) return conversionProgress(text);
     if (current === ticket) {
       phase = text;
       $("price").textContent = text;
@@ -1239,31 +1360,33 @@ async function slice(mode = "single") {
   if (remote && !allowedUpload) {
     show(
       "Send to Flux3D for slicing?",
-      `<p>Each plate is uploaded as an encrypted STL (up to 50 MB). Slice and support checks use the Flux3D printer server. Estimates are available for 24 hours.</p><p id="availability"></p><button id="sendPlate" style="background:#252522;color:white;padding:12px 18px;border-radius:12px" disabled>Checking…</button>`,
+      `<p>Each plate is uploaded as an encrypted STL (up to 50 MB). Slice and support checks use the Flux3D printer server. Slices are available for 24 hours. Adding to cart saves your original files and prepared plates privately for production.</p><p id="availability"></p><button id="sendPlate" style="background:#252522;color:white;padding:12px 18px;border-radius:12px" disabled>Checking…</button>`,
     );
     const send = $("sendPlate");
     const info = await checkWorker();
     if (!modal.open || !send.isConnected) return;
     $("availability").textContent = !info
       ? "Could not reach the queue. Close and retry."
-      : !info.signedIn
+      : !info.signedIn && !info.guestSlicing
         ? "Sign in to keep your jobs private. You can return here after signing in."
         : online
           ? "The slicer is online."
           : "The slicer is offline. Your job will wait up to 24 hours and start automatically when it reconnects.";
     if (!info) return;
     send.disabled = false;
-    send.textContent = !info.signedIn
-      ? "Sign in ↗"
-      : online
-        ? "Send for slicing"
-        : "Join queue";
+    send.textContent =
+      !info.signedIn && !info.guestSlicing
+        ? "Sign in ↗"
+        : online
+          ? "Send for slicing"
+          : "Join queue";
     send.onclick = () => {
-      if (!info.signedIn) {
+      if (!info.signedIn && !info.guestSlicing) {
         window.open("/login?next=%2Finstant-quote", "_blank", "noopener");
         modal.close();
         return;
       }
+      guestUpload = !!info.guestSlicing;
       allowedUpload = true;
       modal.close();
       if (mode === "batch") $("all").click();
@@ -1283,10 +1406,16 @@ async function slice(mode = "single") {
         "Each plate can contain up to 50 MB of binary STL. Split the parts across plates or simplify the mesh.",
       );
     const bytes = exportPart(currentPage.parts);
-    const req = await sendPlate(bytes, sliceConfig(), current);
+    const config = sliceConfig();
+    const sources = advancedPrice
+      ? await prepareSources(currentPage.parts.children)
+      : null;
+    if (current !== ticket) return;
+    if (sources) config.set("sourceDigest", sources.digest);
+    const req = await sendPlate(bytes, config, current);
     if (req.status === 401) {
       allowedUpload = false;
-      throw Error("Sign in again to submit this plate.");
+      throw Error("Reopen the upload dialog to start a new session.");
     }
     if (req.status === 409)
       throw Error(
@@ -1352,6 +1481,10 @@ async function slice(mode = "single") {
           currentPage.paths = preview;
           scene.add(preview);
         }
+        if (advancedPrice) {
+          result.receipt = id;
+          result.sources = sources;
+        }
         metrics = currentPage.result = result;
 
         phase = "";
@@ -1416,7 +1549,9 @@ $("all").onclick = async () => {
         )
         .join("") +
         "<h2>" +
-        $("total").textContent +
+        (advancedPrice
+          ? "See Pricing for your project total"
+          : $("total").textContent) +
         "</h2>",
     );
   } finally {
@@ -1490,9 +1625,9 @@ $("help").onclick = () =>
   show(
     "Quote Studio",
     remote
-      ? "Open STL to load a model. Add parts with + STL or start another plate with + Plate. Sign in to slice. Offline jobs wait up to 24 hours. View your latest request in Saved slices. For checkout, open Classic and upload there."
+      ? "Open a model. Add parts with + or start another plate with + Plate. Offline jobs wait up to 24 hours. View your latest request in Saved slices. For checkout, open Classic and upload there."
       : live
-        ? "Open STL replaces the selected part. + STL adds parts to this plate. + Plate opens files on a new plate. Select a file in Pricing to orient or scale it. Auto supports are on by default. Turning them off runs a Bambu check. Drag below the plate to inspect it. Teal lines show generated supports after slicing. Rates and available colours come from Flux3D Materials. ABS and ASA select X1 Carbon."
+        ? "Open replaces the selected part. + adds parts to this plate. + Plate opens files on a new plate. Select a file in Pricing to orient or scale it. Auto supports are on by default. Turning them off runs a Bambu check. Drag below the plate to inspect it. Teal lines show generated supports after slicing. Rates and available colours come from Flux3D Materials. ABS and ASA select X1 Carbon."
         : "Drag to orbit. Pinch or scroll to zoom. Use the file name to preview an STL locally in millimetres. No files are uploaded.<br><br>Open the local studio to load current material prices and slice your model.",
   );
 for (const btn of document.querySelectorAll("button[title]"))

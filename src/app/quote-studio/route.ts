@@ -12,7 +12,12 @@ export async function GET() {
   );
   return new Response(
     html
-      .replace("<body>", '<body data-relay="true">')
+      .replace(
+        "<body>",
+        process.env.FLUX_STUDIO_PRICING === "1"
+          ? '<body data-relay="true" data-pricing="v2">'
+          : '<body data-relay="true">',
+      )
       .replace("<script>", '<script nonce="' + nonce + '">'),
     {
       headers: {

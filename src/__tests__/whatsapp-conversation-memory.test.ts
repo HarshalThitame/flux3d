@@ -258,7 +258,7 @@ describe("WhatsApp conversation memory", () => {
     it("handles rpc error gracefully", async () => {
       const { saveSession } = await import("@/pages/api/whatsapp");
       const mockSupabase = {
-        rpc: rpcMock.mockRejectedValue(new Error("DB error")),
+        rpc: rpcMock.mockRejectedValueOnce(new Error("DB error")),
       } as never;
 
       await expect(
