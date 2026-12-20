@@ -85,6 +85,8 @@ it("keeps preview read only and links only with an admin", async () => {
   expect(m.sync).not.toHaveBeenCalled();
   await shipment(request({ awb, action: "link" }), ctx);
   expect(m.sync).toHaveBeenCalledWith(awb, "order", "actor");
+  await shipment(request({ awb, action: "refresh" }), ctx);
+  expect(m.sync).toHaveBeenLastCalledWith(awb, "order");
 });
 it("requires the cron secret and syncs linked orders", async () => {
   vi.stubEnv("CRON_SECRET", "sample");

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { RefreshCw } from "lucide-react";
 
 type Preview = { status: string; courier: string; awb: string; source: string };
@@ -24,13 +24,45 @@ export function ShiprocketTracking({
   const [retry, setRetry] = useState(0);
   const awb = (linked?.awb_number || input).trim().toUpperCase();
   const endpoint = "/api/admin/oms/orders/" + orderId + "/shipment/shiprocket";
+  const activeAwb = linked?.tracking_complete
+    ? ""
+    : linked?.awb_number?.trim().toUpperCase() || "";
+  const pending = useRef(false);
+  const refresh = useCallback(async () => {
+    if (!activeAwb || pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ awb: activeAwb, action: "refresh" }),
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!res.ok) throw new Error();
+      await onUpdate();
+    } catch {
+      setError(
+        "Shiprocket refresh failed. Showing the last saved status. Retry below.",
+      );
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }, [activeAwb, endpoint, onUpdate]);
   useEffect(() => {
-    if (!linked || linked.tracking_complete) return;
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") onUpdate();
+    if (!activeAwb) return;
+    const initial = setTimeout(() => void refresh(), 0);
+    const poll = setInterval(() => {
+      if (document.visibilityState === "visible" && !pending.current)
+        void onUpdate();
     }, 60000);
-    return () => clearInterval(timer);
-  }, [onUpdate, linked]);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(poll);
+    };
+  }, [activeAwb, refresh, onUpdate]);
   useEffect(() => {
     if (linked || awb.length < 6) return;
     const controller = new AbortController();
@@ -137,7 +169,7 @@ export function ShiprocketTracking({
         <button
           disabled={busy}
           className="flex items-center gap-2 rounded-lg bg-amber-400 px-3 py-2 font-semibold"
-          onClick={link}
+          onClick={linked ? refresh : link}
         >
           <RefreshCw size={15} />
           {busy

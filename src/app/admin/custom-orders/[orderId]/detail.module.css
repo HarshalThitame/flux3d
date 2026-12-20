@@ -185,3 +185,7 @@
     padding: 18px 14px;
   }
 }
+.hero :global(.rounded-full) {
+  color: #191916 !important;
+  font-weight: 650;
+}

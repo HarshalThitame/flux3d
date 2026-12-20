@@ -38,6 +38,12 @@ it("preserves the full AWB and uses current status", () => {
   expect(() => parseTracking(example, "OTHER11")).toThrow();
 });
 it.each([
+  ["In Transit-EN-ROUTE", "SHIPPED"],
+  ["IN_TRANSIT (Reached hub)", "SHIPPED"],
+  ["In Transit – Delayed", "SHIPPED"],
+  ["Out for delivery - assigned", "OUT_FOR_DELIVERY"],
+  ["RTO Out for Delivery", null],
+  ["Not Delivered", null],
   ["RTO Delivered", "RETURNED"],
   ["Undelivered", "SHIPPED"],
   ["Pickup Scheduled", null],

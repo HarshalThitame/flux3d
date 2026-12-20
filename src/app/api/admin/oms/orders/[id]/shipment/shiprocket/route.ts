@@ -13,7 +13,7 @@ export async function POST(
   const { id } = await params;
   const body = await req.json().catch(() => null);
   const awb = normalizeAwb(body?.awb);
-  if (!awb || !["preview", "link"].includes(body?.action))
+  if (!awb || !["preview", "link", "refresh"].includes(body?.action))
     return Response.json(
       { error: "Enter a valid Shiprocket AWB." },
       { status: 400 },
@@ -21,6 +21,9 @@ export async function POST(
   try {
     if (body.action === "preview")
       return Response.json({ tracking: await lookupTracking(awb) });
+    // Only a deliberate link may create a shipment. The RPC requires an existing link without an actor.
+    if (body.action === "refresh")
+      return Response.json(await syncCustomAwb(awb, id));
     return Response.json(await syncCustomAwb(awb, id, auth.user.id));
   } catch (e) {
     const problem = e as { code?: string; message?: string };

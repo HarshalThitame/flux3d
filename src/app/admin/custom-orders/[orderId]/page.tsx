@@ -82,7 +82,9 @@ export default function OMSOrderDetailPage() {
 
   const fetchOrder = useCallback(async () => {
     try {
-      const res = await fetch(`/api/admin/oms/orders/${orderId}`);
+      const res = await fetch(`/api/admin/oms/orders/${orderId}`, {
+        cache: "no-store",
+      });
       const data = await res.json();
       if (res.ok) setOrder(data.order);
     } catch (err) {

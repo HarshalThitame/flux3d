@@ -11,9 +11,14 @@ export function normalizeAwb(value: unknown) {
 export function orderStage(status: string) {
   const label = status
     .toUpperCase()
-    .replace(/[-_]+/g, " ")
+    .replace(/[-_–—:()]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+  // Shiprocket appends carrier-specific scan details, e.g. In Transit-EN-ROUTE.
+  // Only match the leading stage so "RTO Delivered" never becomes Delivered.
+  if (/^(?:IN TRANSIT|SHIPPED|PICKED UP|REACHED DESTINATION HUB)\b/.test(label))
+    return "SHIPPED";
+  if (/^OUT FOR DELIVERY\b/.test(label)) return "OUT_FOR_DELIVERY";
   switch (label) {
     case "RTO DELIVERED":
     case "RTO COMPLETED":
@@ -22,14 +27,8 @@ export function orderStage(status: string) {
       return "RETURNED";
     case "DELIVERED":
       return "DELIVERED";
-    case "OUT FOR DELIVERY":
-      return "OUT_FOR_DELIVERY";
-    case "PICKED UP":
     case "PICKUP DONE":
     case "PICKUP COMPLETED":
-    case "SHIPPED":
-    case "IN TRANSIT":
-    case "REACHED DESTINATION HUB":
     case "UNDELIVERED":
     case "RTO INITIATED":
     case "RTO IN TRANSIT":
