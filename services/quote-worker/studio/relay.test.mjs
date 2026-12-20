@@ -235,3 +235,34 @@ test("eight guest conversions retain separate encrypted previews and receipts", 
   await q.pull(() => assert.fail("unexpected job"));
   assert.equal(files.size, 0);
 });
+
+test("overlapping wakes drain once and a wake during the last read is preserved", async () => {
+  const { drainOnWake } = await import("./listen.mjs");
+  const { q, stl } = fixture();
+  const jobs = [],
+    completed = [];
+  let reading = false;
+  const wake = drainOnWake(async () => {
+    assert.equal(reading, false);
+    reading = true;
+    const found = await q.pull(
+      async (_, __, id) => {
+        jobs.push(id);
+        await wake();
+        return { state: "ready", result: { grams: 1 } };
+      },
+      { clean: false, onComplete: (id) => completed.push(id) },
+    );
+    if (!found && jobs.length === 1) {
+      await q.enqueue({}, stl);
+      await wake();
+    }
+    reading = false;
+    return found;
+  });
+  await q.enqueue({}, stl);
+  await Promise.all([wake(), wake()]);
+  assert.equal(new Set(jobs).size, 2);
+  assert.equal(jobs.length, 2);
+  assert.deepEqual(completed, jobs);
+});

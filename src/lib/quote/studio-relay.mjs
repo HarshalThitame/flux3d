@@ -113,6 +113,7 @@ export function relay(storage, secret) {
     return {
       online,
       slicing,
+      ...(online && pulse.active && !slicing ? { busy: true } : {}),
       ...(slicing && pulse.stages?.length ? { stages: pulse.stages } : {}),
     };
   }
@@ -250,7 +251,7 @@ export function relay(storage, secret) {
   // Retain only the current serialized answer if Storage is unavailable.
   // A retry should not download another 50 MiB or repeat a completed slice.
   let pendingResult;
-  async function pull(execute) {
+  async function cleanup() {
     const cutoff = Date.now() - 86400000;
     for (const f of await list("uploads")) {
       if (
@@ -268,6 +269,10 @@ export function relay(storage, secret) {
     for (const f of await list("out")) {
       if (Date.parse(f.created_at) < cutoff) await remove("out", f.name);
     }
+  }
+  async function pull(execute, { clean = true, onComplete = null } = {}) {
+    if (clean) await cleanup();
+    const cutoff = Date.now() - 86400000;
     const next = (await list("in"))[0];
     if (!next) return false;
     const id = next.name;
@@ -316,11 +321,14 @@ export function relay(storage, secret) {
       }
     }
     pendingResult = undefined;
+    onComplete?.(id);
     if (job.upload) await remove("uploads", id);
     await remove("in", id);
     return true;
   }
   return {
+    topic: root + "-slicer",
+    cleanup,
     preview,
     convertedModel,
     startUpload,

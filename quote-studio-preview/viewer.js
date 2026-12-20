@@ -1395,6 +1395,89 @@ async function sendPlate(bytes, config, current, conversionProgress) {
     "x-studio-iv": hex(iv),
   });
 }
+function trackSlice(id, current) {
+  let stream,
+    finishWait,
+    done = false,
+    seen = -1;
+  function update({ state, stages, online: connected, busy, ahead }) {
+    if (current !== ticket || done) return;
+    const labels = stageLabels(stages);
+    if (state === "queued") {
+      if (connected === false) phase = "Slicer offline · waiting to reconnect";
+      else if (seen >= 0) return;
+      else if (ahead)
+        phase =
+          "Slicer busy · " +
+          ahead +
+          (ahead === 1 ? " job ahead" : " jobs ahead");
+      else phase = busy ? "Slicer busy" : "Connecting to slicer…";
+    } else {
+      if (labels.length < seen) return;
+      seen = labels.length;
+      const completed = labels.slice(0, -1);
+      $("sliceSteps").hidden = !completed.length;
+      $("sliceSteps").textContent = completed
+        .map((name) => "✓ " + name)
+        .join("   ");
+      phase = labels.at(-1) || "Starting Bambu Studio…";
+    }
+    refresh();
+  }
+  if (remote && id.includes(".") && typeof EventSource !== "undefined") {
+    stream = new EventSource(statusUrl(id) + "&events=1");
+    stream.onmessage = (event) => {
+      if (current !== ticket) return stream.close();
+      const message = JSON.parse(event.data);
+      if (message.done) {
+        done = true;
+        stream.close();
+        finishWait?.();
+      } else {
+        workerState(true);
+        update({ state: "slicing", stages: message.stages });
+      }
+    };
+    // The signed result endpoint still works if streaming is blocked.
+    let failures = 0;
+    stream.onopen = () => {
+      failures = 0;
+    };
+    stream.onerror = () => {
+      if (++failures >= 2 || current !== ticket) stream.close();
+    };
+  }
+  return {
+    update,
+    wait(i) {
+      if (done) {
+        done = false;
+        return Promise.resolve();
+      }
+      const delay = !remote
+        ? 600
+        : i > 0 && stream?.readyState === 1
+          ? seen < 0
+            ? 2000
+            : 5000
+          : i < 60
+            ? 1250
+            : 5000;
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => finishWait(), delay);
+        finishWait = () => {
+          clearTimeout(timer);
+          finishWait = null;
+          done = false;
+          resolve();
+        };
+      });
+    },
+    close() {
+      stream?.close();
+    },
+  };
+}
 async function slice(mode = "single") {
   if (!compatible(selectedMaterial()?.name) || loading) return;
   clearTimeout(timer);
@@ -1441,6 +1524,7 @@ async function slice(mode = "single") {
   picking(false);
   animate();
   $("sliceSteps").hidden = true;
+  let tracker;
   phase = mode === "check" ? "Checking supports…" : "Preparing STL";
   refresh();
   try {
@@ -1459,6 +1543,8 @@ async function slice(mode = "single") {
       : null;
     if (current !== ticket) return;
     if (sources) config.set("sourceDigest", sources.digest);
+    phase = "Uploading model…";
+    refresh();
     const req = await sendPlate(bytes, config, current);
     if (req.status === 401) {
       allowedUpload = false;
@@ -1479,14 +1565,17 @@ async function slice(mode = "single") {
     const { id } = await req.json();
     if (current !== ticket) return;
     sessionStorage.setItem("flux-local-job", id);
+    tracker = trackSlice(id, current);
     if (remote) {
-      phase = online === false ? "Offline · queued" : "Queued";
+      phase =
+        online === false
+          ? "Slicer offline · waiting to reconnect"
+          : "Connecting to slicer…";
       refresh();
     }
     for (let i = 0; i < (remote ? 240 : 1500) && current === ticket; i++) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, remote ? (i < 60 ? 1250 : 5000) : 600),
-      );
+      await tracker.wait(i);
+      if (current !== ticket) return;
       let res;
       try {
         res = await fetch(statusUrl(id));
@@ -1500,7 +1589,8 @@ async function slice(mode = "single") {
       if (current !== ticket) return;
       if (res.status >= 500) continue;
       if (!res.ok) throw Error("The job is no longer available.");
-      const { state, stages, result, online: connected } = await res.json();
+      const status = await res.json();
+      const { state, result, online: connected } = status;
       if (remote && connected !== undefined) workerState(connected);
       if (current !== ticket) return;
       if (state === "failed" && result?.error === "timeout")
@@ -1541,19 +1631,7 @@ async function slice(mode = "single") {
         if (mode === "single" && !modal.open) showMetrics();
         return true;
       }
-      const labels = stageLabels(stages);
-      const completed = labels.slice(0, -1);
-      $("sliceSteps").hidden = !completed.length;
-      $("sliceSteps").textContent = completed
-        .map((name) => "✓ " + name)
-        .join("   ");
-      phase =
-        state === "queued"
-          ? connected === false
-            ? "Offline · queued"
-            : "Queued"
-          : labels.at(-1) || "Generating toolpaths";
-      refresh();
+      tracker.update(status);
     }
     throw Error("Slice is still pending. Check Saved slices.");
   } catch (error) {
@@ -1563,6 +1641,7 @@ async function slice(mode = "single") {
       $("body").textContent = error.message;
     }
   } finally {
+    tracker?.close();
     if (current === ticket) {
       running = false;
       animate();

@@ -1,4 +1,5 @@
 // The local SQLite queue serializes all Bambu jobs, including remote ones.
+import { drainOnWake } from "./listen.mjs";
 import { convert } from "./conversion.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { setTimeout as wait } from "node:timers/promises";
@@ -36,9 +37,42 @@ async function health() {
 }
 let active = "",
   stages = [];
+let channel;
+function progress(id, payload) {
+  if (channel?.state === "joined")
+    void channel
+      .send({ type: "broadcast", event: id, payload })
+      .catch(() => {});
+}
+
+// Serialize pulse writes so a slow earlier update cannot overwrite newer stages.
+let retryPulse;
+let writing = false,
+  dirty = false;
+async function pulse() {
+  if (!channel) return;
+  dirty = true;
+  if (writing) return;
+  clearTimeout(retryPulse);
+  writing = true;
+  try {
+    while (dirty) {
+      dirty = false;
+      await health();
+      await queue.heartbeat(active, stages);
+    }
+  } catch {
+    console.error("Slicer heartbeat unavailable. Retrying.");
+    retryPulse = setTimeout(pulse, 5000);
+  } finally {
+    writing = false;
+  }
+}
 async function execute(params, bytes, remoteId) {
   active = remoteId;
   stages = [];
+  void pulse();
+  progress(remoteId, { stages });
   if (params.convert === "geometry")
     return convert(
       bytes,
@@ -57,21 +91,18 @@ async function execute(params, bytes, remoteId) {
   if (req.status === 429 || req.status >= 500) throw Error("Busy");
   if (!req.ok) return { state: "failed" };
   const { id } = await req.json();
-  for (let i = 0; i < 900; i++) {
-    if (i === 0 && !process.argv.includes("--test"))
-      await queue.heartbeat(remoteId).catch(() => {});
-    await wait(1000);
+  for (let i = 0; i < 3600; i++) {
+    await wait(250);
     const res = await fetch(origin + "/slice/" + id);
     if (!res.ok) throw Error("Worker unavailable");
     const answer = await res.json();
-    if (["ready", "failed"].includes(answer.state)) return answer;
-    if (
-      answer.stages?.length > stages.length &&
-      !process.argv.includes("--test")
-    ) {
-      stages = answer.stages;
-      await queue.heartbeat(remoteId, stages).catch(() => {});
+    const latest = answer.stages ?? answer.result?.stages;
+    if (latest?.length > stages.length) {
+      stages = latest;
+      progress(remoteId, { stages });
+      void pulse();
     }
+    if (["ready", "failed"].includes(answer.state)) return answer;
   }
   throw Error("Timed out");
 }
@@ -119,27 +150,44 @@ if (process.argv.includes("--test")) {
     console.log("Test objects removed");
   }
 } else {
-  while (true) {
-    let phase = "local slicer";
+  const wake = drainOnWake(async () => {
+    await health();
     try {
-      await health();
-      phase = "heartbeat";
-      await queue.heartbeat();
-      const pulse = setInterval(() => {
-        queue.heartbeat(active, stages).catch(() => {});
-      }, 30000);
-      try {
-        phase = "queue";
-        if (await queue.pull(execute)) continue;
-      } finally {
-        clearInterval(pulse);
+      return await queue.pull(execute, {
+        clean: false,
+        onComplete: (id) => progress(id, { done: true }),
+      });
+    } finally {
+      if (active) {
         active = "";
+        stages = [];
+        void pulse();
       }
-    } catch {
-      console.error("Relay unavailable during %s. Retrying in 5s.", phase);
-      await wait(5000);
-      continue;
     }
-    await wait(30000);
-  }
+  });
+  channel = supabase.channel(queue.topic, { config: { private: true } });
+  channel
+    .on("broadcast", { event: "wake" }, () => void wake())
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        console.log("Private slicer channel connected.");
+        void wake();
+      } else {
+        console.error("Private slicer channel reconnecting:", status);
+      }
+    });
+
+  // Keep availability independent from job discovery. If the socket is down,
+  // recover durable work until Supabase automatically rejoins the channel.
+  void pulse();
+  setInterval(() => {
+    void pulse();
+    if (channel.state !== "joined") void wake();
+  }, 30000);
+
+  // Expired file maintenance must not delay a new slice.
+  const cleanup = () =>
+    queue.cleanup().catch(() => console.error("Studio cleanup deferred."));
+  void cleanup();
+  setInterval(cleanup, 3600000);
 }

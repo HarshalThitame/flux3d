@@ -1,3 +1,4 @@
+import { notifySlicer, streamStages } from "@/lib/quote/studio-events";
 import { randomUUID } from "node:crypto";
 import { guestControls } from "@/lib/quote/guest-controls";
 import { getPublicQuoteMaterials } from "@/lib/public-materials";
@@ -170,6 +171,7 @@ async function submit(req: Request) {
       req.headers.get("x-studio-tag") || "",
     );
     if (!id) await studioSlot(owner, "release", job);
+    else notifySlicer(jobs.topic);
     return id
       ? Response.json({ id }, { status: 202 })
       : new Response(null, { status: 422 });
@@ -180,6 +182,7 @@ async function submit(req: Request) {
   const job = randomUUID();
   if (!(await studioSlot(owner, "direct", job))) return limited();
   const id = jobs.receipt(await jobs.enqueue(params, bytes, job), owner);
+  notifySlicer(jobs.topic);
   return Response.json({ id }, { status: 202 });
 }
 
@@ -230,6 +233,8 @@ export async function GET(req: Request) {
       );
     const id = jobs.verify(token, owner);
     if (!id) return new Response(null, { status: 404 });
+    if (req.headers.get("accept")?.includes("text/event-stream"))
+      return streamStages(req, jobs.topic, id);
     const answer = await jobs.result(id);
     if (answer.state !== "queued" && owner)
       await studioSlot(owner, "release", id);
@@ -244,9 +249,23 @@ export async function GET(req: Request) {
         },
         { headers },
       );
-    const { online, slicing, stages } = await jobs.status(id);
+    const { online, slicing, stages, busy } = await jobs.status(id);
+    let ahead = 0;
+    if (online && !slicing) {
+      const inputs = await jobs.list("in");
+      const position = inputs.findIndex(
+        (item: { name: string }) => item.name === id,
+      );
+      ahead = Math.max(0, position);
+      // Recover a missed wake only while a real input is waiting.
+      if (
+        position === 0 &&
+        Date.now() - Date.parse(inputs[0].created_at) > 5000
+      )
+        notifySlicer(jobs.topic);
+    }
     return Response.json(
-      { online, stages, state: slicing ? "slicing" : "queued" },
+      { online, stages, busy, ahead, state: slicing ? "slicing" : "queued" },
       { headers },
     );
   } catch {
