@@ -1431,3 +1431,52 @@ footer:has(#checkoutActions:not([hidden])) {
   text-decoration: underline;
   padding: 4px;
 }
+
+.studio-contact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 20px;
+  border-radius: 16px;
+  background: linear-gradient(112deg, #075e48, #087452);
+  box-shadow:
+    0 5px 12px #075e481a,
+    inset 0 1px #ffffff30;
+  text-decoration: none;
+  color: white;
+  transition:
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+.studio-contact span {
+  flex: 1;
+  color: #d5f9e7;
+  font:
+    500 12px/1.3 Space,
+    sans-serif;
+}
+.studio-contact strong {
+  display: block;
+  margin-top: 2px;
+  color: white;
+  font-size: 15px;
+  letter-spacing: -0.35px;
+}
+.studio-contact:focus-visible {
+  outline: 3px solid #152921;
+  outline-offset: 3px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .studio-contact:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px #075e482b;
+  }
+}
+@media (max-width: 960px) {
+  .studio-contact {
+    margin-bottom: 14px;
+    padding: 10px 15px;
+    gap: 12px;
+  }
+}
