@@ -2,13 +2,23 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import AdminShell from "@/components/admin/AdminShell";
+import styles from "./quick.module.css";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Paperclip,
+  Mic,
+  Square,
+  X,
+  LoaderCircle,
+  PencilLine,
+  MessageSquareText,
+} from "lucide-react";
 import type { OrderPreview } from "@/app/api/admin/custom-orders/quick/route";
 
 const blank = { product: "", details: "", quantity: null, price: null };
-const primary =
-  "rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white disabled:opacity-50";
-const panel = "rounded-2xl bg-white border border-gray-200 p-5 space-y-4";
+const primary = styles.primary;
+const panel = styles.panel;
 export default function QuickOrder() {
   const router = useRouter();
   const [draft, setDraft] = useState<OrderPreview>();
@@ -170,29 +180,49 @@ export default function QuickOrder() {
     );
   }
   return (
-    <AdminShell>
-      <div className="mx-auto max-w-3xl space-y-5 py-6 text-sm text-gray-800 [&_input]:mt-1 [&_input]:block [&_input]:w-full [&_input]:rounded-lg [&_input]:border [&_input]:border-gray-300 [&_input]:p-2 [&_input:required:invalid]:bg-amber-50 [&_label]:block">
-        <div className="flex justify-between text-indigo-700">
-          <Link href="/admin/custom-orders">← Custom Orders</Link>
-          <Link href="/admin/custom-orders/create">Manual entry</Link>
-        </div>
-        <h1 className="text-2xl font-bold">AI Quick Order</h1>
+    <div className={styles.page}>
+      <nav>
+        <Link href="/admin/custom-orders">
+          <ArrowLeft size={16} />
+          Custom Orders
+        </Link>
+        <Link href="/admin/custom-orders/create">
+          <PencilLine size={16} />
+          Manual entry
+        </Link>
+      </nav>
+      <div className={draft ? styles.review : styles.stage}>
+        <header>
+          <span className={styles.kicker}>WhatsApp orders</span>
+          <h1>
+            {draft ? "Review order" : "AI Quick Order"}
+            <span>.</span>
+          </h1>
+          <p>
+            {draft
+              ? "Check the customer, items and pricing before saving."
+              : "Paste a chat, attach screenshots or record a voice note. Review the details before you save."}
+          </p>
+        </header>
         {!draft ? (
           <fieldset disabled={busy} className={panel}>
-            <label>
-              WhatsApp chat or short order description
+            <label className={styles.compose}>
+              <strong>
+                <MessageSquareText size={21} />
+                Order details
+              </strong>
               <textarea
-                className="mt-2 w-full rounded-xl border p-3"
-                rows={5}
+                rows={6}
                 maxLength={12000}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Rahul, Ferrari 24 inch red, 2 pcs ₹3500 each, shipping ₹150…"
+                placeholder="Paste WhatsApp messages or type a short order…&#10;&#10;Example: Rahul, 2 red Ferrari prints, 24 inches, ₹3,500 each, ₹150 shipping."
               />
             </label>
-            <div className="flex flex-wrap gap-3">
-              <label className="cursor-pointer rounded-lg border p-3">
-                + Screenshots or audio
+            <div className={styles.tools}>
+              <label>
+                <Paperclip size={17} />
+                Attach files
                 <input
                   className="sr-only"
                   type="file"
@@ -204,60 +234,81 @@ export default function QuickOrder() {
                   }}
                 />
               </label>
-              <button className="rounded-lg border p-3" onClick={record}>
-                {recording ? "🔴 Stop recording" : "Record voice"}
+              <button data-recording={recording} onClick={record}>
+                {recording ? (
+                  <>
+                    <Square size={15} />
+                    Stop recording
+                  </>
+                ) : (
+                  <>
+                    <Mic size={17} />
+                    Record voice
+                  </>
+                )}
               </button>
             </div>
             {files.map((f, i) => (
               <button
-                className="block break-all text-indigo-700"
+                className={styles.file}
+                aria-label={"Remove " + f.name}
                 key={i}
                 onClick={() => setFiles(files.filter((_, j) => i !== j))}
               >
-                {f.name} ×
+                {f.name}
+                <X size={15} />
               </button>
             ))}
-            <p className="text-xs text-gray-500">
-              Up to 5 screenshots and one recording, 4 MB combined. Selected
-              content goes to OpenAI for extraction. Remove sensitive details
-              first.
-            </p>
+            <p>Up to 5 screenshots and 1 recording · 4 MB total</p>
             <button
               disabled={busy || recording || (!text.trim() && !files.length)}
               className={primary}
               onClick={generate}
             >
-              {busy ? "Reading order…" : "Generate preview"}
+              {busy ? (
+                <>
+                  Reading order…
+                  <LoaderCircle className="animate-spin" />
+                </>
+              ) : (
+                <>
+                  Generate preview
+                  <ArrowUpRight />
+                </>
+              )}
             </button>
+            <p>OpenAI processes your input. Remove sensitive details first.</p>
           </fieldset>
         ) : (
           <form
-            className="space-y-4"
+            className={styles.grid}
             onSubmit={(e) => {
               e.preventDefault();
               if (total >= 0 && !busy) void save(draft);
             }}
           >
             <fieldset className={panel} disabled={busy}>
-              <div className="flex justify-between">
-                <strong>Review WhatsApp order</strong>
+              <div className="flex flex-wrap justify-between gap-2">
+                <strong>Customer details</strong>
                 <button
                   type="button"
-                  className="text-indigo-700"
+                  className="underline"
                   onClick={() => {
                     setDraft(undefined);
                     setError("");
                   }}
                 >
-                  Discard preview & edit input
+                  Discard & edit input
                 </button>
               </div>
-              <details>
-                <summary>Check original text and transcript</summary>
-                <p className="whitespace-pre-wrap break-words">
-                  {text} {transcript}
-                </p>
-              </details>
+              {(text || transcript) && (
+                <details>
+                  <summary>Check original text and transcript</summary>
+                  <p className="whitespace-pre-wrap break-words">
+                    {text} {transcript}
+                  </p>
+                </details>
+              )}
               {draft.warnings.map((w, i) => (
                 <p
                   key={i}
@@ -289,6 +340,7 @@ export default function QuickOrder() {
                 draft.address,
                 (address) => setDraft({ ...draft, address }),
               )}
+              <h2>Items ({draft.items.length})</h2>
               {draft.items.map((item, index) => {
                 const update = (patch: Partial<typeof item>) =>
                   setDraft({
@@ -298,10 +350,7 @@ export default function QuickOrder() {
                     ),
                   });
                 return (
-                  <div
-                    key={index}
-                    className="space-y-3 rounded-xl bg-gray-50 p-4"
-                  >
+                  <div key={index} className={styles.item}>
                     {field(
                       "Product",
                       item.product,
@@ -345,13 +394,26 @@ export default function QuickOrder() {
               })}
               <button
                 type="button"
-                className="text-indigo-700"
+                className="underline"
                 onClick={() =>
                   setDraft({ ...draft, items: [...draft.items, blank] })
                 }
               >
                 + Add item
               </button>
+              <label>
+                Production and delivery notes
+                <textarea
+                  rows={3}
+                  value={draft.notes}
+                  onChange={(e) =>
+                    setDraft({ ...draft, notes: e.target.value })
+                  }
+                />
+              </label>
+            </fieldset>
+            <fieldset className={panel} disabled={busy}>
+              <h2>Pricing</h2>
               <div className="grid grid-cols-2 gap-3">
                 {number("Shipping ₹", draft.shipping, (shipping) =>
                   setDraft({ ...draft, shipping }),
@@ -366,16 +428,6 @@ export default function QuickOrder() {
                   setDraft({ ...draft, advance }),
                 )}
               </div>
-              <label>
-                Production and delivery notes
-                <textarea
-                  className="w-full border rounded-lg p-2"
-                  value={draft.notes}
-                  onChange={(e) =>
-                    setDraft({ ...draft, notes: e.target.value })
-                  }
-                />
-              </label>
               <strong className="block text-xl">
                 {draft.items.some(
                   (i) => i.quantity === null || i.price === null,
@@ -395,12 +447,12 @@ export default function QuickOrder() {
             </fieldset>
           </form>
         )}
-        {error && (
-          <p role="alert" className="text-red-700">
-            {error}
-          </p>
-        )}
       </div>
-    </AdminShell>
+      {error && (
+        <p role="alert" className={styles.alert}>
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
