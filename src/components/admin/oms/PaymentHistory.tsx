@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  paymentIds,
+  preparePayments,
+  type PaymentPreview,
+} from "./paymentBatch";
 import { useState } from "react";
 import { CreditCard, Plus, Check, X } from "lucide-react";
 
@@ -14,10 +19,10 @@ interface Transaction {
 }
 
 const METHOD_LABELS: Record<string, string> = {
+  razorpay: "Razorpay",
   upi: "UPI",
   cash: "Cash",
   bank_transfer: "Bank Transfer",
-  razorpay: "Razorpay",
   card: "Card",
   whatsapp_payment: "WhatsApp Pay",
   cod: "COD",
@@ -41,72 +46,109 @@ export default function PaymentHistory({
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     amount: "",
-    paymentMethod: "upi",
+    paymentMethod: "razorpay",
     referenceId: "",
     notes: "",
     transactionDate: new Date().toISOString().slice(0, 16),
   });
 
   const razorpay = form.paymentMethod === "razorpay";
-  const [preview, setPreview] = useState<{
-    id: string;
-    method: string;
-    date: string;
-    last4: string;
-    match: "order" | "phone";
-    amountPaise: number;
-    due: number;
-    orderNumber: string;
-  } | null>(null);
+  const [batch, setBatch] = useState<ReturnType<typeof preparePayments> | null>(
+    null,
+  );
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const reset = () => {
     setError("");
-    setPreview(null);
+    setBatch(null);
   };
   const record = async () => {
     if (loading) return;
     setLoading(true);
     setError("");
-    try {
+    let saved = 0;
+    let current = "";
+    async function send(payload: object) {
       const res = await fetch(`/api/admin/oms/orders/${orderId}/payments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          razorpay
-            ? {
-                paymentMethod: "razorpay",
-                referenceId: form.referenceId.trim(),
-                notes: form.notes,
-                action: preview ? "confirm" : "preview",
-                confirmation: preview ?? undefined,
-              }
-            : form,
-        ),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setPreview(null);
-        setError(data.error || "Payment could not be verified.");
+      if (!res.ok)
+        throw new Error(data.error || "Payment could not be verified.");
+      return data;
+    }
+    try {
+      if (!razorpay) await send(form);
+      else if (!batch) {
+        const ids = paymentIds(form.referenceId);
+        const rows: PaymentPreview[] = [];
+        for (const referenceId of ids) {
+          current = referenceId;
+          setProgress(`Verifying ${rows.length + 1} of ${ids.length}…`);
+          const { preview } = await send({
+            paymentMethod: "razorpay",
+            action: "preview",
+            referenceId,
+          });
+          if (preview?.id !== referenceId)
+            throw new Error("Unexpected payment response. Fetch again.");
+          rows.push(preview);
+        }
+        current = "";
+        setBatch(preparePayments(rows));
         return;
-      }
-      if (razorpay && !preview) {
-        setPreview(data.preview);
-        return;
+      } else {
+        for (const confirmation of batch.payments) {
+          current = confirmation.id;
+          setProgress(`Recording ${saved + 1} of ${batch.payments.length}…`);
+          const result = await send({
+            paymentMethod: "razorpay",
+            action: "confirm",
+            referenceId: current,
+            notes: form.notes,
+            confirmation,
+          });
+          if (result.transaction?.reference_id !== current)
+            throw new Error("Save could not be confirmed.");
+          saved++;
+        }
       }
       reset();
       setShowForm(false);
       setForm({
         amount: "",
-        paymentMethod: "upi",
+        paymentMethod: "razorpay",
         referenceId: "",
         notes: "",
         transactionDate: new Date().toISOString().slice(0, 16),
       });
       onRecorded();
-    } catch {
-      setPreview(null);
-      setError("Request interrupted. Refresh payment history before retrying.");
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Request interrupted.";
+      if (batch) {
+        setForm({
+          ...form,
+          referenceId: batch.payments
+            .slice(saved)
+            .map((p) => p.id)
+            .join("\n"),
+        });
+        onRecorded();
+      }
+      setBatch(null);
+      setError(
+        (saved ? saved + " recorded. " : "") +
+          (current ? current + ": " : "") +
+          message +
+          (batch
+            ? " Check payment history before retrying the remaining IDs."
+            : ""),
+      );
     } finally {
+      setProgress("");
       setLoading(false);
     }
   };
@@ -124,6 +166,14 @@ export default function PaymentHistory({
           disabled={loading}
           onClick={() => {
             reset();
+            if (showForm)
+              setForm({
+                ...form,
+                paymentMethod: "razorpay",
+                referenceId: "",
+                amount: "",
+                notes: "",
+              });
             setShowForm((v) => !v);
           }}
           className="flex items-center gap-1 text-xs text-indigo-600 font-medium hover:text-indigo-800 transition-colors"
@@ -170,10 +220,11 @@ export default function PaymentHistory({
           {razorpay ? (
             <div className="space-y-3">
               <label className="block text-xs font-medium text-gray-700">
-                Razorpay Payment ID
-                <input
+                Razorpay Payment IDs · one per line or comma-separated
+                <textarea
+                  rows={3}
                   className="mt-1 w-full rounded-lg border bg-white p-2 font-mono text-sm"
-                  placeholder="pay_…"
+                  placeholder={"pay_…\npay_…"}
                   value={form.referenceId}
                   onChange={(e) => {
                     reset();
@@ -181,8 +232,12 @@ export default function PaymentHistory({
                   }}
                 />
               </label>
-              {preview && (
-                <div className="space-y-2 rounded-xl border border-emerald-200 bg-white p-3 text-sm text-gray-800">
+              {batch?.payments.map((preview) => (
+                <div
+                  key={preview.id}
+                  className="space-y-2 rounded-xl border border-emerald-200 bg-white p-3 text-sm text-gray-800"
+                >
+                  <p className="break-all font-mono text-xs">{preview.id}</p>
                   <strong className="text-emerald-800">
                     Captured · ₹{(preview.amountPaise / 100).toFixed(2)} ·{" "}
                     {preview.method.toUpperCase()}
@@ -193,10 +248,6 @@ export default function PaymentHistory({
                     })}{" "}
                     IST {preview.last4 && " · •••• " + preview.last4}
                   </p>
-                  <p>
-                    Order {preview.orderNumber} · Balance after recording ₹
-                    {(preview.due - preview.amountPaise / 100).toFixed(2)}
-                  </p>
                   {preview.match === "phone" ? (
                     <p className="rounded bg-amber-50 p-2 text-amber-900">
                       Only the phone matches. Check that this payment belongs to
@@ -204,6 +255,23 @@ export default function PaymentHistory({
                     </p>
                   ) : (
                     <p>Order ID matched</p>
+                  )}
+                </div>
+              ))}
+              {batch && (
+                <div className="rounded-lg bg-white p-3 text-sm text-gray-900">
+                  <p>Order {batch.payments[0].orderNumber}</p>
+                  <strong>
+                    {batch.payments.length} payment
+                    {batch.payments.length > 1 ? "s" : ""} · ₹
+                    {batch.total.toFixed(2)}
+                  </strong>
+                  <p>Balance after recording ₹{batch.remaining.toFixed(2)}</p>
+                  {batch.payments.length > 1 && (
+                    <p className="mt-1 text-xs">
+                      Payments are saved separately. If one fails, earlier
+                      entries stay recorded.
+                    </p>
                   )}
                 </div>
               )}
@@ -288,10 +356,13 @@ export default function PaymentHistory({
           >
             {razorpay
               ? loading
-                ? "Verifying…"
-                : preview
-                  ? "Confirm & Record"
-                  : "Fetch Payment"
+                ? progress || "Verifying…"
+                : batch
+                  ? "Confirm & Record" +
+                    (batch.payments.length > 1
+                      ? " " + batch.payments.length + " payments"
+                      : "")
+                  : "Fetch Payments"
               : loading
                 ? "Recording…"
                 : "Record Payment"}

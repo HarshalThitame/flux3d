@@ -1,57 +1,37 @@
-// @ts-nocheck
 /* eslint-disable */
-import { NextRequest, NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
-import { requireAdminUser } from '@/lib/admin/server';
+import { NextRequest, NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireAdminUser } from "@/lib/admin/server";
 
-// Valid state machine transitions
-const TRANSITIONS: Record<string, string[]> = {
-  DRAFT:             ['CONFIRMED', 'CANCELLED'],
-  CONFIRMED:         ['PAYMENT_PENDING', 'PAYMENT_RECEIVED', 'CANCELLED', 'ON_HOLD'],
-  PAYMENT_PENDING:   ['PAYMENT_RECEIVED', 'PAYMENT_FAILED', 'CANCELLED', 'ON_HOLD'],
-  PAYMENT_RECEIVED:  ['IN_PRODUCTION', 'CANCELLED', 'ON_HOLD'],
-  IN_PRODUCTION:     ['QUALITY_CHECK', 'PRINT_FAILED', 'ON_HOLD'],
-  QUALITY_CHECK:     ['PACKED', 'IN_PRODUCTION'],
-  PRINT_FAILED:      ['IN_PRODUCTION', 'CANCELLED'],
-  PACKED:            ['SHIPPED', 'ON_HOLD'],
-  SHIPPED:           ['OUT_FOR_DELIVERY', 'DELIVERED'],
-  OUT_FOR_DELIVERY:  ['DELIVERED'],
-  DELIVERED:         ['RETURN_REQUESTED', 'REFUNDED'],
-  RETURN_REQUESTED:  ['RETURNED', 'DELIVERED'],
-  RETURNED:          ['REFUNDED'],
-  ON_HOLD:           ['CONFIRMED', 'PAYMENT_PENDING', 'PAYMENT_RECEIVED', 'IN_PRODUCTION', 'CANCELLED'],
-  CANCELLED:         ['REFUNDED'],
-  REFUNDED:          [],
-  PAYMENT_FAILED:    ['PAYMENT_PENDING', 'CANCELLED'],
-};
+import { nextStatuses } from "@/lib/admin/oms-status";
 
 // Timestamp field to set for each status transition
 const STATUS_TIMESTAMPS: Record<string, string> = {
-  CONFIRMED:         'confirmed_at',
-  PAYMENT_RECEIVED:  'payment_received_at',
-  IN_PRODUCTION:     'production_started_at',
-  QUALITY_CHECK:     'production_completed_at',
-  PACKED:            'packed_at',
-  SHIPPED:           'shipped_at',
-  OUT_FOR_DELIVERY:  'out_for_delivery_at',
-  DELIVERED:         'delivered_at',
-  CANCELLED:         'cancelled_at',
+  CONFIRMED: "confirmed_at",
+  PAYMENT_RECEIVED: "payment_received_at",
+  IN_PRODUCTION: "production_started_at",
+  QUALITY_CHECK: "production_completed_at",
+  PACKED: "packed_at",
+  SHIPPED: "shipped_at",
+  OUT_FOR_DELIVERY: "out_for_delivery_at",
+  DELIVERED: "delivered_at",
+  CANCELLED: "cancelled_at",
 };
 
 const FULFILLMENT_MAP: Record<string, string> = {
-  IN_PRODUCTION:     'IN_PRODUCTION',
-  QUALITY_CHECK:     'IN_PRODUCTION',
-  PACKED:            'PACKED',
-  SHIPPED:           'SHIPPED',
-  OUT_FOR_DELIVERY:  'OUT_FOR_DELIVERY',
-  DELIVERED:         'DELIVERED',
-  RETURNED:          'RETURNED',
+  IN_PRODUCTION: "IN_PRODUCTION",
+  QUALITY_CHECK: "IN_PRODUCTION",
+  PACKED: "PACKED",
+  SHIPPED: "SHIPPED",
+  OUT_FOR_DELIVERY: "OUT_FOR_DELIVERY",
+  DELIVERED: "DELIVERED",
+  RETURNED: "RETURNED",
 };
 
 // PATCH /api/admin/oms/orders/[id]/status
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     await requireAdminUser();
@@ -60,22 +40,35 @@ export async function PATCH(
     const { status: newStatus, reason, actorName } = await req.json();
 
     if (!newStatus) {
-      return NextResponse.json({ error: 'status is required' }, { status: 400 });
+      return NextResponse.json(
+        { error: "status is required" },
+        { status: 400 },
+      );
     }
 
     // Fetch current order
     const { data: order, error: fetchError } = await supabase
-      .from('oms_orders')
-      .select('id, status, payment_status')
-      .eq('id', id)
+      .from("oms_orders")
+      .select(
+        "id,status,updated_at,confirmed_at,oms_shipments(shiprocket_enabled)",
+      )
+      .eq("id", id)
       .single();
-    if (fetchError || !order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    if (fetchError || !order)
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
 
-    const allowed = TRANSITIONS[order.status] || [];
+    const allowed = nextStatuses(
+      order.status,
+      order.oms_shipments.some(
+        (s: { shiprocket_enabled: boolean }) => s.shiprocket_enabled,
+      ),
+    );
     if (!allowed.includes(newStatus)) {
       return NextResponse.json(
-        { error: `Invalid transition: ${order.status} → ${newStatus}. Allowed: ${allowed.join(', ') || 'none'}` },
-        { status: 422 }
+        {
+          error: `Invalid transition: ${order.status} → ${newStatus}. Allowed: ${allowed.join(", ") || "none"}`,
+        },
+        { status: 422 },
       );
     }
 
@@ -88,6 +81,9 @@ export async function PATCH(
     // Set lifecycle timestamp
     const tsField = STATUS_TIMESTAMPS[newStatus];
     if (tsField) updates[tsField] = now;
+    if (newStatus === "PACKED") updates.production_completed_at = now;
+    if (!order.confirmed_at && ["IN_PRODUCTION", "PACKED"].includes(newStatus))
+      updates.confirmed_at = now;
 
     // Auto-update fulfillment_status
     if (FULFILLMENT_MAP[newStatus]) {
@@ -95,17 +91,23 @@ export async function PATCH(
     }
 
     const { data: updated, error: updateError } = await supabase
-      .from('oms_orders')
+      .from("oms_orders")
       .update(updates)
-      .eq('id', id)
+      .eq("id", id)
+      .eq("status", order.status)
       .select()
-      .single();
+      .maybeSingle();
     if (updateError) throw updateError;
+    if (!updated)
+      return NextResponse.json(
+        { error: "Status changed. Refresh the order." },
+        { status: 409 },
+      );
 
     // Audit log
-    await supabase.from('oms_audit_logs').insert({
+    await supabase.from("oms_audit_logs").insert({
       order_id: id,
-      action: 'STATUS_CHANGE',
+      action: "STATUS_CHANGE",
       old_value: order.status,
       new_value: newStatus,
       reason: reason || null,
@@ -114,7 +116,7 @@ export async function PATCH(
 
     return NextResponse.json({ order: updated });
   } catch (err: any) {
-    console.error('[OMS] PATCH /orders/[id]/status error:', err);
+    console.error("[OMS] PATCH /orders/[id]/status error:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

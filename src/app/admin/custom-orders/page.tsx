@@ -1,4 +1,5 @@
 "use client";
+import { displayStage } from "@/lib/admin/oms-status";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -43,7 +44,7 @@ type Column = (typeof columns)[number];
 const groups = {
   "All orders": () => true,
   Drafts: (o: Order) => o.status === "DRAFT",
-  "In production": (o: Order) => o.status === "IN_PRODUCTION",
+  "In production": (o: Order) => displayStage(o.status) === "IN_PRODUCTION",
   "Payment due": (o: Order) =>
     Number(o.amount_due) > 0 &&
     !["CANCELLED", "REFUNDED", "RETURNED"].includes(o.status),
@@ -70,7 +71,7 @@ function value(o: Order, key: Column) {
     case "Source":
       return o.source;
     case "Status":
-      return o.status;
+      return displayStage(o.status);
     case "Order date":
       return Date.parse(o.order_date);
   }
@@ -283,7 +284,7 @@ export default function CustomOrdersPage() {
               )}
             </div>
             <div className={s.badges}>
-              <OmsStatusBadge value={o.status} type="order" />
+              <OmsStatusBadge value={displayStage(o.status)} type="order" />
               <OmsStatusBadge
                 value={o.payment_status}
                 type="payment"

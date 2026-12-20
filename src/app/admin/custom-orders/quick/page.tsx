@@ -111,6 +111,11 @@ export default function QuickOrder() {
           customerName: d.name.trim(),
           customerPhone: d.phone.trim(),
           source: "whatsapp",
+          deliveryContact: {
+            recipient: d.recipient.trim() || d.name.trim(),
+            phone: d.phone.trim(),
+            address: d.address.trim(),
+          },
           items: d.items.map((i) => ({
             productName: i.product.trim(),
             description: i.details,
@@ -121,8 +126,6 @@ export default function QuickOrder() {
           discount: d.discount ?? 0,
           tax: d.tax ?? 0,
           internalNotes: [
-            d.recipient && "Delivery recipient: " + d.recipient,
-            d.address && "Delivery address: " + d.address,
             d.notes,
             d.advance != null && "Unverified advance claim: ₹" + d.advance,
           ]
@@ -339,15 +342,11 @@ export default function QuickOrder() {
                 Check the number carefully. An exact phone match uses the
                 existing customer.
               </p>
-              {field(
-                "Delivery recipient · saved in internal notes",
-                draft.recipient,
-                (recipient) => setDraft({ ...draft, recipient }),
+              {field("Delivery recipient", draft.recipient, (recipient) =>
+                setDraft({ ...draft, recipient }),
               )}
-              {field(
-                "Delivery address · saved in internal notes",
-                draft.address,
-                (address) => setDraft({ ...draft, address }),
+              {field("Shipping address", draft.address, (address) =>
+                setDraft({ ...draft, address }),
               )}
               <h2>Items ({draft.items.length})</h2>
               {draft.items.map((item, index) => {

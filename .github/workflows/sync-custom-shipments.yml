@@ -1,0 +1,20 @@
+name: Sync custom order shipments
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency: sync-custom-shipments
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refresh linked Shiprocket AWBs
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$CRON_SECRET"
+          curl --fail-with-body --silent --show-error --max-time 130 --retry 1 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            'https://flux3d.in/api/cron/sync-stale-shipments?scope=custom'

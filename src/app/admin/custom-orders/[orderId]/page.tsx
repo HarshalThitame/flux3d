@@ -20,9 +20,10 @@ import {
   ExternalLink,
   ArrowLeft,
 } from "lucide-react";
-import AdminShell from "@/components/admin/AdminShell";
+import styles from "./detail.module.css";
+import { nextStatuses, displayStage } from "@/lib/admin/oms-status";
 import {
-  OmsStatusBadges,
+  OmsStatusBadge,
   ORDER_STATUS_CONFIG,
 } from "@/components/admin/oms/OrderStatusBadges";
 import PricingBreakdown from "@/components/admin/oms/PricingBreakdown";
@@ -33,38 +34,6 @@ import CommunicationTimeline from "@/components/admin/oms/CommunicationTimeline"
 import OrderTimeline from "@/components/admin/oms/OrderTimeline";
 import TestimonialLinkPanel from "@/components/admin/TestimonialLinkPanel";
 import Link from "next/link";
-
-// Valid transitions from state machine (mirrors server)
-const TRANSITIONS: Record<string, string[]> = {
-  DRAFT: ["CONFIRMED", "CANCELLED"],
-  CONFIRMED: ["PAYMENT_PENDING", "PAYMENT_RECEIVED", "CANCELLED", "ON_HOLD"],
-  PAYMENT_PENDING: [
-    "PAYMENT_RECEIVED",
-    "PAYMENT_FAILED",
-    "CANCELLED",
-    "ON_HOLD",
-  ],
-  PAYMENT_RECEIVED: ["IN_PRODUCTION", "CANCELLED", "ON_HOLD"],
-  IN_PRODUCTION: ["QUALITY_CHECK", "PRINT_FAILED", "ON_HOLD"],
-  QUALITY_CHECK: ["PACKED", "IN_PRODUCTION"],
-  PRINT_FAILED: ["IN_PRODUCTION", "CANCELLED"],
-  PACKED: ["SHIPPED", "ON_HOLD"],
-  SHIPPED: ["OUT_FOR_DELIVERY", "DELIVERED"],
-  OUT_FOR_DELIVERY: ["DELIVERED"],
-  DELIVERED: ["RETURN_REQUESTED", "REFUNDED"],
-  RETURN_REQUESTED: ["RETURNED", "DELIVERED"],
-  RETURNED: ["REFUNDED"],
-  ON_HOLD: [
-    "CONFIRMED",
-    "PAYMENT_PENDING",
-    "PAYMENT_RECEIVED",
-    "IN_PRODUCTION",
-    "CANCELLED",
-  ],
-  CANCELLED: ["REFUNDED"],
-  REFUNDED: [],
-  PAYMENT_FAILED: ["PAYMENT_PENDING", "CANCELLED"],
-};
 
 function Section({ title, icon: Icon, children }: any) {
   return (
@@ -128,6 +97,11 @@ export default function OMSOrderDetailPage() {
   }, [fetchOrder]);
 
   const changeStatus = async (newStatus: string) => {
+    if (
+      ["CANCELLED", "RETURNED"].includes(newStatus) &&
+      !confirm("Mark this order as " + newStatus.toLowerCase() + "?")
+    )
+      return;
     setTransitionLoading(true);
     try {
       const res = await fetch(`/api/admin/oms/orders/${orderId}/status`, {
@@ -166,86 +140,89 @@ export default function OMSOrderDetailPage() {
 
   if (loading) {
     return (
-      <AdminShell>
+      <>
         <div className="flex items-center justify-center h-64">
           <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
         </div>
-      </AdminShell>
+      </>
     );
   }
 
   if (!order) {
     return (
-      <AdminShell>
+      <>
         <div className="text-center py-20 text-gray-500">Order not found.</div>
-      </AdminShell>
+      </>
     );
   }
 
   const cust = order.customers;
-  const allowedTransitions = TRANSITIONS[order.status] || [];
+  const tracked = order.oms_shipments?.find((s) => s.shiprocket_enabled);
+  const allowedTransitions = nextStatuses(order.status, !!tracked);
+  const stage = displayStage(order.status);
+  const milestones = [
+    ["CONFIRMED", "Confirmed"],
+    ["IN_PRODUCTION", "Production"],
+    ["PACKED", "Packed"],
+    ["SHIPPED", "Shipped"],
+    ["OUT_FOR_DELIVERY", "Out for delivery"],
+    ["DELIVERED", "Delivered"],
+  ];
+  const active = milestones.findIndex(([key]) => key === stage);
+  const money = (v: number) =>
+    v.toLocaleString("en-IN", { style: "currency", currency: "INR" });
+
   const itemsSubtotal = Number(order.subtotal) || 0;
   const grandTotal = Number(order.total_amount) || 0;
   const amountPaid = Number(order.amount_paid) || 0;
   const amountDue = Number(order.amount_due) || 0;
 
   return (
-    <AdminShell>
-      <div className="max-w-[1400px] mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex items-center gap-3">
-              <Link
-                href="/admin/custom-orders"
-                className="text-gray-400 hover:text-gray-700 transition-colors"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </Link>
-              <h1 className="text-2xl font-bold text-gray-900 font-mono tracking-tight">
-                {order.order_number}
-              </h1>
+    <>
+      <div className={styles.page}>
+        <Link href="/admin/custom-orders" className={styles.back}>
+          <ArrowLeft size={16} />
+          Custom Orders
+        </Link>
+        <header className={styles.hero}>
+          <div>
+            <div className={styles.eyebrow}>
+              Custom order ·{" "}
+              {new Date(order.order_date).toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })}
+            </div>
+            <h1>
+              {order.order_number}
               <button
+                aria-label="Copy order number"
                 onClick={() =>
                   navigator.clipboard.writeText(order.order_number)
                 }
-                className="text-gray-300 hover:text-gray-500 transition-colors"
               >
-                <Copy className="w-4 h-4" />
+                <Copy size={17} />
               </button>
+            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <OmsStatusBadge value={stage} type="order" />
+              <OmsStatusBadge value={order.payment_status} type="payment" />
+              {tracked && (
+                <span className="text-sm">
+                  Shiprocket · {tracked.tracking_status}
+                </span>
+              )}
             </div>
-            <OmsStatusBadges
-              status={order.status}
-              paymentStatus={order.payment_status}
-              fulfillmentStatus={order.fulfillment_status}
-            />
-            <p className="text-xs text-gray-400">
-              Order date:{" "}
-              {new Date(order.order_date).toLocaleDateString("en-IN", {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}
-              {" · "}
-              Created:{" "}
-              {new Date(order.created_at).toLocaleString("en-IN", {
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </p>
           </div>
-
-          {/* Action toolbar */}
-          <div className="flex flex-wrap gap-2 items-start shrink-0">
+          <div className={styles.actions}>
             {/* Status transition */}
             {allowedTransitions.length > 0 && (
               <div className="relative">
                 <button
                   onClick={() => setShowTransitions((v) => !v)}
                   disabled={transitionLoading}
-                  className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                  className={styles.update}
                 >
                   {transitionLoading ? (
                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -256,7 +233,7 @@ export default function OMSOrderDetailPage() {
                   )}
                 </button>
                 {showTransitions && (
-                  <div className="absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden z-50 min-w-[180px]">
+                  <div className="absolute left-0 text-gray-900 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden z-50 min-w-[180px]">
                     {allowedTransitions.map((s) => {
                       const cfg = ORDER_STATUS_CONFIG[s];
                       return (
@@ -277,23 +254,49 @@ export default function OMSOrderDetailPage() {
               </div>
             )}
 
-            <button
-              onClick={generatePaymentLink}
-              disabled={paymentLinkLoading}
-              className="px-3 py-2 bg-white border border-gray-200 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors"
-            >
-              💳 Payment Link
-            </button>
+            {amountDue > 0 && (
+              <button
+                onClick={generatePaymentLink}
+                disabled={paymentLinkLoading}
+                className="px-3 py-2 bg-white border border-gray-200 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors"
+              >
+                Payment link
+              </button>
+            )}
             <TestimonialLinkPanel
+              compact
               apiEndpoint={`/api/admin/oms/orders/${orderId}/testimonial-link`}
             />
           </div>
+        </header>
+        <div className={styles.summary}>
+          {active >= 0 && (
+            <ol className={styles.steps}>
+              {milestones.map(([key, title], index) => (
+                <li
+                  key={key}
+                  aria-current={active === index ? "step" : undefined}
+                  data-done={index <= active}
+                >
+                  {title}
+                </li>
+              ))}
+            </ol>
+          )}
+          <div className={styles.figures}>
+            <div>
+              Order total<strong>{money(grandTotal)}</strong>
+            </div>
+            <div>
+              Paid<strong>{money(amountPaid)}</strong>
+            </div>
+            <div>
+              Balance due<strong>{money(amountDue)}</strong>
+            </div>
+          </div>
         </div>
-
-        {/* Main grid */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          {/* Left column: main content */}
-          <div className="xl:col-span-2 space-y-6">
+        <div className={styles.grid}>
+          <div className="min-w-0 space-y-6">
             {/* Customer */}
             <Section title="Customer" icon={User}>
               <div className="bg-white border border-gray-200 rounded-xl p-4">
@@ -366,6 +369,15 @@ export default function OMSOrderDetailPage() {
                 </div>
               </div>
             </Section>
+
+            {/* Shipment */}
+
+            <ShipmentPanel
+              status={order.status}
+              orderId={orderId}
+              shipments={order.oms_shipments || []}
+              onUpdate={fetchOrder}
+            />
 
             {/* Line Items */}
             <Section title="Line Items" icon={Package}>
@@ -460,15 +472,6 @@ export default function OMSOrderDetailPage() {
               </div>
             </Section>
 
-            {/* Shipment */}
-            <Section title="Shipping" icon={Truck}>
-              <ShipmentPanel
-                orderId={orderId}
-                shipments={order.oms_shipments || []}
-                onUpdate={fetchOrder}
-              />
-            </Section>
-
             {/* Production */}
             <Section title="Production" icon={Printer}>
               <ProductionPanel
@@ -489,7 +492,7 @@ export default function OMSOrderDetailPage() {
           </div>
 
           {/* Right column: sidebar */}
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             {/* Pricing */}
             <Section title="Pricing" icon={CreditCard}>
               <PricingBreakdown
@@ -545,46 +548,48 @@ export default function OMSOrderDetailPage() {
             {/* Order Timeline */}
             <OrderTimeline logs={order.oms_audit_logs || []} />
 
-            {/* Lifecycle timestamps */}
-            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-              <div className="px-4 py-3 border-b border-gray-100 bg-gray-50">
-                <h3 className="text-sm font-semibold text-gray-700">
-                  Timestamps
-                </h3>
+            <details className={styles.dates}>
+              <summary>Order dates</summary>
+              <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+                <div className="px-4 py-3 border-b border-gray-100 bg-gray-50">
+                  <h3 className="text-sm font-semibold text-gray-700">
+                    Timestamps
+                  </h3>
+                </div>
+                <div className="px-4 py-3">
+                  {[
+                    ["Order Date", order.order_date],
+                    ["Created At", order.created_at],
+                    ["Confirmed", order.confirmed_at],
+                    ["Payment Received", order.payment_received_at],
+                    ["Production Started", order.production_started_at],
+                    ["Production Done", order.production_completed_at],
+                    ["Packed", order.packed_at],
+                    ["Shipped", order.shipped_at],
+                    ["Out for Delivery", order.out_for_delivery_at],
+                    ["Delivered", order.delivered_at],
+                    ["Cancelled", order.cancelled_at],
+                  ]
+                    .filter(([, v]) => !!v)
+                    .map(([l, v]) => (
+                      <InfoRow
+                        key={l as string}
+                        label={l as string}
+                        value={new Date(v as string).toLocaleString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      />
+                    ))}
+                </div>
               </div>
-              <div className="px-4 py-3">
-                {[
-                  ["Order Date", order.order_date],
-                  ["Created At", order.created_at],
-                  ["Confirmed", order.confirmed_at],
-                  ["Payment Received", order.payment_received_at],
-                  ["Production Started", order.production_started_at],
-                  ["Production Done", order.production_completed_at],
-                  ["Packed", order.packed_at],
-                  ["Shipped", order.shipped_at],
-                  ["Out for Delivery", order.out_for_delivery_at],
-                  ["Delivered", order.delivered_at],
-                  ["Cancelled", order.cancelled_at],
-                ]
-                  .filter(([, v]) => !!v)
-                  .map(([l, v]) => (
-                    <InfoRow
-                      key={l as string}
-                      label={l as string}
-                      value={new Date(v as string).toLocaleString("en-IN", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    />
-                  ))}
-              </div>
-            </div>
+            </details>
           </div>
         </div>
       </div>
-    </AdminShell>
+    </>
   );
 }
