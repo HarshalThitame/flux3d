@@ -22,6 +22,7 @@ const panel = styles.panel;
 export default function QuickOrder() {
   const router = useRouter();
   const [draft, setDraft] = useState<OrderPreview>();
+  const [reviewed, setReviewed] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [text, setText] = useState("");
   const [transcript, setTranscript] = useState("");
@@ -85,6 +86,7 @@ export default function QuickOrder() {
       const next: OrderPreview = body.draft;
       if (!next.items.length) next.items = [blank];
       setTranscript(body.transcript);
+      setReviewed(false);
       setDraft(next);
     } catch {
       setError("Could not generate preview. Check connection and file size.");
@@ -119,6 +121,7 @@ export default function QuickOrder() {
           discount: d.discount ?? 0,
           tax: d.tax ?? 0,
           internalNotes: [
+            d.recipient && "Delivery recipient: " + d.recipient,
             d.address && "Delivery address: " + d.address,
             d.notes,
             d.advance != null && "Unverified advance claim: ₹" + d.advance,
@@ -284,7 +287,8 @@ export default function QuickOrder() {
             className={styles.grid}
             onSubmit={(e) => {
               e.preventDefault();
-              if (total >= 0 && !busy) void save(draft);
+              if (total >= 0 && !busy && (!draft.warnings.length || reviewed))
+                void save(draft);
             }}
           >
             <fieldset className={panel} disabled={busy}>
@@ -302,7 +306,7 @@ export default function QuickOrder() {
                 </button>
               </div>
               {(text || transcript) && (
-                <details>
+                <details open={draft.warnings.length > 0}>
                   <summary>Check original text and transcript</summary>
                   <p className="whitespace-pre-wrap break-words">
                     {text} {transcript}
@@ -335,6 +339,11 @@ export default function QuickOrder() {
                 Check the number carefully. An exact phone match uses the
                 existing customer.
               </p>
+              {field(
+                "Delivery recipient · saved in internal notes",
+                draft.recipient,
+                (recipient) => setDraft({ ...draft, recipient }),
+              )}
               {field(
                 "Delivery address · saved in internal notes",
                 draft.address,
@@ -414,9 +423,47 @@ export default function QuickOrder() {
             </fieldset>
             <fieldset className={panel} disabled={busy}>
               <h2>Pricing</h2>
+              {draft.quotedSubtotal !== undefined && (
+                <div className="rounded-xl bg-amber-50 p-3">
+                  Quoted products ₹{draft.quotedSubtotal} · Total ₹
+                  {draft.quotedTotal}
+                  {draft.items.length === 1 &&
+                    draft.items[0].quantity === null && (
+                      <button
+                        type="button"
+                        className="mt-2 block underline"
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            items: [
+                              {
+                                ...draft.items[0],
+                                quantity: 1,
+                                price: draft.quotedSubtotal ?? null,
+                              },
+                            ],
+                          })
+                        }
+                      >
+                        Use ₹{draft.quotedSubtotal} for one item
+                      </button>
+                    )}
+                  {draft.items.every(
+                    (i) => i.price !== null && i.quantity !== null,
+                  ) &&
+                    total.toFixed(2) !== draft.quotedTotal?.toFixed(2) && (
+                      <p role="alert">
+                        Your total differs from the quote. Check the amounts.
+                      </p>
+                    )}
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
-                {number("Shipping ₹", draft.shipping, (shipping) =>
-                  setDraft({ ...draft, shipping }),
+                {number(
+                  "Shipping ₹",
+                  draft.shipping,
+                  (shipping) => setDraft({ ...draft, shipping }),
+                  draft.shippingNeedsReview,
                 )}
                 {number("Discount ₹", draft.discount, (discount) =>
                   setDraft({ ...draft, discount }),
@@ -441,7 +488,22 @@ export default function QuickOrder() {
                 Blank charges count as zero. Advance is saved as a note only.
                 Verify payment separately.
               </p>
-              <button disabled={busy || total < 0} className={primary}>
+              {draft.warnings.length > 0 && (
+                <label className="text-sm">
+                  <input
+                    type="checkbox"
+                    checked={reviewed}
+                    onChange={(e) => setReviewed(e.target.checked)}
+                  />{" "}
+                  I checked the warnings against the original order.
+                </label>
+              )}
+              <button
+                disabled={
+                  busy || total < 0 || (!!draft.warnings.length && !reviewed)
+                }
+                className={primary}
+              >
                 {busy ? "Saving…" : "Confirm & save unpaid draft"}
               </button>
             </fieldset>

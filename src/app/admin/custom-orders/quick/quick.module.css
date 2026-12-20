@@ -115,7 +115,7 @@
   min-width: 0;
   font-weight: 600;
 }
-.panel input:not([type="file"]),
+.panel input:not([type="file"], [type="checkbox"]),
 .panel textarea {
   display: block;
   background: white;
