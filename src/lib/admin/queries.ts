@@ -1,3 +1,4 @@
+import { readOrderBoard } from "./read-order-board";
 import { createAdminSupabaseClient } from "@/lib/admin/server";
 import { logAdminAction } from "@/lib/admin/auditLog";
 import type { PostgrestFilterBuilder } from "@supabase/postgrest-js";
@@ -955,169 +956,63 @@ export type AdminOrdersFilter = {
   dateTo?: string;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function applyOrderFilters<
-  T extends PostgrestFilterBuilder<any, any, any, any>,
->(query: T, filter: AdminOrdersFilter): T {
-  const {
-    query: searchQuery,
-    status,
-    paymentStatus,
-    material,
-    postProcessing,
-    dateFrom,
-    dateTo,
-  } = filter;
-
-  if (filter.customer === "guest") query = query.is("user_id", null) as T;
-  if (filter.customer === "registered")
-    query = query.not("user_id", "is", null) as T;
-  if (searchQuery) {
-    query = query.or(
-      `order_number.ilike.%${searchQuery}%,full_name.ilike.%${searchQuery}%,phone.ilike.%${searchQuery}%,material.ilike.%${searchQuery}%`,
-    ) as T;
-  }
-
-  if (status && status !== "all") {
-    query = query.eq("status", status) as T;
-  }
-
-  if (paymentStatus && paymentStatus !== "all") {
-    query = query.eq("payment_status", paymentStatus) as T;
-  }
-
-  if (material && material !== "all") {
-    query = query.eq("material", material) as T;
-  }
-
-  if (postProcessing && postProcessing !== "all") {
-    query = query.eq("post_processing_level", postProcessing) as T;
-  }
-
-  if (dateFrom) {
-    const fromDate = new Date(`${dateFrom}T00:00:00.000Z`).toISOString();
-    query = query.gte("created_at", fromDate) as T;
-  }
-
-  if (dateTo) {
-    const toDate = new Date(`${dateTo}T23:59:59.999Z`).toISOString();
-    query = query.lte("created_at", toDate) as T;
-  }
-
-  return query;
-}
-
 export async function getAdminOrdersData(
   page = 1,
   limit = 100,
   filter: AdminOrdersFilter = {},
+  ids?: string[],
 ) {
-  const supabase = createAdminSupabaseClient();
-  const from = (page - 1) * limit;
-  const to = from + limit - 1;
-
-  const { data, error, count } = await applyOrderFilters(
-    supabase
-      .from("orders")
-      .select(ADMIN_ORDER_SELECT, { count: "exact", head: false }),
-    filter,
-  )
-    .order("created_at", { ascending: false })
-    .range(from, to);
-
-  if (error) throw new Error(error.message);
-  return {
-    orders: groupAdminOrders((data ?? []) as OrderRow[]),
-    total: count ?? 0,
-  };
-}
-
-export type AdminOrdersStats = {
-  totalOrders: number;
-  revenue: number;
-  pending: number;
-  printing: number;
-  confirmed: number;
-  shipped: number;
-  delivered: number;
-  cancelled: number;
-};
-
-export async function getAdminOrdersStats(
-  filter: AdminOrdersFilter = {},
-): Promise<AdminOrdersStats> {
-  const supabase = createAdminSupabaseClient();
-
-  const selectFields = [
-    "id",
-    "group_id",
-    "order_number",
-    "status",
-    "grand_total",
-    "final_price",
-    "total_price",
-    "payment_status",
-    "payment_refund_amount_paise",
-    "delivery_charge",
-  ].join(", ");
-
-  const { data, error } = await applyOrderFilters(
-    supabase.from("orders").select(selectFields),
-    filter,
+  const board = await readOrderBoard(
+    { ...filter, source: "quote" },
+    page,
+    limit,
+    ids,
   );
-
-  if (error) throw new Error(error.message);
-
-  const rows = (data ?? []) as unknown as Array<{
-    id: string;
-    group_id: string | null;
-    order_number: string | null;
-    status: string;
-    grand_total: number | string | null;
-    final_price?: number | string | null;
-    total_price?: number | string | null;
-    payment_status?: string | null;
-    payment_refund_amount_paise?: number | null;
-    delivery_charge?: number | string | null;
-  }>;
-
-  const grouped = groupAdminOrders(rows as OrderRow[]);
-
-  const stats: AdminOrdersStats = {
-    totalOrders: grouped.length,
-    revenue: 0,
-    pending: 0,
-    printing: 0,
-    confirmed: 0,
-    shipped: 0,
-    delivered: 0,
-    cancelled: 0,
-  };
-
-  for (const order of grouped) {
-    if (order.status === "cancelled") {
-      stats.cancelled++;
-      continue;
-    }
-
-    const paymentState = order.paymentStatus ?? "";
-    if (!PAID_PAYMENT_STATES.includes(paymentState)) {
-      continue;
-    }
-
-    if (order.status === "pending") stats.pending++;
-    else if (order.status === "printing") stats.printing++;
-    else if (order.status === "confirmed") stats.confirmed++;
-    else if (order.status === "shipped") stats.shipped++;
-    else if (order.status === "delivered" || order.status === "completed")
-      stats.delivered++;
-
-    const refundedAmount = Number(order.paymentRefundAmountPaise ?? 0) / 100;
-    stats.revenue += order.grandTotal - refundedAmount;
+  const lineIds = board.rows.flatMap((row) => row.line_ids ?? []);
+  const rows: OrderRow[] = [];
+  const db = createAdminSupabaseClient();
+  for (let i = 0; i < lineIds.length; i += 100) {
+    const { data, error } = await db
+      .from("orders")
+      .select(ADMIN_ORDER_SELECT)
+      .in("id", lineIds.slice(i, i + 100));
+    if (error) throw new Error(error.message);
+    rows.push(...((data ?? []) as OrderRow[]));
   }
-
-  return stats;
+  const byId = new Map(rows.map((row) => [String(row.id), row]));
+  if (byId.size !== lineIds.length)
+    throw new Error("Orders changed. Refresh and try again.");
+  const groups = new Map(
+    groupAdminOrders(lineIds.map((id) => byId.get(id)!)).map((o) => [
+      o.groupId,
+      o,
+    ]),
+  );
+  return {
+    orders: board.rows.map((r) => groups.get(r.id)!),
+    total: board.total,
+  };
 }
+
+export async function getAdminOrdersStats(filter: AdminOrdersFilter = {}) {
+  const { counts, total, revenue } = await readOrderBoard(
+    { ...filter, source: "quote" },
+    1,
+    1,
+  );
+  const n = (key: string) => counts?.[key] ?? 0;
+  return {
+    totalOrders: total,
+    revenue,
+    pending: n("review"),
+    confirmed: n("confirmed"),
+    printing: n("printing"),
+    shipped: n("shipped"),
+    delivered: n("done"),
+    cancelled: n("cancelled"),
+  };
+}
+export type AdminOrdersStats = Awaited<ReturnType<typeof getAdminOrdersStats>>;
 
 export async function updateAdminOrderStatus(
   groupId: string,
@@ -1517,8 +1412,8 @@ type CustomerListRow = {
   first_order_date: string | null;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function applyCustomerFilters<
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   T extends PostgrestFilterBuilder<any, any, any, any>,
 >(query: T, filter: AdminCustomersFilter): T {
   const { query: searchQuery, status, signupMethod, dateFrom, dateTo } = filter;

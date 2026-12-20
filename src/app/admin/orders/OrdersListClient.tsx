@@ -1,1898 +1,931 @@
 "use client";
-
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type Dispatch,
-  type ReactNode,
-  type SetStateAction,
-} from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
-  Ban,
-  Boxes,
-  Check,
-  ChevronDown,
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   Download,
-  Eye,
-  IndianRupee,
-  LoaderCircle,
-  PackageOpen,
-  PencilLine,
+  ListFilter,
   Plus,
-  Printer,
+  RefreshCw,
   Search,
-  Truck,
-  X,
+  PackageOpen,
+  Printer,
+  Clock3,
+  Wallet,
+  ChartColumn,
+  TriangleAlert,
+  Bookmark,
 } from "lucide-react";
-import AdminToast, {
-  type AdminToastState,
-} from "@/components/admin/AdminToast";
-import type { AdminOrder } from "@/lib/admin/types";
-import type { AdminOrdersFilter, AdminOrdersStats } from "@/lib/admin/queries";
 import {
-  getAllowedOrderStatusTransitions,
-  getOrderStatusTransitionError,
-  isSequentialOrderStatusTransition,
-  type OrderStatus,
-} from "@/lib/orders";
-import { logSearch } from "@/lib/tracking/searchLogger";
-import { useOrdersRealtime } from "./useOrdersRealtime";
+  boardFilter,
+  istRange,
+  orderPath,
+  queues,
+  sorts,
+  sources,
+  type Board,
+  type BoardFilter,
+  type BoardRow,
+} from "@/lib/admin/order-board";
+import OrderPanel, {
+  allowed,
+  control,
+  human,
+  primary,
+  type Update,
+} from "./OrderPanel";
 import {
-  ADMIN_ORDER_STATUSES,
-  POST_PROCESSING_LEVELS,
-  STATUS_LABELS,
-  ageRowLeftBorderClass,
-  ageSlaClass,
-  ageSlaLevel,
-  colorToCss,
-  discountPercent,
-  formatAge,
   formatDate,
+  formatDateTime,
   formatMoney,
   formatNumber,
-  formatTime,
+  POST_PROCESSING_LEVELS,
   postProcessingLabel,
-  safeText,
-  statusAgeMs,
-  statusPillClass,
 } from "./order-ui";
+import { useOrdersRealtime } from "./useOrdersRealtime";
+import AdminOrdersLoading from "./loading";
 
-const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
-const DEFAULT_PAGE_SIZE = 25;
-const SERVER_PAGE_SIZE = 100;
-
-type Props = {
-  initialOrders: AdminOrder[];
-  initialTotal: number;
-  initialQuery?: string;
-  initialFilter?: AdminOrdersFilter;
-  serverStats: AdminOrdersStats;
-};
-
-export default function OrdersListClient({
-  initialOrders,
-  initialTotal,
-  initialQuery = "",
-  initialFilter = {},
-  serverStats,
-}: Props) {
-  const router = useRouter();
-  const [allOrders, setAllOrders] = useState(initialOrders);
-  const [search, setSearch] = useState(initialQuery);
-  const [statusFilter, setStatusFilter] = useState<"all" | OrderStatus>(
-    initialFilter.status ? (initialFilter.status as OrderStatus) : "all",
+const api = "/api/admin/orders";
+const savedKey = "flux3d.order-view.v1";
+const key = (r: BoardRow) => r.kind + "/" + r.id;
+const clean = (v: Record<string, string | undefined>) =>
+  new URLSearchParams(
+    Object.entries(v).filter((p): p is [string, string] => Boolean(p[1])),
   );
-  const [paymentStatusFilter, setPaymentStatusFilter] = useState(
-    initialFilter.paymentStatus ?? "all",
+const options = (values: Record<string, string>) =>
+  Object.entries(values).map(([k, v]) => (
+    <option key={k} value={k}>
+      {v}
+    </option>
+  ));
+const statusList = [
+  "pending_review",
+  "pending",
+  "draft",
+  "placed",
+  "confirmed",
+  "printing",
+  "in_production",
+  "processing",
+  "packing",
+  "packed",
+  "shipped",
+  "delivering",
+  "out_for_delivery",
+  "delivered",
+  "completed",
+  "cancelled",
+  "returned",
+  "refunded",
+];
+const paymentList = [
+  "pending",
+  "created",
+  "unpaid",
+  "authorized",
+  "paid",
+  "captured",
+  "partially_paid",
+  "failed",
+  "cancelled",
+  "partially_refunded",
+  "refunded",
+  "disputed",
+];
+async function failure(res: Response) {
+  const message = (await res.json().catch(() => null))?.error;
+  return new Error(
+    res.status === 401
+      ? "Session expired. Sign in again."
+      : res.status === 429
+        ? "Too many requests. Retry in a minute."
+        : message || "Request failed. Please retry.",
   );
-  const [customerFilter, setCustomerFilter] = useState(
-    initialFilter.customer ?? "all",
-  );
-  const [materialFilter, setMaterialFilter] = useState(
-    initialFilter.material ?? "all",
-  );
-  const [postProcessingFilter, setPostProcessingFilter] = useState(
-    initialFilter.postProcessing ?? "all",
-  );
-  const [dateFrom, setDateFrom] = useState(initialFilter.dateFrom ?? "");
-  const [dateTo, setDateTo] = useState(initialFilter.dateTo ?? "");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [totalCount, setTotalCount] = useState(initialTotal);
-  const [fetchingPage, setFetchingPage] = useState(false);
-  const [fetchingStats, setFetchingStats] = useState(false);
-  const [stats, setStats] = useState<AdminOrdersStats>(serverStats);
-  const [updatingGroupId, setUpdatingGroupId] = useState<string | null>(null);
-  const [sortColumn, setSortColumn] = useState<string>("createdAt");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [bulkUpdating, setBulkUpdating] = useState(false);
-  const [toast, setToast] = useState<AdminToastState>(null);
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
-  const [exportMode, setExportMode] = useState<"filtered" | "selected">(
-    "filtered",
-  );
-  const [exportingFormat, setExportingFormat] = useState<
-    "csv" | "xlsx" | "pdf" | null
-  >(null);
-  const [nowTick, setNowTick] = useState(() => Date.now());
-  const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
-  const [notesDraft, setNotesDraft] = useState("");
-  const loadedServerPage = useRef(1);
-  const toastTimer = useRef<number | null>(null);
-
+}
+function SearchBox({
+  initial,
+  commit,
+}: {
+  initial: string;
+  commit: (value: string) => void;
+}) {
+  const [value, set] = useState(initial);
+  const [previous, setPrevious] = useState(initial);
+  if (previous !== initial) {
+    setPrevious(initial);
+    set(initial);
+  }
   useEffect(() => {
-    const interval = window.setInterval(() => setNowTick(Date.now()), 60000);
-    return () => window.clearInterval(interval);
-  }, []);
-
-  function showToast(nextToast: NonNullable<AdminToastState>) {
-    setToast(nextToast);
-    if (toastTimer.current !== null) {
-      window.clearTimeout(toastTimer.current);
-    }
-    toastTimer.current = window.setTimeout(() => setToast(null), 2600);
-  }
-
-  const materialOptions = useMemo(() => {
-    return Array.from(
-      new Set(
-        allOrders
-          .flatMap((order) => order.items.map((item) => item.material))
-          .filter(Boolean),
-      ),
-    ).sort((left, right) => left.localeCompare(right));
-  }, [allOrders]);
-
-  function toggleSort(column: string) {
-    if (sortColumn === column) {
-      setSortDirection((current) => (current === "asc" ? "desc" : "asc"));
-    } else {
-      setSortColumn(column);
-      setSortDirection("asc");
-    }
-  }
-
-  function sortOrders(list: AdminOrder[]) {
-    const sorted = [...list];
-    sorted.sort((a, b) => {
-      let comparison = 0;
-      switch (sortColumn) {
-        case "orderNumber":
-          comparison = a.orderNumber.localeCompare(b.orderNumber);
-          break;
-        case "fullName":
-          comparison = a.fullName.localeCompare(b.fullName);
-          break;
-        case "grandTotal":
-          comparison = a.grandTotal - b.grandTotal;
-          break;
-        case "status":
-          comparison = a.status.localeCompare(b.status);
-          break;
-        case "createdAt":
-          comparison =
-            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-          break;
-        default:
-          comparison = 0;
+    if (value.trim() === initial) return;
+    const timer = setTimeout(() => commit(value.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [value, initial, commit]);
+  return (
+    <label className="relative min-w-0 flex-1">
+      <Search className="absolute left-3 top-3 text-slate-400" size={16} />
+      <input
+        type="search"
+        maxLength={150}
+        className={control + " h-10 w-full pl-9"}
+        value={value}
+        onChange={(e) => set(e.target.value)}
+        placeholder="Search orders"
+        aria-label="Search orders"
+      />
+    </label>
+  );
+}
+export default function OrdersListClient() {
+  const params = useSearchParams() ?? new URLSearchParams();
+  const query = params.toString();
+  const current = Object.fromEntries(params);
+  const page = Math.max(1, Math.floor(Number(params.get("page")) || 1));
+  const limit =
+    [25, 50, 100].find((n) => String(n) === params.get("limit")) ?? 25;
+  const [result, setResult] = useState<{ query: string; data: Board }>();
+  const board = result?.query === query ? result.data : undefined;
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [revision, refresh] = useState(0);
+  const [panel, setPanel] = useState<BoardRow>();
+  const [selected, select] = useState<string[]>([]);
+  const [filters, showFilters] = useState(false);
+  const [format, setFormat] = useState("xlsx");
+  const timer = useRef<number | undefined>(undefined);
+  const { status } = useOrdersRealtime(() => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => refresh((n) => n + 1), 700);
+  });
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    const controller = new AbortController();
+    const search = new URLSearchParams(query);
+    search.set("board", "1");
+    search.set("page", String(page));
+    search.set("limit", String(limit));
+    async function read() {
+      setLoading(true);
+      setError("");
+      try {
+        const res = await fetch(api + "?" + search, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (!res.ok) throw await failure(res);
+        const data: Board = await res.json();
+        if (controller.signal.aborted) return;
+        const last = Math.max(1, Math.ceil(data.total / limit));
+        if (page > last) {
+          search.delete("board");
+          search.set("page", String(last));
+          window.history.replaceState(null, "", "?" + search);
+          return;
+        }
+        setResult({ query, data });
+        select((ids) =>
+          ids.filter((id) => data.rows.some((r) => key(r) === id)),
+        );
+      } catch (e) {
+        if (!controller.signal.aborted)
+          setError((e as Error).message || "Could not refresh orders.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
-      return sortDirection === "asc" ? comparison : -comparison;
-    });
-    return sorted;
-  }
-
-  const filteredOrders = useMemo(() => {
-    return sortOrders(allOrders);
-  }, [allOrders, sortColumn, sortDirection]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const paginatedOrders = filteredOrders.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
-  );
-  const hasFilters = Boolean(
-    customerFilter !== "all" ||
-    search ||
-    dateFrom ||
-    dateTo ||
-    statusFilter !== "all" ||
-    paymentStatusFilter !== "all" ||
-    materialFilter !== "all" ||
-    postProcessingFilter !== "all",
-  );
-
-  const currentFilter: AdminOrdersFilter = {
-    query: search.trim() || undefined,
-    status: statusFilter !== "all" ? statusFilter : undefined,
-    paymentStatus:
-      paymentStatusFilter !== "all" ? paymentStatusFilter : undefined,
-    customer: customerFilter === "all" ? undefined : customerFilter,
-    material: materialFilter !== "all" ? materialFilter : undefined,
-    postProcessing:
-      postProcessingFilter !== "all" ? postProcessingFilter : undefined,
-    dateFrom: dateFrom || undefined,
-    dateTo: dateTo || undefined,
-  };
-
-  const buildServerParams = useCallback(
-    (targetPage: number) => {
-      const params = new URLSearchParams();
-      params.set("page", String(targetPage));
-      params.set("limit", String(SERVER_PAGE_SIZE));
-      if (currentFilter.query) params.set("query", currentFilter.query);
-      if (currentFilter.status) params.set("status", currentFilter.status);
-      if (currentFilter.paymentStatus)
-        params.set("paymentStatus", currentFilter.paymentStatus);
-      if (currentFilter.customer)
-        params.set("customer", currentFilter.customer);
-      if (currentFilter.material)
-        params.set("material", currentFilter.material);
-      if (currentFilter.postProcessing)
-        params.set("postProcessing", currentFilter.postProcessing);
-      if (currentFilter.dateFrom)
-        params.set("dateFrom", currentFilter.dateFrom);
-      if (currentFilter.dateTo) params.set("dateTo", currentFilter.dateTo);
-      return params;
-    },
-    [
-      currentFilter.customer,
-      currentFilter.query,
-      currentFilter.status,
-      currentFilter.paymentStatus,
-      currentFilter.material,
-      currentFilter.postProcessing,
-      currentFilter.dateFrom,
-      currentFilter.dateTo,
-    ],
-  );
-
-  const currentFilterSignature = `${customerFilter}|${currentFilter.query ?? ""}|${currentFilter.status ?? ""}|${currentFilter.paymentStatus ?? ""}|${currentFilter.material ?? ""}|${currentFilter.postProcessing ?? ""}|${currentFilter.dateFrom ?? ""}|${currentFilter.dateTo ?? ""}`;
-
-  async function refreshStats() {
-    const params = buildServerParams(1);
-    params.set("stats", "true");
-    try {
-      const res = await fetch(`/api/admin/orders?${params.toString()}`);
-      if (!res.ok) throw new Error(`Stats fetch failed (${res.status})`);
-      const data = (await res.json()) as AdminOrdersStats;
-      setStats(data);
-    } catch (err) {
-      console.error("[OrdersList] Failed to refresh stats:", err);
     }
-  }
-
-  async function refreshOrders({
-    keepSelection = false,
-  }: { keepSelection?: boolean } = {}) {
-    const params = buildServerParams(1);
-    params.set("limit", String(SERVER_PAGE_SIZE));
-    try {
-      const res = await fetch(`/api/admin/orders?${params.toString()}`);
-      if (!res.ok) return;
-      const data = (await res.json()) as {
-        orders: AdminOrder[];
-        total: number;
-      };
-      setAllOrders((current) => {
-        if (!keepSelection) return data.orders;
-        const fresh = new Map(current.map((order) => [order.groupId, order]));
-        for (const order of data.orders) fresh.set(order.groupId, order);
-        return Array.from(fresh.values());
-      });
-      setTotalCount(data.total ?? 0);
-    } catch (err) {
-      console.error("[OrdersList] Failed to refresh orders:", err);
-    }
-  }
-
-  const realtimeRefreshTimer = useRef<number | null>(null);
-
-  function handleRealtimeOrderChange() {
-    if (realtimeRefreshTimer.current !== null) {
-      window.clearTimeout(realtimeRefreshTimer.current);
-    }
-    realtimeRefreshTimer.current = window.setTimeout(() => {
-      void refreshOrders({ keepSelection: true });
-      void refreshStats();
-    }, 1000);
-  }
-
-  const { status: realtimeStatus } = useOrdersRealtime(
-    handleRealtimeOrderChange,
-  );
-
-  useEffect(() => {
+    const start = setTimeout(read, 0);
     return () => {
-      if (realtimeRefreshTimer.current !== null) {
-        window.clearTimeout(realtimeRefreshTimer.current);
-      }
+      clearTimeout(start);
+      controller.abort();
     };
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const params = buildServerParams(1);
-    params.set("stats", "true");
-    Promise.resolve()
-      .then(() => {
-        setFetchingStats(true);
-        return fetch(`/api/admin/orders?${params.toString()}`, {
-          signal: controller.signal,
-        });
-      })
-      .then((res) => res.json())
-      .then((data: AdminOrdersStats) => {
-        if (!controller.signal.aborted) {
-          setStats(data);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setFetchingStats(false);
-        }
-      });
-    return () => controller.abort();
-  }, [buildServerParams, currentFilterSignature]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const params = buildServerParams(1);
-    params.set("limit", String(SERVER_PAGE_SIZE));
-    Promise.resolve()
-      .then(() => {
-        setFetchingPage(true);
-        setAllOrders([]);
-        setSelectedIds(new Set());
-        loadedServerPage.current = 1;
-        return fetch(`/api/admin/orders?${params.toString()}`, {
-          signal: controller.signal,
-        });
-      })
-      .then((res) => res.json())
-      .then((data: { orders: AdminOrder[]; total: number }) => {
-        if (!controller.signal.aborted && data.orders) {
-          setAllOrders(data.orders);
-          setTotalCount(data.total ?? 0);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setFetchingPage(false);
-        }
-      });
-    return () => controller.abort();
-  }, [buildServerParams, currentFilterSignature]);
-
-  useEffect(() => {
-    const serverPagesPerClientPage = SERVER_PAGE_SIZE / pageSize;
-    const requiredServerPage = Math.ceil(page / serverPagesPerClientPage);
-
-    if (requiredServerPage > loadedServerPage.current) {
-      const controller = new AbortController();
-      const params = buildServerParams(requiredServerPage);
-      params.set("limit", String(SERVER_PAGE_SIZE));
-      Promise.resolve()
-        .then(() => {
-          setFetchingPage(true);
-          return fetch(`/api/admin/orders?${params.toString()}`, {
-            signal: controller.signal,
-          });
-        })
-        .then((res) => res.json())
-        .then((data: { orders: AdminOrder[]; total: number }) => {
-          if (!controller.signal.aborted && data.orders) {
-            const newOrders = data.orders;
-            setAllOrders((current) => [
-              ...current,
-              ...newOrders.filter(
-                (o) => !current.some((e) => e.groupId === o.groupId),
-              ),
-            ]);
-            setTotalCount(data.total ?? 0);
-          }
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (!controller.signal.aborted) {
-            setFetchingPage(false);
-            loadedServerPage.current = requiredServerPage;
-          }
-        });
-      return () => controller.abort();
-    }
-    return undefined;
-  }, [page, pageSize, buildServerParams]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (search.trim()) {
-      params.set("query", search.trim());
-    } else {
-      params.delete("query");
-    }
-    if (statusFilter !== "all") {
-      params.set("status", statusFilter);
-    } else {
-      params.delete("status");
-    }
-    if (paymentStatusFilter !== "all") {
-      params.set("paymentStatus", paymentStatusFilter);
-    } else {
-      params.delete("paymentStatus");
-    }
-    if (materialFilter !== "all") {
-      params.set("material", materialFilter);
-    } else {
-      params.delete("material");
-    }
-    if (postProcessingFilter !== "all") {
-      params.set("postProcessing", postProcessingFilter);
-    } else {
-      params.delete("postProcessing");
-    }
-    if (dateFrom) params.set("dateFrom", dateFrom);
-    else params.delete("dateFrom");
-    if (dateTo) params.set("dateTo", dateTo);
-    else params.delete("dateTo");
-
-    const newUrl = `${window.location.pathname}?${params.toString()}`;
-    window.history.replaceState(null, "", newUrl);
-  }, [
-    search,
-    statusFilter,
-    paymentStatusFilter,
-    materialFilter,
-    postProcessingFilter,
-    dateFrom,
-    dateTo,
-  ]);
-
-  useEffect(() => {
-    if (!hasFilters) return;
-
-    const timeout = window.setTimeout(() => {
-      void logSearch(
-        null,
-        search.trim() || null,
-        {
-          area: "admin_orders",
-          statusFilter,
-          paymentStatusFilter,
-          materialFilter,
-          postProcessingFilter,
-          dateFrom,
-          dateTo,
-        },
-        filteredOrders.length,
-      ).catch(() => {});
-    }, 500);
-
-    return () => window.clearTimeout(timeout);
-  }, [
-    dateFrom,
-    dateTo,
-    filteredOrders.length,
-    hasFilters,
-    materialFilter,
-    paymentStatusFilter,
-    postProcessingFilter,
-    search,
-    statusFilter,
-  ]);
-
-  const someSelected = selectedIds.size > 0;
-  const allVisibleSelected =
-    paginatedOrders.length > 0 &&
-    paginatedOrders.every((order) => selectedIds.has(order.groupId));
-  const visibleIds = paginatedOrders.map((order) => order.groupId);
-
-  function toggleSelect(groupId: string) {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (next.has(groupId)) {
-        next.delete(groupId);
-      } else {
-        next.add(groupId);
-      }
-      return next;
+  }, [query, revision, page, limit]);
+  function change(patch: Record<string, string | undefined>, reset = false) {
+    const next = clean({
+      ...(reset ? {} : current),
+      page: undefined,
+      ...patch,
     });
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + (next.size ? "?" + next : ""),
+    );
+    select([]);
+    setNotice("");
   }
-
-  function toggleSelectAll() {
-    if (allVisibleSelected) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(visibleIds));
-    }
-  }
-
-  async function applyBulkStatus(status: OrderStatus) {
-    if (selectedIds.size === 0) return;
-    setBulkUpdating(true);
+  const rows = board?.rows ?? [];
+  const chosen = rows.filter((r) => selected.includes(key(r)));
+  const allChecked = rows.length > 0 && chosen.length === rows.length;
+  const update: Update = async (payload) => {
+    setBusy(true);
+    setNotice("");
     try {
-      const response = await fetch("/api/admin/orders", {
+      const res = await fetch(api, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          batch: true,
-          status,
-          groupIds: Array.from(selectedIds),
-        }),
+        body: JSON.stringify(payload),
       });
-      if (response.ok) {
-        const json = (await response.json()) as {
-          result: {
-            updates: Array<{
-              groupId: string;
-              orderNumber: string;
-              updated: boolean;
-            }>;
-            updatedCount: number;
-            failedCount: number;
-          };
-        };
-        const updatedIds = new Set(
-          json.result.updates.filter((u) => u.updated).map((u) => u.groupId),
-        );
-        setAllOrders((current) =>
-          current.map((order) =>
-            updatedIds.has(order.groupId)
-              ? {
-                  ...order,
-                  status,
-                  items: order.items.map((item) => ({ ...item, status })),
-                }
-              : order,
-          ),
-        );
-        setSelectedIds(new Set());
-        void refreshStats();
-        if (json.result.failedCount === 0) {
-          showToast({
-            type: "success",
-            message: `${json.result.updatedCount} order${json.result.updatedCount === 1 ? "" : "s"} marked ${STATUS_LABELS[status].toLowerCase()}.`,
-          });
-        } else {
-          showToast({
-            type: "error",
-            message: `${json.result.updatedCount} updated, ${json.result.failedCount} failed.`,
-          });
-        }
-      } else {
-        showToast({ type: "error", message: "Bulk update failed." });
-      }
-    } catch {
-      showToast({ type: "error", message: "Bulk update failed." });
+      if (!res.ok) throw await failure(res);
+      const { result } = await res.json();
+      setNotice(
+        result
+          ? result.updatedCount +
+              " updated · " +
+              result.failedCount +
+              " failed. " +
+              result.updates
+                .filter((u: { updated: boolean }) => !u.updated)
+                .map(
+                  (u: { groupId: string; error: string }) =>
+                    (chosen.find((c) => c.id === u.groupId)?.number ??
+                      u.groupId) +
+                    " — " +
+                    u.error,
+                )
+                .join(" ")
+          : "Changes saved.",
+      );
+      select([]);
+      refresh((n) => n + 1);
     } finally {
-      setBulkUpdating(false);
+      setBusy(false);
     }
-  }
-
-  function clearFilters() {
-    setSearch("");
-    setStatusFilter("all");
-    setPaymentStatusFilter("all");
-    setCustomerFilter("all");
-    setMaterialFilter("all");
-    setPostProcessingFilter("all");
-    setDateFrom("");
-    setDateTo("");
-    setPage(1);
-    loadedServerPage.current = 1;
-  }
-
-  function changePageSize(nextSize: number) {
-    setPageSize(nextSize);
-    setPage(1);
-    loadedServerPage.current = 1;
-  }
-
-  async function exportToServer(
-    format: "csv" | "xlsx" | "pdf",
-    mode: "filtered" | "selected",
-  ) {
-    const groupIds = mode === "selected" ? Array.from(selectedIds) : undefined;
-    if (mode === "selected" && groupIds && groupIds.length === 0) return;
-    setExportingFormat(format);
+  };
+  async function download() {
+    setBusy(true);
+    setNotice("");
     try {
-      const response = await fetch("/api/admin/orders/export", {
+      const res = await fetch(api + "/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           format,
-          groupIds,
-          filter: mode === "filtered" ? currentFilter : undefined,
+          filter: { source: "all", ...current },
+          groupIds: chosen.length ? chosen.map((r) => r.id) : undefined,
         }),
       });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        throw new Error(body.error ?? "Export failed.");
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
+      if (!res.ok) throw await failure(res);
       const link = document.createElement("a");
-      link.href = url;
-      link.download = `flux3d-orders-${new Date().toISOString().slice(0, 10)}.${format}`;
+      link.href = URL.createObjectURL(await res.blob());
+      link.download = "flux3d-orders-" + istRange(1).dateTo + "." + format;
       link.click();
-      URL.revokeObjectURL(url);
-      showToast({
-        type: "success",
-        message: `Exported ${format.toUpperCase()} (${mode === "selected" ? "selected" : "filtered"}).`,
-      });
-    } catch (error) {
-      showToast({
-        type: "error",
-        message: error instanceof Error ? error.message : "Export failed.",
-      });
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch (e) {
+      setNotice((e as Error).message);
     } finally {
-      setExportingFormat(null);
+      setBusy(false);
     }
   }
-
-  async function updateOrderStatus(order: AdminOrder, status: OrderStatus) {
-    if (status === order.status) return;
-    if (!isSequentialOrderStatusTransition(order.status, status)) {
-      showToast({
-        type: "error",
-        message: getOrderStatusTransitionError(order.status, status),
-      });
-      return;
-    }
-
-    const previousOrders = allOrders;
-    setUpdatingGroupId(order.groupId);
-    setAllOrders((current) =>
-      current.map((item) =>
-        item.groupId === order.groupId
-          ? {
-              ...item,
-              status,
-              items: item.items.map((orderItem) => ({ ...orderItem, status })),
-            }
-          : item,
-      ),
-    );
-
+  function saveView(load: boolean) {
     try {
-      const response = await fetch("/api/admin/orders", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ groupId: order.groupId, status }),
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        throw new Error(body.error ?? "Failed to update status.");
+      if (load) {
+        const raw = localStorage.getItem(savedKey);
+        if (!raw) {
+          setNotice("Save a view first.");
+          return;
+        }
+        change(boardFilter.parse(JSON.parse(raw)), true);
+      } else {
+        const f: BoardFilter = boardFilter.parse(current);
+        delete f.query;
+        localStorage.setItem(savedKey, JSON.stringify(f));
+        setNotice("Filters saved on this device. Search text is excluded.");
       }
-      const json = (await response.json()) as { order: AdminOrder };
-      setAllOrders((current) =>
-        current.map((item) =>
-          item.groupId === order.groupId ? json.order : item,
-        ),
+    } catch {
+      setNotice(
+        "Unable to access saved filters. Check dates and browser storage.",
       );
-      void refreshStats();
-      showToast({
-        type: "success",
-        message: `${json.order.orderNumber} marked ${STATUS_LABELS[status].toLowerCase()}.`,
-      });
-    } catch (error) {
-      setAllOrders(previousOrders);
-      showToast({
-        type: "error",
-        message:
-          error instanceof Error ? error.message : "Failed to update status.",
-      });
-    } finally {
-      setUpdatingGroupId(null);
     }
   }
-
-  function startEditingNotes(order: AdminOrder) {
-    setNotesDraft(order.notes ?? "");
-    setEditingNotesId(order.groupId);
-  }
-
-  function cancelEditingNotes() {
-    setEditingNotesId(null);
-    setNotesDraft("");
-  }
-
-  async function saveNotes(order: AdminOrder) {
-    const nextNotes = notesDraft.trim() || null;
-    setEditingNotesId(null);
-    setNotesDraft("");
-    try {
-      const response = await fetch("/api/admin/orders", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ groupId: order.groupId, notes: nextNotes }),
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        throw new Error(body.error ?? "Failed to update notes.");
-      }
-      const json = (await response.json()) as { order: AdminOrder };
-      setAllOrders((current) =>
-        current.map((item) =>
-          item.groupId === order.groupId ? json.order : item,
-        ),
-      );
-      showToast({ type: "success", message: "Notes saved." });
-    } catch (error) {
-      setAllOrders((current) =>
-        current.map((item) =>
-          item.groupId === order.groupId
-            ? { ...item, notes: order.notes ?? null }
-            : item,
-        ),
-      );
-      showToast({
-        type: "error",
-        message:
-          error instanceof Error ? error.message : "Failed to update notes.",
-      });
-    }
-  }
-
+  const count = (k: string) => board?.counts?.[k] ?? 0;
+  const extra = [
+    "status",
+    "paymentStatus",
+    "customer",
+    "postProcessing",
+    "material",
+    "dateFrom",
+    "dateTo",
+  ].filter((k) => current[k]);
+  const disabled = busy || loading || !!error || !board;
+  const filter = (name: string, title: string, values: string[]) => (
+    <select
+      aria-label={title}
+      className={control + " min-w-0"}
+      value={current[name] ?? ""}
+      onChange={(e) => change({ [name]: e.target.value })}
+    >
+      <option value="">{title}</option>
+      {Array.from(new Set([...values, current[name]]))
+        .filter(Boolean)
+        .map((v) => (
+          <option key={v} value={v}>
+            {name === "postProcessing" ? postProcessingLabel(v) : human(v)}
+          </option>
+        ))}
+    </select>
+  );
   return (
-    <>
-      <div className="w-full bg-gray-50 text-gray-900">
-        <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="@container min-h-screen min-w-0 bg-slate-50 px-3 py-5 text-sm text-slate-900 sm:px-6 sm:py-7">
+      <div className="mx-auto max-w-[1560px] space-y-5">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
-              <span className="rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">
-                {stats.totalOrders.toLocaleString("en-IN")}
-              </span>
-              <span
-                title={
-                  realtimeStatus === "live"
-                    ? "Connected — orders update in real time"
-                    : realtimeStatus === "polling"
-                      ? "Realtime unavailable — refreshing every 60s"
-                      : "Connecting to updates…"
-                }
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
-                  realtimeStatus === "live"
-                    ? "border-green-200 bg-green-50 text-green-700"
-                    : realtimeStatus === "polling"
-                      ? "border-amber-200 bg-amber-50 text-amber-700"
-                      : "border-gray-200 bg-gray-100 text-gray-500"
-                }`}
-              >
+              <h1 className="text-2xl font-bold tracking-tight">Orders</h1>
+              <span className="flex items-center gap-1.5 text-xs text-slate-600">
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    realtimeStatus === "live"
-                      ? "animate-pulse bg-green-500"
-                      : realtimeStatus === "polling"
-                        ? "bg-amber-500"
-                        : "bg-gray-400"
-                  }`}
+                  className={
+                    "size-2 rounded-full " +
+                    (error
+                      ? "bg-red-500"
+                      : loading
+                        ? "bg-amber-400"
+                        : "bg-emerald-500")
+                  }
                 />
-                {realtimeStatus === "live"
-                  ? "Live"
-                  : realtimeStatus === "polling"
-                    ? "Polling"
-                    : "Connecting…"}
+                {error
+                  ? "Offline"
+                  : loading
+                    ? "Updating"
+                    : status === "live"
+                      ? "Connected"
+                      : "Auto refresh"}
               </span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setExportMenuOpen((current) => !current)}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-                >
-                  <Download className="h-4 w-4" />
-                  Export
-                  {exportMode === "selected" && (
-                    <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-700">
-                      {selectedIds.size}
-                    </span>
-                  )}
-                  <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
-                </button>
-                {exportMenuOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-10"
-                      onClick={() => setExportMenuOpen(false)}
-                      aria-hidden
-                    />
-                    <div className="absolute right-0 z-20 mt-1 w-64 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg">
-                      <div className="px-3 pb-1.5 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-                        Export source
-                      </div>
-                      <div className="mb-1.5 flex gap-1 rounded-lg bg-gray-100 p-1">
-                        <button
-                          type="button"
-                          onClick={() => setExportMode("filtered")}
-                          className={`flex-1 rounded-md px-2 py-1 text-xs font-medium transition ${
-                            exportMode === "filtered"
-                              ? "bg-white text-gray-900 shadow-sm"
-                              : "text-gray-500 hover:text-gray-700"
-                          }`}
-                        >
-                          Filtered ({filteredOrders.length})
-                        </button>
-                        <button
-                          type="button"
-                          disabled={selectedIds.size === 0}
-                          onClick={() => setExportMode("selected")}
-                          className={`flex-1 rounded-md px-2 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                            exportMode === "selected"
-                              ? "bg-white text-gray-900 shadow-sm"
-                              : "text-gray-500 hover:text-gray-700"
-                          }`}
-                        >
-                          Selected ({selectedIds.size})
-                        </button>
-                      </div>
-                      {(["xlsx", "pdf", "csv"] as const).map((format) => (
-                        <button
-                          key={format}
-                          type="button"
-                          disabled={exportingFormat !== null}
-                          onClick={() => {
-                            setExportMenuOpen(false);
-                            void exportToServer(format, exportMode);
-                          }}
-                          className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          <span className="capitalize">
-                            {exportingFormat === format
-                              ? "Exporting..."
-                              : `Export ${format.toUpperCase()}`}
-                          </span>
-                          {exportingFormat === format ? (
-                            <LoaderCircle className="h-3.5 w-3.5 animate-spin text-violet-600" />
-                          ) : null}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-              <Link
-                href="/instant-quote"
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-violet-600 px-3 text-sm font-semibold text-white transition hover:bg-violet-700"
-              >
-                <Plus className="h-4 w-4" />
-                New Order
-              </Link>
-            </div>
-          </div>
-
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
-            <StatCard
-              icon={<Boxes className="h-4 w-4" />}
-              label="Total Orders"
-              value={stats.totalOrders.toLocaleString("en-IN")}
-              loading={fetchingStats}
-            />
-            <StatCard
-              icon={<IndianRupee className="h-4 w-4" />}
-              label="Revenue"
-              value={formatMoney(stats.revenue)}
-              loading={fetchingStats}
-            />
-            <StatCard
-              icon={<PackageOpen className="h-4 w-4" />}
-              label="Pending"
-              value={stats.pending.toLocaleString("en-IN")}
-            />
-            <StatCard
-              icon={<Printer className="h-4 w-4" />}
-              label="Printing"
-              value={stats.printing.toLocaleString("en-IN")}
-            />
-            <StatCard
-              icon={<Truck className="h-4 w-4" />}
-              label="Shipped"
-              value={stats.shipped.toLocaleString("en-IN")}
-            />
-            <StatCard
-              icon={<Check className="h-4 w-4" />}
-              label="Delivered"
-              value={stats.delivered.toLocaleString("en-IN")}
-            />
-            <StatCard
-              icon={<Ban className="h-4 w-4" />}
-              label="Cancelled"
-              value={stats.cancelled.toLocaleString("en-IN")}
-            />
-          </div>
-
-          <div className="mt-5 rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-            <div className="grid gap-3 xl:grid-cols-[minmax(220px,1.5fr)_140px_140px_150px_180px_150px_150px_auto]">
-              <label className="relative block">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                <input
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="Search by order #, customer name, phone"
-                  className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-violet-600 focus:ring-2 focus:ring-violet-100"
-                />
-              </label>
-              <FilterSelect
-                label="Status"
-                value={statusFilter}
-                onChange={(value) => {
-                  setStatusFilter(value as "all" | OrderStatus);
-                  setPage(1);
-                }}
-              >
-                <option value="all">Status</option>
-                {ADMIN_ORDER_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {STATUS_LABELS[status]}
-                  </option>
-                ))}
-              </FilterSelect>
-              <FilterSelect
-                label="Payment"
-                value={paymentStatusFilter}
-                onChange={(value) => {
-                  setPaymentStatusFilter(value);
-                  setPage(1);
-                }}
-              >
-                <option value="all">Payment</option>
-                <option value="paid">Paid</option>
-                <option value="pending">Pending</option>
-                <option value="refunded">Refunded</option>
-                <option value="failed">Failed</option>
-                <option value="cancelled">Cancelled</option>
-              </FilterSelect>
-              <FilterSelect
-                label="Customer"
-                value={customerFilter}
-                onChange={(value) => {
-                  setCustomerFilter(value);
-                  setPage(1);
-                }}
-              >
-                <option value="all">All customers</option>
-                <option value="guest">Guest</option>
-                <option value="registered">Registered</option>
-              </FilterSelect>
-              <FilterSelect
-                label="Material"
-                value={materialFilter}
-                onChange={(value) => {
-                  setMaterialFilter(value);
-                  setPage(1);
-                }}
-              >
-                <option value="all">Material</option>
-                {materialOptions.map((material) => (
-                  <option key={material} value={material}>
-                    {material}
-                  </option>
-                ))}
-              </FilterSelect>
-              <FilterSelect
-                label="Post-processing"
-                value={postProcessingFilter}
-                onChange={(value) => {
-                  setPostProcessingFilter(value);
-                  setPage(1);
-                }}
-              >
-                <option value="all">Post-processing</option>
-                {POST_PROCESSING_LEVELS.map((level) => (
-                  <option key={level} value={level}>
-                    {postProcessingLabel(level)}
-                  </option>
-                ))}
-              </FilterSelect>
-              <DateInput
-                label="Date From"
-                value={dateFrom}
-                onChange={(value) => {
-                  setDateFrom(value);
-                  setPage(1);
-                }}
-              />
-              <DateInput
-                label="Date To"
-                value={dateTo}
-                onChange={(value) => {
-                  setDateTo(value);
-                  setPage(1);
-                }}
-              />
               <button
-                type="button"
-                onClick={clearFilters}
-                disabled={!hasFilters}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="Refresh orders"
+                disabled={loading}
+                onClick={() => refresh((n) => n + 1)}
               >
-                <X className="h-4 w-4" />
-                Clear Filters
+                <RefreshCw
+                  size={14}
+                  className={loading ? "animate-spin" : ""}
+                />
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Order intake, production and dispatch · IST
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              className={control}
+              aria-label="Export format"
+              value={format}
+              onChange={(e) => setFormat(e.target.value)}
+            >
+              {options({ xlsx: "Excel", csv: "CSV", pdf: "PDF" })}
+            </select>
+            <button
+              className={control + " flex items-center gap-2"}
+              disabled={disabled || !rows.length}
+              onClick={download}
+            >
+              <Download size={15} />
+              Export{chosen.length ? " (" + chosen.length + ")" : ""}
+            </button>
+            <Link className={primary} href="/admin/custom-orders/create">
+              <Plus size={16} />
+              New order
+            </Link>
+          </div>
+        </header>
+        <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <select
+              className={control}
+              aria-label="Order source"
+              value={current.source || "all"}
+              onChange={(e) => change({ source: e.target.value })}
+            >
+              {options(sources)}
+            </select>
+            <div className="flex flex-wrap gap-1">
+              {[1, 7, 30].map((days) => {
+                const range = istRange(days);
+                return (
+                  <button
+                    key={days}
+                    className={
+                      "rounded-lg px-3 py-2 text-xs font-semibold " +
+                      (current.dateFrom === range.dateFrom &&
+                      current.dateTo === range.dateTo
+                        ? "bg-violet-100 text-violet-800"
+                        : "text-slate-600 hover:bg-slate-100")
+                    }
+                    onClick={() => change(range)}
+                  >
+                    {days === 1 ? "Today" : days + " days"}
+                  </button>
+                );
+              })}
+              <button
+                className={control + " flex items-center gap-2"}
+                onClick={() => showFilters(!filters)}
+                aria-expanded={filters}
+              >
+                <ListFilter size={15} />
+                Filters {extra.length || ""}
               </button>
             </div>
           </div>
-
-          {paginatedOrders.length === 0 ? (
-            <div className="mt-5 rounded-xl border border-gray-200 bg-white px-4 py-16 text-center shadow-sm">
-              <PackageOpen className="mx-auto h-10 w-10 text-gray-300" />
-              <div className="mt-3 text-sm font-semibold text-gray-900">
-                No orders found
-              </div>
-              <p className="mt-1 text-sm text-gray-600">
-                Adjust filters or clear search to see more orders.
-              </p>
-            </div>
-          ) : (
-            <>
-              {someSelected && (
-                <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 p-3">
-                  <span className="text-sm font-medium text-violet-700">
-                    {selectedIds.size} selected
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {["confirmed", "printing", "shipped", "delivered"].map(
-                      (status) => {
-                        const s = status as OrderStatus;
-                        return (
-                          <button
-                            key={s}
-                            type="button"
-                            disabled={bulkUpdating}
-                            onClick={() => applyBulkStatus(s)}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-violet-200 bg-white px-3 text-xs font-semibold text-violet-700 transition hover:bg-violet-100 disabled:opacity-50"
-                          >
-                            {bulkUpdating ? (
-                              <LoaderCircle className="h-3 w-3 animate-spin" />
-                            ) : null}
-                            Mark {STATUS_LABELS[s]}
-                          </button>
-                        );
-                      },
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedIds(new Set())}
-                      className="inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium text-gray-500 transition hover:text-gray-700"
-                    >
-                      Clear
-                    </button>
-                  </div>
-                </div>
-              )}
-              <div className="mt-5 space-y-3 md:hidden">
-                {paginatedOrders.map((order) => (
-                  <MobileOrderCard
-                    key={order.groupId}
-                    order={order}
-                    selected={selectedIds.has(order.groupId)}
-                    onToggleSelect={() => toggleSelect(order.groupId)}
-                    updating={updatingGroupId === order.groupId}
-                    onOpen={() => router.push(`/admin/orders/${order.groupId}`)}
-                    onStatusChange={(status) =>
-                      updateOrderStatus(order, status)
-                    }
-                    now={nowTick}
-                    editingNotes={editingNotesId === order.groupId}
-                    notesDraft={notesDraft}
-                    onNotesStart={() => startEditingNotes(order)}
-                    onNotesCancel={cancelEditingNotes}
-                    onNotesSave={() => saveNotes(order)}
-                    onNotesChange={setNotesDraft}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <SearchBox
+              initial={current.query ?? ""}
+              commit={(value) => change({ query: value })}
+            />
+            <select
+              aria-label="Sort orders"
+              className={control + " max-w-[43%]"}
+              value={current.sort || "newest"}
+              onChange={(e) => change({ sort: e.target.value })}
+            >
+              {options(sorts)}
+            </select>
+          </div>
+          {filters && (
+            <div className="mt-3 grid grid-cols-2 gap-3 @2xl:grid-cols-4">
+              {filter("status", "Order status", statusList)}
+              {filter("paymentStatus", "Payment", paymentList)}
+              {filter("customer", "Customer", ["guest", "registered"])}
+              {filter("material", "Quote material", board?.materials ?? [])}
+              {filter("postProcessing", "Quote finish", [
+                ...POST_PROCESSING_LEVELS,
+              ])}
+              {["dateFrom", "dateTo"].map((k) => (
+                <label key={k} className="text-xs text-slate-600">
+                  {k === "dateFrom" ? "Placed from" : "Placed through"}
+                  <input
+                    type="date"
+                    className={control + " block w-full"}
+                    value={current[k] || ""}
+                    onChange={(e) => change({ [k]: e.target.value })}
                   />
+                </label>
+              ))}
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-violet-700">
+                <button
+                  onClick={() => saveView(false)}
+                  className="flex items-center gap-1"
+                >
+                  <Bookmark size={13} />
+                  Save view
+                </button>
+                <button onClick={() => saveView(true)}>Load view</button>
+              </div>
+            </div>
+          )}
+          {query && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              {extra.map((k) => (
+                <button
+                  key={k}
+                  className="rounded bg-slate-100 px-2 py-1"
+                  onClick={() => change({ [k]: undefined })}
+                >
+                  {k === "dateFrom"
+                    ? "From "
+                    : k === "dateTo"
+                      ? "Through "
+                      : ""}
+                  {human(current[k])} ×
+                </button>
+              ))}
+              <button
+                onClick={() => change({}, true)}
+                className="font-semibold text-violet-700"
+              >
+                Reset view
+              </button>
+            </div>
+          )}
+        </section>
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800"
+          >
+            {error} {board && "Showing last successful results."}{" "}
+            <button
+              className="font-bold underline"
+              onClick={() => refresh((n) => n + 1)}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+        {notice && (
+          <div
+            role="status"
+            className="break-words rounded-xl bg-violet-100 p-3 text-violet-900"
+          >
+            {notice}{" "}
+            <button className="underline" onClick={() => setNotice("")}>
+              Dismiss
+            </button>
+          </div>
+        )}
+        {!board && !error && <AdminOrdersLoading />}
+        {board && (
+          <>
+            <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
+              <div className="rounded-2xl bg-slate-950 p-3 @2xl:p-4 text-white">
+                <div className="flex items-center gap-2 text-xs text-slate-300">
+                  <Wallet size={15} />
+                  Net receipts
+                </div>
+                <p className="mt-2 break-words text-xl font-bold tabular-nums">
+                  {formatMoney(board.revenue)}
+                </p>
+                <p className="mt-1 hidden @2xl:block text-xs text-slate-300">
+                  Current queue · after refunds
+                </p>
+              </div>
+              {(
+                [
+                  [
+                    "attention",
+                    "Action required",
+                    ChartColumn,
+                    TriangleAlert,
+                    "text-amber-700",
+                  ],
+                  ["late", "Overdue", Clock3, "text-rose-700"],
+                  ["production", "Production", Printer, "text-violet-700"],
+                ] as const
+              ).map(([k, title, Icon, tint]) => (
+                <button
+                  key={k}
+                  onClick={() =>
+                    change({ queue: current.queue === k ? undefined : k })
+                  }
+                  className={
+                    "rounded-2xl border bg-white p-3 @2xl:p-4 text-left shadow-xs hover:border-violet-400 " +
+                    (current.queue === k
+                      ? "border-violet-600"
+                      : "border-slate-200")
+                  }
+                >
+                  <span
+                    className={
+                      "flex items-center gap-2 text-xs font-semibold " + tint
+                    }
+                  >
+                    <Icon size={15} />
+                    {title}
+                  </span>
+                  <span className="mt-2 block text-xl font-bold tabular-nums">
+                    {count(k)}
+                  </span>
+                  <span className="mt-1 hidden @2xl:block text-xs text-slate-500">
+                    {k === "attention"
+                      ? "Review flagged orders"
+                      : k === "late"
+                        ? "Print or dispatch"
+                        : "Orders in progress"}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <details className="group rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs">
+              <summary className="flex cursor-pointer items-center gap-2 font-semibold text-slate-700">
+                <ChartColumn size={16} className="text-violet-700" />
+                Source performance and printer workload
+                <span className="ml-auto group-open:hidden">+</span>
+                <span className="ml-auto hidden group-open:block">−</span>
+              </summary>
+              <div className="mt-4 grid gap-6 @3xl:grid-cols-2">
+                <div>
+                  <h3 className="mb-2 font-semibold">Orders in this queue</h3>
+                  {Object.entries(board.bySource ?? {}).map(([source, s]) => (
+                    <div key={source} className="py-2">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <span>
+                          {sources[source as BoardRow["source"]]} · {s.orders}{" "}
+                          orders
+                        </span>
+                        <span>
+                          {s.attention} flagged · {formatMoney(s.receipts)}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-violet-600"
+                          style={{
+                            width: (s.orders / board.total) * 100 + "%",
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  {!board.bySource && <p>No matching orders.</p>}
+                </div>
+                <div>
+                  <h3 className="mb-2 font-semibold">
+                    Paid quote workload · full estimates
+                  </h3>
+                  {board.load?.map((m) => (
+                    <div
+                      key={JSON.stringify(m.printer)}
+                      className="flex flex-wrap justify-between gap-2 border-t border-slate-100 py-2"
+                    >
+                      <strong className="break-all">
+                        {m.printer || "Unassigned"}
+                      </strong>
+                      <span>
+                        {m.orders} orders · {formatNumber(m.hours, 1)} h{" "}
+                        {m.grams != null
+                          ? " · " + formatNumber(m.grams, 1) + " g"
+                          : ""}{" "}
+                        · {m.failed} failed
+                      </span>
+                    </div>
+                  ))}
+                  {!board.load && (
+                    <p>No active paid quote jobs in this view.</p>
+                  )}
+                </div>
+              </div>
+            </details>
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+              <select
+                className={control + " m-3 w-[calc(100%-1.5rem)] @2xl:hidden"}
+                aria-label="Order queue"
+                value={current.queue || "all"}
+                onChange={(e) => change({ queue: e.target.value })}
+              >
+                {Object.entries(queues).map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label} ({count(k)})
+                  </option>
+                ))}
+              </select>
+              <div className="hidden @2xl:flex flex-wrap gap-1 border-b border-slate-100 p-3">
+                {Object.entries(queues).map(([k, label]) => (
+                  <button
+                    key={k}
+                    aria-pressed={(current.queue || "all") === k}
+                    onClick={() =>
+                      change({ queue: k === "all" ? undefined : k })
+                    }
+                    className="rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 aria-pressed:bg-violet-100 aria-pressed:text-violet-900"
+                  >
+                    {label}{" "}
+                    <span className="ml-1 tabular-nums opacity-70">
+                      {count(k)}
+                    </span>
+                  </button>
                 ))}
               </div>
-
-              <div className="mt-5 hidden overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm md:block">
-                <div
-                  data-lenis-prevent
-                  className="max-h-[75vh] overflow-auto overscroll-contain"
-                >
-                  <table className="w-full min-w-[1120px] border-separate border-spacing-0 text-left text-sm">
-                    <thead className="sticky top-0 z-20 bg-gray-50 text-xs uppercase tracking-wider text-gray-500">
-                      <tr>
-                        <th className="w-10 border-b border-gray-200 px-3 py-3">
-                          <button
-                            type="button"
-                            onClick={toggleSelectAll}
-                            className="grid h-5 w-5 place-items-center rounded border border-gray-300 bg-white transition hover:border-violet-400"
-                          >
-                            {allVisibleSelected && (
-                              <Check className="h-3 w-3 text-violet-600" />
-                            )}
-                          </button>
-                        </th>
-                        <Th
-                          sortable
-                          sortColumn={sortColumn}
-                          sortDirection={sortDirection}
-                          column="orderNumber"
-                          onSort={toggleSort}
-                        >
-                          Order#
-                        </Th>
-                        <Th
-                          sortable
-                          sortColumn={sortColumn}
-                          sortDirection={sortDirection}
-                          column="fullName"
-                          onSort={toggleSort}
-                        >
-                          Customer
-                        </Th>
-                        <Th>Items</Th>
-                        <Th className="hidden lg:table-cell">Config</Th>
-                        <Th
-                          sortable
-                          sortColumn={sortColumn}
-                          sortDirection={sortDirection}
-                          column="grandTotal"
-                          onSort={toggleSort}
-                        >
-                          Amount
-                        </Th>
-                        <Th className="hidden xl:table-cell">Post-process</Th>
-                        <Th
-                          sortable
-                          sortColumn={sortColumn}
-                          sortDirection={sortDirection}
-                          column="status"
-                          onSort={toggleSort}
-                        >
-                          Status
-                        </Th>
-                        <Th className="hidden xl:table-cell">Print Time</Th>
-                        <Th
-                          sortable
-                          sortColumn={sortColumn}
-                          sortDirection={sortDirection}
-                          column="createdAt"
-                          onSort={toggleSort}
-                        >
-                          Date
-                        </Th>
-                        <Th className="hidden xl:table-cell">Notes</Th>
-                        <Th>Actions</Th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {paginatedOrders.map((order, index) => (
-                        <OrderRow
-                          key={order.groupId}
-                          order={order}
-                          rowIndex={index}
-                          selected={selectedIds.has(order.groupId)}
-                          onToggleSelect={() => toggleSelect(order.groupId)}
-                          updating={updatingGroupId === order.groupId}
-                          onOpen={() =>
-                            router.push(`/admin/orders/${order.groupId}`)
-                          }
-                          onStatusChange={(status) =>
-                            updateOrderStatus(order, status)
-                          }
-                          now={nowTick}
-                          editingNotes={editingNotesId === order.groupId}
-                          notesDraft={notesDraft}
-                          onNotesStart={() => startEditingNotes(order)}
-                          onNotesCancel={cancelEditingNotes}
-                          onNotesSave={() => saveNotes(order)}
-                          onNotesChange={setNotesDraft}
-                        />
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-violet-700"
+                    checked={allChecked}
+                    disabled={disabled || !rows.length}
+                    onChange={() => select(allChecked ? [] : rows.map(key))}
+                  />
+                  {chosen.length
+                    ? chosen.length + " selected"
+                    : board.total + " orders"}
+                </label>
+                <span>
+                  {formatNumber(board.hours, 1)} h estimated · paid production
+                  in this view
+                </span>
               </div>
-            </>
-          )}
-
-          <Pagination
-            filteredCount={filteredOrders.length}
-            currentPage={currentPage}
-            totalPages={totalPages}
-            serverTotal={totalCount}
-            fetching={fetchingPage}
-            pageSize={pageSize}
-            onPageSizeChange={changePageSize}
-            setPage={setPage}
-          />
-        </div>
-      </div>
-
-      <AdminToast toast={toast} />
-    </>
-  );
-}
-
-function StatCard({
-  icon,
-  label,
-  value,
-  loading = false,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string;
-  loading?: boolean;
-}) {
-  return (
-    <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between">
-        <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-          {label}
-        </div>
-        <div className="rounded-lg border border-violet-100 bg-violet-50 p-2 text-violet-600">
-          {icon}
-        </div>
-      </div>
-      <div className="mt-3 text-2xl font-bold text-gray-900">
-        {loading ? (
-          <LoaderCircle className="h-5 w-5 animate-spin text-gray-300" />
-        ) : (
-          value
+              {chosen.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 bg-violet-50 p-3">
+                  <button className={control} onClick={() => select([])}>
+                    Clear selection
+                  </button>
+                  {["confirmed", "printing", "shipped", "delivered"]
+                    .filter((s) =>
+                      chosen.every((r) => allowed(r).some((v) => v === s)),
+                    )
+                    .map((s) => (
+                      <button
+                        key={s}
+                        className={primary}
+                        disabled={disabled}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              "Mark " +
+                                chosen.length +
+                                " orders as " +
+                                s +
+                                "? Customers may be notified.",
+                            )
+                          )
+                            void update({
+                              batch: true,
+                              status: s,
+                              groupIds: chosen.map((r) => r.id),
+                            }).catch((e) => setNotice(e.message));
+                        }}
+                      >
+                        Mark {s}
+                      </button>
+                    ))}
+                  <span className="text-xs text-slate-600">
+                    Bulk changes require the same next step for every selected
+                    quote.
+                  </span>
+                </div>
+              )}
+              {!rows.length && (
+                <div className="space-y-3 p-10 text-center">
+                  <PackageOpen className="mx-auto text-slate-400" />
+                  <p>No orders match this view.</p>
+                  <button className={control} onClick={() => change({}, true)}>
+                    Clear filters
+                  </button>
+                </div>
+              )}
+              {rows.length > 0 && (
+                <div
+                  aria-hidden="true"
+                  className="hidden @4xl:grid grid-cols-[1fr_1.15fr_1.2fr_1fr_1.2fr] gap-3 pl-11 pr-16 py-2 text-xs font-medium text-slate-500 border-b border-slate-100"
+                >
+                  <span>Order / source</span>
+                  <span>Customer</span>
+                  <span>Production</span>
+                  <span>Amount</span>
+                  <span>Status</span>
+                </div>
+              )}
+              <ul className="divide-y divide-slate-100">
+                {rows.map((r) => (
+                  <li
+                    key={key(r)}
+                    className="flex items-start gap-3 px-4 py-4 hover:bg-violet-50/40"
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={disabled}
+                      checked={selected.includes(key(r))}
+                      aria-label={"Select " + (r.number || r.id)}
+                      className="mt-1 size-4 shrink-0 accent-violet-700"
+                      onChange={() =>
+                        select((ids) =>
+                          ids.includes(key(r))
+                            ? ids.filter((id) => id !== key(r))
+                            : [...ids, key(r)],
+                        )
+                      }
+                    />
+                    <button
+                      disabled={!!error || busy}
+                      className="grid min-w-0 flex-1 grid-cols-2 gap-3 text-left @4xl:grid-cols-[1fr_1.15fr_1.2fr_1fr_1.2fr]"
+                      onClick={() => setPanel(r)}
+                    >
+                      <span className="min-w-0">
+                        <strong className="block truncate text-violet-800">
+                          {r.number || r.id}
+                        </strong>
+                        <span className="mt-1 block text-xs text-slate-500">
+                          {sources[r.source]}
+                          {r.test ? " · TEST" : ""}
+                          <br />
+                          {formatDate(r.placed)}
+                        </span>
+                      </span>
+                      <span className="min-w-0">
+                        <strong className="block truncate font-semibold">
+                          {r.customer || "Guest"}
+                        </strong>
+                        <span className="text-xs text-slate-500">
+                          {r.phone || "No phone"}
+                        </span>
+                      </span>
+                      <span className="min-w-0 text-xs leading-5 text-slate-600">
+                        <span className="block truncate font-semibold text-slate-800">
+                          {r.items
+                            ? r.items.length +
+                              (r.items.length === 1
+                                ? " file · "
+                                : " files · ") +
+                              r.materials?.join(", ")
+                            : r.kind === "custom"
+                              ? "Custom order"
+                              : "Shop order"}
+                        </span>
+                        {r.printer || r.production
+                          ? [r.printer, human(r.production)]
+                              .filter(Boolean)
+                              .join(" · ")
+                          : r.tracking || ""}
+                        {r.hours ? (
+                          <span className="block">
+                            {formatNumber(r.hours, 1)} h{" "}
+                            {r.grams != null
+                              ? " · " + formatNumber(r.grams, 1) + " g"
+                              : ""}
+                          </span>
+                        ) : null}
+                        {r.dispatch_at && (
+                          <span className="block">
+                            Dispatch {formatDateTime(r.dispatch_at)}
+                          </span>
+                        )}
+                      </span>
+                      <span className="min-w-0">
+                        <strong className="block break-words tabular-nums">
+                          {formatMoney(r.amount)}
+                        </strong>
+                        <span
+                          className={
+                            "text-xs font-medium " +
+                            (r.paid ? "text-emerald-700" : "text-slate-600")
+                          }
+                        >
+                          {human(r.payment)}
+                        </span>
+                      </span>
+                      <span className="col-span-2 flex flex-wrap items-start gap-1.5 @4xl:col-span-1 @4xl:flex-col">
+                        <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold">
+                          {human(r.stage)}
+                        </span>
+                        {r.alerts.map((a) => (
+                          <span
+                            key={a}
+                            className={
+                              "text-xs font-medium " +
+                              (/overdue|failed/i.test(a)
+                                ? "text-red-700"
+                                : "text-amber-800")
+                            }
+                          >
+                            {a}
+                          </span>
+                        ))}
+                      </span>
+                    </button>
+                    <a
+                      href={orderPath(r)}
+                      className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:text-violet-700"
+                      aria-label={"Open order " + (r.number || r.id)}
+                    >
+                      <ArrowUpRight size={15} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 p-4 text-xs">
+                <label>
+                  Per page{" "}
+                  <select
+                    className={control}
+                    value={limit}
+                    onChange={(e) => change({ limit: e.target.value })}
+                  >
+                    {[25, 50, 100].map((n) => (
+                      <option key={n}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex items-center gap-3">
+                  <button
+                    className={control}
+                    aria-label="Previous page"
+                    disabled={page <= 1 || disabled}
+                    onClick={() => change({ page: String(page - 1) })}
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  Page {page} of {Math.max(1, Math.ceil(board.total / limit))}
+                  <button
+                    className={control}
+                    aria-label="Next page"
+                    disabled={page * limit >= board.total || disabled}
+                    onClick={() => change({ page: String(page + 1) })}
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </footer>
+            </section>
+            <p className="text-xs leading-5 text-slate-500">
+              Queues overlap. Counts use the filters above. Net receipts exclude
+              cancelled, returned, refunded and test orders. Production hours
+              use quote estimates. Select an order for details.
+            </p>
+          </>
         )}
       </div>
-    </div>
-  );
-}
-
-function FilterSelect({
-  label,
-  value,
-  onChange,
-  children,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  children: ReactNode;
-}) {
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none transition focus:border-violet-600 focus:ring-2 focus:ring-violet-100"
-    >
-      {children}
-    </select>
-  );
-}
-
-function DateInput({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <input
-      aria-label={label}
-      type="date"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none transition focus:border-violet-600 focus:ring-2 focus:ring-violet-100"
-    />
-  );
-}
-
-function Th({
-  children,
-  className = "",
-  sortable,
-  sortColumn,
-  sortDirection,
-  column,
-  onSort,
-}: {
-  children: ReactNode;
-  className?: string;
-  sortable?: boolean;
-  sortColumn?: string;
-  sortDirection?: "asc" | "desc";
-  column?: string;
-  onSort?: (column: string) => void;
-}) {
-  const isActive = sortable && column === sortColumn;
-  return (
-    <th
-      className={`border-b border-gray-200 px-4 py-3 font-semibold ${sortable ? "cursor-pointer select-none hover:text-gray-700" : ""} ${className}`}
-      onClick={sortable && onSort && column ? () => onSort(column) : undefined}
-    >
-      <span className="inline-flex items-center gap-1.5">
-        {children}
-        {sortable &&
-          column &&
-          (isActive ? (
-            sortDirection === "asc" ? (
-              <ArrowUp className="h-3 w-3" />
-            ) : (
-              <ArrowDown className="h-3 w-3" />
-            )
-          ) : (
-            <ArrowUpDown className="h-3 w-3 opacity-40" />
-          ))}
-      </span>
-    </th>
-  );
-}
-
-function OrderRow({
-  order,
-  rowIndex,
-  selected,
-  onToggleSelect,
-  updating,
-  onOpen,
-  onStatusChange,
-  now,
-  editingNotes,
-  notesDraft,
-  onNotesStart,
-  onNotesCancel,
-  onNotesSave,
-  onNotesChange,
-}: {
-  order: AdminOrder;
-  rowIndex: number;
-  selected?: boolean;
-  onToggleSelect?: () => void;
-  updating: boolean;
-  onOpen: () => void;
-  onStatusChange: (status: OrderStatus) => void;
-  now?: number;
-  editingNotes: boolean;
-  notesDraft: string;
-  onNotesStart: () => void;
-  onNotesCancel: () => void;
-  onNotesSave: (draft: string) => void;
-  onNotesChange: (value: string) => void;
-}) {
-  const firstItem = order.items[0];
-  const quantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
-  const printTime = order.items.reduce(
-    (sum, item) => sum + item.estimatedTime,
-    0,
-  );
-  const totalDiscount =
-    order.discountAmount ??
-    order.cartDiscountAmount +
-      order.couponDiscountAmount +
-      order.offerDiscountAmount;
-  const totalDiscountPercent = discountPercent(
-    order.totalPriceBeforeDiscount,
-    totalDiscount,
-  );
-  const rowTone = rowIndex % 2 === 0 ? "bg-white" : "bg-gray-50/60";
-  const statusOptions = getAllowedOrderStatusTransitions(order.status);
-  const ageMs = statusAgeMs(order, now);
-  const ageLevel = ageSlaLevel(order.status, ageMs);
-
-  return (
-    <tr
-      onClick={onOpen}
-      className={`cursor-pointer border-l-2 transition hover:bg-gray-50 ${
-        order.status === "pending"
-          ? "border-l-yellow-400"
-          : ageRowLeftBorderClass(ageLevel)
-      } ${rowTone}`}
-    >
-      <td
-        className="w-10 border-b border-gray-100 px-3 py-4 align-top"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <button
-          type="button"
-          onClick={onToggleSelect}
-          aria-label={selected ? "Deselect order" : "Select order"}
-          aria-pressed={selected}
-          className="grid h-5 w-5 place-items-center rounded border border-gray-300 bg-white transition hover:border-violet-400"
-        >
-          {selected && <Check className="h-3 w-3 text-violet-600" />}
-        </button>
-      </td>
-      <td className="border-b border-gray-100 px-4 py-4 align-top">
-        <div className="font-semibold text-violet-600">{order.orderNumber}</div>
-        <span className="rounded bg-violet-50 px-2 py-1 text-xs text-violet-800">
-          {order.userId ? "Registered" : "Guest"}
-        </span>
-        {order.itemCount > 1 && (
-          <div className="mt-1 text-xs text-gray-500">
-            {order.itemCount} items
-          </div>
-        )}
-      </td>
-      <td className="border-b border-gray-100 px-4 py-4 align-top">
-        <div className="font-medium text-gray-900">
-          {safeText(order.fullName)}
-        </div>
-        <div className="mt-1 text-xs text-gray-500">
-          {safeText(order.phone)}
-        </div>
-      </td>
-      <td className="border-b border-gray-100 px-4 py-4 align-top">
-        <div
-          className="max-w-[220px] truncate font-medium text-gray-900"
-          title={firstItem?.fileName}
-        >
-          {safeText(firstItem?.fileName)}
-        </div>
-        <div className="mt-1 flex items-center gap-2 text-xs text-gray-600">
-          <span>{safeText(firstItem?.material ?? order.material)}</span>
-          <span
-            className="h-3 w-3 shrink-0 rounded-full border border-gray-300"
-            style={{
-              backgroundColor: colorToCss(firstItem?.color ?? order.color),
-            }}
-            title={firstItem?.color ?? order.color}
-          />
-          <span className="max-w-[80px] truncate">
-            {safeText(firstItem?.color ?? order.color)}
-          </span>
-        </div>
-      </td>
-      <td className="hidden border-b border-gray-100 px-4 py-4 align-top text-gray-600 lg:table-cell">
-        <div>
-          {formatNumber(firstItem?.infill, 0)}% ·{" "}
-          {formatNumber(firstItem?.layerHeight)} mm
-        </div>
-        <div className="mt-1 text-xs text-gray-500">
-          Qty {quantity.toLocaleString("en-IN")}
-        </div>
-      </td>
-      <td className="border-b border-gray-100 px-4 py-4 align-top">
-        <div className="font-bold text-gray-900">
-          {formatMoney(order.grandTotal)}
-        </div>
-        {totalDiscount > 0 && (
-          <span className="mt-1 inline-flex rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700">
-            -{formatNumber(totalDiscountPercent, 1)}%
-          </span>
-        )}
-      </td>
-      <td className="hidden border-b border-gray-100 px-4 py-4 align-top xl:table-cell">
-        <span className="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">
-          {postProcessingLabel(firstItem?.postProcessingLevel)}
-        </span>
-      </td>
-      <td className="border-b border-gray-100 px-4 py-4 align-top">
-        <span
-          className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusPillClass(order.status)}`}
-        >
-          {STATUS_LABELS[order.status]}
-        </span>
-        <span
-          title={`In current status for ${formatAge(ageMs)}`}
-          className={`mt-1.5 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${ageSlaClass(ageLevel)}`}
-        >
-          {formatAge(ageMs)}
-        </span>
-      </td>
-      <td className="hidden border-b border-gray-100 px-4 py-4 align-top text-gray-600 xl:table-cell">
-        {formatNumber(printTime, 1)} hrs
-      </td>
-      <td className="border-b border-gray-100 px-4 py-4 align-top">
-        <div className="text-gray-900">{formatDate(order.createdAt)}</div>
-        <div className="mt-1 text-xs text-gray-500">
-          {formatTime(order.createdAt)}
-        </div>
-      </td>
-      <td
-        className="hidden border-b border-gray-100 px-4 py-4 align-top xl:table-cell"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <NotesCell
-          notes={order.notes ?? ""}
-          editing={editingNotes}
-          draft={notesDraft}
-          onStart={onNotesStart}
-          onCancel={onNotesCancel}
-          onSave={(draft) => onNotesSave(draft)}
-          onChange={onNotesChange}
+      {panel && (
+        <OrderPanel
+          row={panel}
+          update={update}
+          busy={busy}
+          close={() => setPanel(undefined)}
         />
-      </td>
-      <td className="border-b border-gray-100 px-4 py-4 align-top">
-        <div
-          className="flex items-center gap-2"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <button
-            type="button"
-            onClick={onOpen}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700 transition hover:bg-gray-50 hover:text-violet-700"
-          >
-            <Eye className="h-3.5 w-3.5" />
-            View
-          </button>
-          <select
-            aria-label={`Update ${order.orderNumber} status`}
-            value={order.status}
-            disabled={updating}
-            onChange={(event) =>
-              onStatusChange(event.target.value as OrderStatus)
-            }
-            className="h-9 rounded-lg border border-gray-300 bg-white px-2 text-xs text-gray-700 outline-none transition focus:border-violet-600 focus:ring-2 focus:ring-violet-100 disabled:opacity-50"
-          >
-            {statusOptions.map((status) => (
-              <option key={status} value={status}>
-                {STATUS_LABELS[status]}
-              </option>
-            ))}
-          </select>
-        </div>
-      </td>
-    </tr>
-  );
-}
-
-function MobileOrderCard({
-  order,
-  selected,
-  onToggleSelect,
-  updating,
-  onOpen,
-  onStatusChange,
-  now,
-  editingNotes,
-  notesDraft,
-  onNotesStart,
-  onNotesCancel,
-  onNotesSave,
-  onNotesChange,
-}: {
-  order: AdminOrder;
-  selected?: boolean;
-  onToggleSelect?: () => void;
-  updating: boolean;
-  onOpen: () => void;
-  onStatusChange: (status: OrderStatus) => void;
-  now?: number;
-  editingNotes: boolean;
-  notesDraft: string;
-  onNotesStart: () => void;
-  onNotesCancel: () => void;
-  onNotesSave: (draft: string) => void;
-  onNotesChange: (value: string) => void;
-}) {
-  const firstItem = order.items[0];
-  const quantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
-  const printTime = order.items.reduce(
-    (sum, item) => sum + item.estimatedTime,
-    0,
-  );
-  const totalDiscount =
-    order.discountAmount ??
-    order.cartDiscountAmount +
-      order.couponDiscountAmount +
-      order.offerDiscountAmount;
-  const totalDiscountPercent = discountPercent(
-    order.totalPriceBeforeDiscount,
-    totalDiscount,
-  );
-  const statusOptions = getAllowedOrderStatusTransitions(order.status);
-  const ageMs = statusAgeMs(order, now);
-  const ageLevel = ageSlaLevel(order.status, ageMs);
-
-  return (
-    <article
-      className={`w-full overflow-hidden rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:bg-gray-50 ${
-        order.status === "pending"
-          ? "border-l-4 border-l-yellow-400"
-          : `border-l-4 ${ageRowLeftBorderClass(ageLevel)}`
-      }`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggleSelect?.();
-            }}
-            aria-label={selected ? "Deselect order" : "Select order"}
-            aria-pressed={selected}
-            className="grid h-5 w-5 shrink-0 place-items-center rounded border border-gray-300 bg-white transition hover:border-violet-400"
-          >
-            {selected && <Check className="h-3 w-3 text-violet-600" />}
-          </button>
-          <div className="min-w-0 cursor-pointer" onClick={onOpen}>
-            <div className="truncate font-semibold text-violet-600">
-              {order.orderNumber}
-            </div>
-            <div className="mt-1 text-sm font-medium text-gray-900">
-              {safeText(order.fullName)}
-            </div>
-            <div className="mt-0.5 text-xs text-gray-500">
-              {safeText(order.phone)}
-            </div>
-          </div>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <span
-            className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${statusPillClass(order.status)}`}
-          >
-            {STATUS_LABELS[order.status]}
-          </span>
-          <span
-            title={`In current status for ${formatAge(ageMs)}`}
-            className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${ageSlaClass(ageLevel)}`}
-          >
-            {formatAge(ageMs)}
-          </span>
-        </div>
-      </div>
-
-      <div className="mt-4 rounded-lg bg-gray-50 p-3">
-        <div
-          className="truncate text-sm font-medium text-gray-900"
-          title={firstItem?.fileName}
-        >
-          {safeText(firstItem?.fileName)}
-        </div>
-        <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-gray-600">
-          <span className="truncate">
-            {safeText(firstItem?.material ?? order.material)}
-          </span>
-          <span
-            className="h-3 w-3 shrink-0 rounded-full border border-gray-300"
-            style={{
-              backgroundColor: colorToCss(firstItem?.color ?? order.color),
-            }}
-          />
-          <span className="truncate">
-            {safeText(firstItem?.color ?? order.color)}
-          </span>
-        </div>
-        <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-gray-600">
-          <span>
-            {formatNumber(firstItem?.infill, 0)}% ·{" "}
-            {formatNumber(firstItem?.layerHeight)} mm
-          </span>
-          <span>Qty {quantity.toLocaleString("en-IN")}</span>
-          <span>{postProcessingLabel(firstItem?.postProcessingLevel)}</span>
-          <span>{formatNumber(printTime, 1)} hrs</span>
-        </div>
-      </div>
-
-      <div className="mt-3" onClick={(event) => event.stopPropagation()}>
-        <NotesCell
-          notes={order.notes ?? ""}
-          editing={editingNotes}
-          draft={notesDraft}
-          onStart={onNotesStart}
-          onCancel={onNotesCancel}
-          onSave={(draft) => onNotesSave(draft)}
-          onChange={onNotesChange}
-        />
-      </div>
-
-      <div className="mt-4 flex items-end justify-between gap-3">
-        <div>
-          <div className="text-xs text-gray-500">
-            {formatDate(order.createdAt)} · {formatTime(order.createdAt)}
-          </div>
-          <div className="mt-1 text-lg font-bold text-gray-900">
-            {formatMoney(order.grandTotal)}
-          </div>
-          {totalDiscount > 0 && (
-            <span className="mt-1 inline-flex rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700">
-              -{formatNumber(totalDiscountPercent, 1)}%
-            </span>
-          )}
-        </div>
-        <div
-          className="flex flex-col gap-2"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <button
-            type="button"
-            onClick={onOpen}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700"
-          >
-            <Eye className="h-3.5 w-3.5" />
-            View
-          </button>
-          <select
-            aria-label={`Update ${order.orderNumber} status`}
-            value={order.status}
-            disabled={updating}
-            onChange={(event) =>
-              onStatusChange(event.target.value as OrderStatus)
-            }
-            className="h-9 rounded-lg border border-gray-300 bg-white px-2 text-xs text-gray-700 outline-none"
-          >
-            {statusOptions.map((status) => (
-              <option key={status} value={status}>
-                {STATUS_LABELS[status]}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function NotesCell({
-  notes,
-  editing,
-  draft,
-  onStart,
-  onCancel,
-  onSave,
-  onChange,
-}: {
-  notes: string;
-  editing: boolean;
-  draft: string;
-  onStart: () => void;
-  onCancel: () => void;
-  onSave: (draft: string) => void;
-  onChange: (value: string) => void;
-}) {
-  if (editing) {
-    return (
-      <div className="flex flex-col gap-1.5">
-        <textarea
-          value={draft}
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              onCancel();
-            } else if (
-              event.key === "Enter" &&
-              (event.metaKey || event.ctrlKey)
-            ) {
-              event.preventDefault();
-              onSave(draft);
-            }
-          }}
-          aria-label="Order notes"
-          rows={3}
-          autoFocus
-          placeholder="Add internal notes..."
-          className="w-full rounded-lg border border-violet-300 bg-white px-2.5 py-1.5 text-xs text-gray-900 outline-none transition focus:border-violet-600 focus:ring-2 focus:ring-violet-100"
-        />
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onSave(draft)}
-            className="inline-flex h-7 items-center rounded-lg bg-violet-600 px-2.5 text-xs font-semibold text-white transition hover:bg-violet-700"
-          >
-            Save
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="inline-flex h-7 items-center rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 transition hover:bg-gray-50"
-          >
-            Cancel
-          </button>
-          <span className="text-[10px] text-gray-400">Ctrl+Enter to save</span>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={onStart}
-      className="group flex w-full max-w-[240px] items-start gap-1.5 rounded-lg px-1.5 py-1 text-left transition hover:bg-violet-50"
-      title="Click to edit notes"
-    >
-      {notes ? (
-        <span className="line-clamp-3 text-xs text-gray-600">{notes}</span>
-      ) : (
-        <span className="text-xs italic text-gray-400">No notes</span>
       )}
-      <PencilLine className="ml-auto h-3 w-3 shrink-0 opacity-0 transition group-hover:opacity-100" />
-    </button>
-  );
-}
-
-function Pagination({
-  filteredCount,
-  currentPage,
-  totalPages,
-  serverTotal,
-  fetching,
-  pageSize,
-  onPageSizeChange,
-  setPage,
-}: {
-  filteredCount: number;
-  currentPage: number;
-  totalPages: number;
-  serverTotal?: number;
-  fetching?: boolean;
-  pageSize: number;
-  onPageSizeChange: (size: number) => void;
-  setPage: Dispatch<SetStateAction<number>>;
-}) {
-  return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white px-4 py-3">
-      <div className="text-sm text-gray-600">
-        Showing {filteredCount === 0 ? 0 : (currentPage - 1) * pageSize + 1} –{" "}
-        {Math.min(currentPage * pageSize, filteredCount)} of{" "}
-        {filteredCount.toLocaleString("en-IN")}
-        {serverTotal != null && serverTotal > filteredCount && (
-          <span className="text-gray-400">
-            {" "}
-            (filtered from {serverTotal.toLocaleString("en-IN")} total)
-          </span>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm text-gray-600">
-          <span className="whitespace-nowrap">Per page</span>
-          <select
-            value={pageSize}
-            onChange={(event) => onPageSizeChange(Number(event.target.value))}
-            className="h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-900 outline-none transition focus:border-violet-600 focus:ring-2 focus:ring-violet-100"
-          >
-            {PAGE_SIZE_OPTIONS.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
-          disabled={currentPage === 1 || fetching}
-          className="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          Prev
-        </button>
-        <span className="text-sm font-medium text-gray-900">
-          {fetching ? (
-            <LoaderCircle className="inline h-4 w-4 animate-spin" />
-          ) : (
-            `Page ${currentPage} / ${totalPages}`
-          )}
-        </span>
-        <button
-          type="button"
-          onClick={() =>
-            setPage((current) => Math.min(totalPages, current + 1))
-          }
-          disabled={currentPage === totalPages || fetching}
-          className="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Next
-          <ChevronRight className="h-4 w-4" />
-        </button>
-      </div>
     </div>
   );
 }

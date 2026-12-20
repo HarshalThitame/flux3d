@@ -1,3 +1,6 @@
+import { boardFilter, planSchema } from "@/lib/admin/order-board";
+import { readOrderBoard } from "@/lib/admin/read-order-board";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { getAdminApiErrorResponse } from "@/lib/admin/api";
 import { rateLimitResponse } from "@/lib/rate-limit";
@@ -74,6 +77,35 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
+  if (searchParams.get("board") === "1") {
+    const parsed = boardFilter.safeParse(Object.fromEntries(searchParams));
+    const pagination = z
+      .object({
+        page: z.coerce.number().int().min(1).max(10000000),
+        limit: z.coerce.number().int().min(1).max(100),
+      })
+      .safeParse({
+        page: searchParams.get("page") ?? 1,
+        limit: searchParams.get("limit") ?? 25,
+      });
+    if (!parsed.success || !pagination.success)
+      return NextResponse.json(
+        { error: "Check filters, dates and page size." },
+        { status: 400 },
+      );
+    try {
+      return NextResponse.json(
+        await readOrderBoard(
+          parsed.data,
+          pagination.data.page,
+          pagination.data.limit,
+        ),
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    } catch (error) {
+      return getAdminApiErrorResponse(error);
+    }
+  }
   const filter = parseFilterFromSearchParams(searchParams);
   const statsParam = searchParams.get("stats");
 
@@ -113,6 +145,7 @@ export async function PATCH(request: Request) {
 
   try {
     const body = (await cloned.json()) as {
+      plan?: unknown;
       groupId?: string;
       status?: OrderStatus;
       notes?: string | null;
@@ -152,14 +185,40 @@ export async function PATCH(request: Request) {
       );
     }
 
+    if ("plan" in body) {
+      const plan = planSchema.safeParse(body.plan);
+      if (!plan.success)
+        return NextResponse.json(
+          { error: plan.error.issues[0].message },
+          { status: 400 },
+        );
+      const { error } = await createAdminSupabaseClient().rpc(
+        "save_order_print_plan",
+        { ...plan.data, actor: auth.user.id },
+      );
+      if (error)
+        return NextResponse.json(
+          {
+            error:
+              error.code === "40001"
+                ? "Another admin changed this plan. Reopen the order."
+                : "Plan could not be saved. Check order and payment status.",
+          },
+          { status: 409 },
+        );
+      return NextResponse.json({ saved: true });
+    }
     // ── Batch status update ──
     if (body.batch && body.groupIds && body.status) {
       if (!orderStatuses.includes(body.status)) {
         return NextResponse.json({ error: "Invalid status." }, { status: 400 });
       }
-      if (body.groupIds.length === 0) {
+      if (
+        !z.array(z.uuid()).min(1).max(100).safeParse(body.groupIds).success ||
+        new Set(body.groupIds).size !== body.groupIds.length
+      ) {
         return NextResponse.json(
-          { error: "No order IDs provided." },
+          { error: "Select 1–100 distinct orders." },
           { status: 400 },
         );
       }

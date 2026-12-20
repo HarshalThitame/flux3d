@@ -1,5 +1,7 @@
-function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-xl bg-gray-200 ${className}`} />
+function Skeleton({ className = "" }: { className?: string }) {
+  return (
+    <div className={`animate-pulse rounded-xl bg-gray-200 ${className}`} />
+  );
 }
 
 export default function AdminOrdersLoading() {
@@ -9,7 +11,7 @@ export default function AdminOrdersLoading() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <Skeleton className="h-8 w-40" />
-            <Skeleton className="mt-3 h-4 w-72" />
+            <Skeleton className="mt-3 h-4 w-full max-w-72" />
           </div>
           <div className="flex gap-2">
             <Skeleton className="h-10 w-32" />
@@ -25,5 +27,5 @@ export default function AdminOrdersLoading() {
         <Skeleton className="mt-5 h-[520px]" />
       </div>
     </div>
-  )
+  );
 }
