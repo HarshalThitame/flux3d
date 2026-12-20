@@ -7,7 +7,23 @@ const env = process.env;
 const supabase = createClient(
   env.NEXT_PUBLIC_SUPABASE_URL,
   env.SUPABASE_SERVICE_ROLE_KEY,
-  { auth: { persistSession: false, autoRefreshToken: false } },
+  {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch(url, options) {
+        // Bound small control requests during Wi-Fi interruptions. Large
+        // model uploads and downloads retain their normal transfer time.
+        const path = new URL(url).pathname;
+        if (!path.endsWith("/worker/pulse") && !path.includes("/object/list/"))
+          return fetch(url, options);
+        const timeout = AbortSignal.timeout(8000);
+        const signal = options?.signal
+          ? AbortSignal.any([options.signal, timeout])
+          : timeout;
+        return fetch(url, { ...options, signal });
+      },
+    },
+  },
 );
 const queue = relay(supabase.storage, env.FLUX_STUDIO_KEY);
 const origin = "http://127.0.0.1:8791";
@@ -104,20 +120,25 @@ if (process.argv.includes("--test")) {
   }
 } else {
   while (true) {
+    let phase = "local slicer";
     try {
       await health();
+      phase = "heartbeat";
       await queue.heartbeat();
       const pulse = setInterval(() => {
         queue.heartbeat(active, stages).catch(() => {});
       }, 30000);
       try {
+        phase = "queue";
         if (await queue.pull(execute)) continue;
       } finally {
         clearInterval(pulse);
         active = "";
       }
     } catch {
-      console.error("Relay unavailable. Pending jobs will retry.");
+      console.error("Relay unavailable during %s. Retrying in 5s.", phase);
+      await wait(5000);
+      continue;
     }
     await wait(30000);
   }

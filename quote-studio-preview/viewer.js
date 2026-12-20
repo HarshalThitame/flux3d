@@ -563,7 +563,24 @@ function workerState(value) {
         : "Jobs wait for the slicer for up to 24 hours";
   badge.style.color = value ? "#117459" : "#984309";
 }
-async function checkWorker() {
+let pendingStatus, nextStatus;
+function checkWorker() {
+  if (pendingStatus) return pendingStatus;
+  clearTimeout(nextStatus);
+  pendingStatus = readWorkerStatus().finally(() => {
+    pendingStatus = null;
+    if (remote && !document.hidden)
+      nextStatus = setTimeout(recheckWorker, online ? 45000 : 8000);
+  });
+  return pendingStatus;
+}
+function recheckWorker() {
+  clearTimeout(nextStatus);
+  if (document.hidden) return;
+  if (running) nextStatus = setTimeout(recheckWorker, 8000);
+  else checkWorker();
+}
+async function readWorkerStatus() {
   try {
     const res = await fetch(endpoint, {
       cache: "no-store",
@@ -608,9 +625,8 @@ if (remote) {
     "font-size:13px;letter-spacing:0;text-decoration:underline";
   $("help").before(classic);
   workerReady = checkWorker();
-  setInterval(() => {
-    if (!document.hidden && !running) checkWorker();
-  }, 45000);
+  document.addEventListener("visibilitychange", recheckWorker);
+  window.addEventListener("online", recheckWorker);
 }
 let ticket = 0,
   metrics = null,
