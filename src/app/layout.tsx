@@ -176,9 +176,10 @@ export async function generateMetadata(): Promise<Metadata> {
       // Branding uploads may store oversized images (a 1.4MB PNG was live at
       // one point) — route through the built-in optimizer so the icon ships
       // as a few KB regardless of what's in the DB.
-      icon: settings?.faviconUrl
-        ? `/_next/image?url=${encodeURIComponent(settings.faviconUrl)}&w=48&q=75`
-        : "/favicon.ico",
+      icon:
+        settings?.faviconUrl && settings.faviconUrl !== "/favicon.ico"
+          ? `/_next/image?url=${encodeURIComponent(settings.faviconUrl)}&w=48&q=75`
+          : "/flux3d-icon.svg",
       // Served by src/app/apple-icon.tsx (file convention)
       apple: "/apple-icon",
     },
