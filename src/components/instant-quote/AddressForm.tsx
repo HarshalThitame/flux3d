@@ -1,13 +1,13 @@
-'use client'
+"use client";
 
-import { motion } from 'framer-motion'
-import type { AddressFieldErrors, AddressFields } from '@/lib/orders'
+import { motion } from "framer-motion";
+import type { AddressFieldErrors, AddressFields } from "@/lib/orders";
 
 type AddressFormProps = {
-  values: AddressFields
-  errors: AddressFieldErrors
-  onChange: (field: keyof AddressFields, value: string) => void
-}
+  values: AddressFields;
+  errors: AddressFieldErrors;
+  onChange: (field: keyof AddressFields, value: string) => void;
+};
 
 function Field({
   label,
@@ -18,15 +18,15 @@ function Field({
   placeholder,
   onChange,
 }: {
-  label: string
-  id: string
-  value: string
-  error?: string
-  required?: boolean
-  placeholder: string
-  onChange: (value: string) => void
+  label: string;
+  id: string;
+  value: string;
+  error?: string;
+  required?: boolean;
+  placeholder: string;
+  onChange: (value: string) => void;
 }) {
-  const errorId = `${id}-error`
+  const errorId = `${id}-error`;
   return (
     <label className="block" htmlFor={id}>
       <div className="mb-2 text-sm font-medium text-[#070b1d]">
@@ -41,15 +41,29 @@ function Field({
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : undefined}
         className={`w-full rounded-[18px] border bg-[#FFFFFF] px-4 py-3 text-sm text-[#070b1d] outline-none transition ${
-          error ? 'border-red-400 ring-1 ring-red-400/30' : 'border-[#6d28d9]/10 focus:border-[#6d28d9]/40'
+          error
+            ? "border-red-400 ring-1 ring-red-400/30"
+            : "border-[#6d28d9]/10 focus:border-[#6d28d9]/40"
         }`}
       />
-      {error ? <div id={errorId} className="mt-2 text-xs font-medium text-red-500" role="alert">{error}</div> : null}
+      {error ? (
+        <div
+          id={errorId}
+          className="mt-2 text-xs font-medium text-red-500"
+          role="alert"
+        >
+          {error}
+        </div>
+      ) : null}
     </label>
-  )
+  );
 }
 
-export default function AddressForm({ values, errors, onChange }: AddressFormProps) {
+export default function AddressForm({
+  values,
+  errors,
+  onChange,
+}: AddressFormProps) {
   return (
     <motion.section
       initial={{ opacity: 0, y: 18 }}
@@ -62,7 +76,7 @@ export default function AddressForm({ values, errors, onChange }: AddressFormPro
           Delivery Address
         </h2>
         <p className="mt-2 text-sm leading-6 text-[#6F7192]">
-          Add the delivery details before submitting your print request. Shipping is free for orders of ₹349 or more.
+          Enter your address to check delivery availability and charges.
         </p>
       </div>
 
@@ -74,7 +88,7 @@ export default function AddressForm({ values, errors, onChange }: AddressFormPro
           error={errors.fullName}
           required
           placeholder="Recipient name"
-          onChange={(value) => onChange('fullName', value)}
+          onChange={(value) => onChange("fullName", value)}
         />
         <Field
           id="phone"
@@ -83,7 +97,7 @@ export default function AddressForm({ values, errors, onChange }: AddressFormPro
           error={errors.phone}
           required
           placeholder="10-digit mobile number"
-          onChange={(value) => onChange('phone', value)}
+          onChange={(value) => onChange("phone", value)}
         />
         <div className="md:col-span-2">
           <Field
@@ -93,7 +107,7 @@ export default function AddressForm({ values, errors, onChange }: AddressFormPro
             error={errors.addressLine1}
             required
             placeholder="House number, street, area"
-            onChange={(value) => onChange('addressLine1', value)}
+            onChange={(value) => onChange("addressLine1", value)}
           />
         </div>
         <div className="md:col-span-2">
@@ -103,7 +117,7 @@ export default function AddressForm({ values, errors, onChange }: AddressFormPro
             value={values.addressLine2}
             error={errors.addressLine2}
             placeholder="Apartment, suite, floor"
-            onChange={(value) => onChange('addressLine2', value)}
+            onChange={(value) => onChange("addressLine2", value)}
           />
         </div>
         <Field
@@ -113,7 +127,7 @@ export default function AddressForm({ values, errors, onChange }: AddressFormPro
           error={errors.city}
           required
           placeholder="City"
-          onChange={(value) => onChange('city', value)}
+          onChange={(value) => onChange("city", value)}
         />
         <Field
           id="state"
@@ -122,7 +136,7 @@ export default function AddressForm({ values, errors, onChange }: AddressFormPro
           error={errors.state}
           required
           placeholder="State"
-          onChange={(value) => onChange('state', value)}
+          onChange={(value) => onChange("state", value)}
         />
         <Field
           id="pincode"
@@ -131,7 +145,7 @@ export default function AddressForm({ values, errors, onChange }: AddressFormPro
           error={errors.pincode}
           required
           placeholder="6-digit pincode"
-          onChange={(value) => onChange('pincode', value)}
+          onChange={(value) => onChange("pincode", value)}
         />
         <Field
           id="landmark"
@@ -139,9 +153,9 @@ export default function AddressForm({ values, errors, onChange }: AddressFormPro
           value={values.landmark}
           error={errors.landmark}
           placeholder="Nearby landmark"
-          onChange={(value) => onChange('landmark', value)}
+          onChange={(value) => onChange("landmark", value)}
         />
       </div>
     </motion.section>
-  )
+  );
 }

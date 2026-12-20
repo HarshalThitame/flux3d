@@ -28,6 +28,36 @@ export async function prepareSources(parts) {
 // signed worker output and independently verifies the entire project.
 export function projectPricing($, enabled) {
   let sources = [];
+  let prepared,
+    saved,
+    warmTimer,
+    navigating = false;
+  // Request upload URLs only. Originals stay local until the customer commits.
+  function prepare(key, approval, originals) {
+    if (prepared?.approval === approval && Date.now() < prepared.until)
+      return prepared.promise;
+    const promise = request(key, approval, originals, true);
+    prepared = { approval, promise, until: Date.now() + 15 * 60_000 };
+    promise.catch(() => {
+      if (prepared?.promise === promise) prepared = null;
+    });
+    return promise;
+  }
+  function go(buy, { ids, guest }) {
+    const url = buy
+      ? (guest ? "/cart/guest?project=" : "/cart/delivery?project=") +
+        ids.join(",")
+      : "/cart";
+    navigating = true;
+    $("saveStage").textContent = buy ? "Opening delivery…" : "Opening cart…";
+    if (
+      window.top === window ||
+      window.top.dispatchEvent(
+        new CustomEvent("flux:checkout", { detail: url, cancelable: true }),
+      )
+    )
+      window.top.location.href = url;
+  }
   let current = "",
     response,
     timer,
@@ -119,6 +149,7 @@ export function projectPricing($, enabled) {
       lock(busy || saving);
       return;
     }
+    clearTimeout(warmTimer);
     current = key;
     response = null;
     clearTimeout(timer);
@@ -132,6 +163,20 @@ export function projectPricing($, enabled) {
         response = q;
         render(q);
         lock(saving);
+        if (
+          q.cartAvailable !== false &&
+          !q.guest &&
+          saved?.approval !== q.key
+        ) {
+          warmTimer = setTimeout(() => {
+            if (key === current && !saving && response === q)
+              prepare(
+                key,
+                q.key,
+                sources.map((plate) => plate.manifest),
+              );
+          }, 400);
+        }
       } catch (e) {
         if (key === current) failure(e);
       }
@@ -143,12 +188,23 @@ export function projectPricing($, enabled) {
       el.inert = false;
     saving = false;
   }
+  function resume() {
+    if (!navigating) return;
+    navigating = false;
+    unlockProject();
+    response = null;
+    $("retryPrice").click();
+  }
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted && saving) {
-      unlockProject();
-      response = null;
-      $("retryPrice").click();
-    }
+    if (event.persisted) resume();
+  });
+  window.addEventListener("message", (event) => {
+    if (
+      event.origin === location.origin &&
+      event.source === window.parent &&
+      event.data === "flux:resume"
+    )
+      resume();
   });
   buttons.forEach(
     (btn, i) =>
@@ -167,8 +223,12 @@ export function projectPricing($, enabled) {
           const key = current,
             approval = response.key,
             batch = sources;
+          // Reopening an unchanged Buy Now project still goes through the
+          // authenticated delivery route and its server-side total checks.
+          if (i && saved?.approval === approval && Date.now() < saved.until)
+            return go(i, saved);
           const originals = batch.map((plate) => plate.manifest);
-          const { uploads } = await request(key, approval, originals, true);
+          const { uploads } = await prepare(key, approval, originals);
           const pending = batch.flatMap((source, plate) =>
             source.files.map((file, index) => ({
               file,
@@ -203,13 +263,9 @@ export function projectPricing($, enabled) {
           if (key !== current)
             throw Error("Project changed. Review your updated total.");
           const { ids, guest } = await request(key, approval, originals, false);
-          $("saveStage").textContent = i
-            ? "Opening delivery…"
-            : "Opening cart…";
-          window.top.location.href = i
-            ? (guest ? "/cart/guest?project=" : "/cart/delivery?project=") +
-              ids.join(",")
-            : "/cart";
+          prepared = null;
+          saved = { approval, ids, guest, until: Date.now() + 15 * 60_000 };
+          go(i, saved);
         } catch (e) {
           unlockProject();
           response = null;

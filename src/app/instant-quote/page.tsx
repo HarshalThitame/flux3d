@@ -1,3 +1,4 @@
+import { StudioMount } from "@/components/providers/StudioSession";
 import { studioEnabled } from "@/lib/quote/studio-access";
 import type { Metadata } from "next";
 import { getPublicSettings } from "@/lib/settings";
@@ -32,10 +33,8 @@ export default async function InstantQuotePage({
   if (studioEnabled() && !modelFileId && params.classic !== "1") {
     const material = typeof params.material === "string" ? params.material : "";
     return (
-      <iframe
-        title="Flux3D Quote Studio"
+      <StudioMount
         src={`/quote-studio?material=${encodeURIComponent(material)}`}
-        className="fixed inset-0 z-[99] h-dvh w-full border-0 bg-white"
       />
     );
   }

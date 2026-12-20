@@ -404,7 +404,7 @@ export default function CartClient({ user }: CartClientProps) {
                   {(verified.taxPaise / 100).toFixed(2)}
                 </div>
               )}
-              {summary.cartDiscountAmount > 0 && (
+              {!notice && summary.cartDiscountAmount > 0 && (
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-[#10B981]">
                     Cart Discount {cartDiscountPercent}%
@@ -414,38 +414,44 @@ export default function CartClient({ user }: CartClientProps) {
                   </span>
                 </div>
               )}
-              {summary.couponDiscountAmount > 0 && summary.appliedCoupon && (
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-[#10B981]">
-                    Coupon ({summary.appliedCoupon.code})
-                  </span>
-                  <span className="font-medium text-[#10B981]">
-                    -₹{summary.couponDiscountAmount.toFixed(2)}
-                  </span>
-                </div>
-              )}
-              {summary.offerDiscountAmount > 0 && summary.appliedOffer && (
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-[#10B981]">
-                    Offer ({summary.appliedOffer.title})
-                  </span>
-                  <span className="font-medium text-[#10B981]">
-                    -₹{summary.offerDiscountAmount.toFixed(2)}
-                  </span>
-                </div>
-              )}
+              {!notice &&
+                summary.couponDiscountAmount > 0 &&
+                summary.appliedCoupon && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-[#10B981]">
+                      Coupon ({summary.appliedCoupon.code})
+                    </span>
+                    <span className="font-medium text-[#10B981]">
+                      -₹{summary.couponDiscountAmount.toFixed(2)}
+                    </span>
+                  </div>
+                )}
+              {!notice &&
+                summary.offerDiscountAmount > 0 &&
+                summary.appliedOffer && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-[#10B981]">
+                      Offer ({summary.appliedOffer.title})
+                    </span>
+                    <span className="font-medium text-[#10B981]">
+                      -₹{summary.offerDiscountAmount.toFixed(2)}
+                    </span>
+                  </div>
+                )}
               <div className="flex items-center justify-between text-sm">
                 <span className="text-[#aeb8d8]">Final Price</span>
                 <span className="font-medium text-[#070b1d]">
-                  ₹{summary.finalPrice.toFixed(2)}
+                  {notice ? "—" : "₹" + summary.finalPrice.toFixed(2)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-[#aeb8d8]">Delivery</span>
                 <span className="font-medium text-[#070b1d]">
-                  {summary.deliveryCharge === 0
-                    ? "FREE"
-                    : `₹${summary.deliveryCharge.toFixed(2)}`}
+                  {notice
+                    ? "—"
+                    : summary.deliveryCharge === 0
+                      ? "FREE"
+                      : `₹${summary.deliveryCharge.toFixed(2)}`}
                 </span>
               </div>
               <div className="border-t border-[#6d28d9]/10 pt-3">

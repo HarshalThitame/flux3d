@@ -1,3 +1,4 @@
+import { StudioBack } from "@/components/providers/StudioSession";
 import "@/app/print-journey.css";
 import { guestCheckoutEnabled } from "@/lib/quote/guest-controls";
 import Link from "next/link";
@@ -82,9 +83,7 @@ export default async function GuestCheckout({
   return (
     <div className="print-journey min-h-screen">
       <main className="guest-delivery mx-auto max-w-2xl px-5 py-12 text-slate-900">
-        <Link href="/cart" className="text-violet-700">
-          ← Cart
-        </Link>
+        <StudioBack project={project} className="text-violet-700" />
         <div className="journey-title my-6">
           <span>Print studio · Checkout</span>
           <h1>{purchase ? "Your payment" : "Continue as guest"}</h1>

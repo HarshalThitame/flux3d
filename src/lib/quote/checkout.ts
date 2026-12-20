@@ -535,7 +535,7 @@ async function cartAmounts(
     );
   }
 
-  const settings = await getSettings();
+  const settings = studio ? null : await getSettings();
   const subtotalPaise = quotes.reduce(
     (sum, quote) => sum + requireSafePaise(quote?.subtotal_paise, "subtotal"),
     0,
@@ -768,9 +768,10 @@ async function cartAmounts(
   const finalMerchandisePaise = tax?.base ?? net;
   const gstPaise = savedGst + (tax?.extra ?? 0);
   let deliveryPaise =
-    finalMerchandisePaise >= Math.round(settings.deliveryChargeThreshold * 100)
-      ? 0
-      : Math.round(settings.defaultDeliveryCharge * 100);
+    settings &&
+    finalMerchandisePaise < Math.round(settings.deliveryChargeThreshold * 100)
+      ? Math.round(settings.defaultDeliveryCharge * 100)
+      : 0;
   if (studio) {
     const shipping = await calculateShippingFromRules({
       pincode: input.pincode,

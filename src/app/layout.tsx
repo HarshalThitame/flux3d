@@ -17,6 +17,7 @@ import MobileBottomBar from "@/components/MobileBottomBar";
 import LoadingProvider from "@/components/providers/LoadingProvider";
 import ThemeProvider from "@/components/providers/ThemeProvider";
 import SmoothScrollProvider from "@/components/providers/SmoothScrollProvider";
+import { StudioSession } from "@/components/providers/StudioSession";
 import PageTransition from "@/components/providers/PageTransition";
 import ClientShellOverlays from "@/components/providers/ClientShellOverlays";
 import { Analytics } from "@vercel/analytics/react";
@@ -265,7 +266,9 @@ export default async function RootLayout({
             <ErrorBoundary>
               <DeferredTracking />
               <LoadingProvider>
-                <PageTransition>{children}</PageTransition>
+                <StudioSession>
+                  <PageTransition>{children}</PageTransition>
+                </StudioSession>
               </LoadingProvider>
             </ErrorBoundary>
             <MobileBottomBar />

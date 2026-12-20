@@ -10,9 +10,9 @@ import {
   ShieldCheck,
   TriangleAlert,
   Truck,
-  ArrowLeft,
 } from "lucide-react";
-import Link from "next/link";
+import { StudioBack } from "@/components/providers/StudioSession";
+
 import { useRouter } from "next/navigation";
 import {
   prepareCartPaymentAction,
@@ -157,6 +157,7 @@ export default function CartDeliveryClient({
     baseSummary,
     address.state,
     address.pincode,
+    true,
   );
   const payableTotal = summary.grandTotal;
   const itemsTotal = summary.itemsTotal;
@@ -454,13 +455,10 @@ export default function CartDeliveryClient({
     <>
       <div className="delivery-shell px-4 pb-16 pt-6 md:px-8">
         <div className="mx-auto max-w-[1280px]">
-          <Link
-            href="/cart"
+          <StudioBack
+            project={selection}
             className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-[#6d28d9] transition-colors hover:text-[#070b1d]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Cart
-          </Link>
+          />
           <div className="journey-title mb-7 flex flex-wrap items-end justify-between gap-5">
             <div>
               <span>
@@ -637,13 +635,14 @@ export default function CartDeliveryClient({
                         {(verified.taxPaise / 100).toFixed(2)}
                       </div>
                     )}
-                    {summary.cartDiscountAmount > 0 && (
+                    {!notice && summary.cartDiscountAmount > 0 && (
                       <div className="flex justify-between text-emerald-700">
                         <span>Cart Discount {cartDiscountPercent}%</span>
                         <span>-₹{summary.cartDiscountAmount.toFixed(2)}</span>
                       </div>
                     )}
-                    {summary.couponDiscountAmount > 0 &&
+                    {!notice &&
+                      summary.couponDiscountAmount > 0 &&
                       summary.appliedCoupon && (
                         <div className="flex justify-between text-emerald-700">
                           <span>Coupon ({summary.appliedCoupon.code})</span>
@@ -652,7 +651,8 @@ export default function CartDeliveryClient({
                           </span>
                         </div>
                       )}
-                    {summary.offerDiscountAmount > 0 &&
+                    {!notice &&
+                      summary.offerDiscountAmount > 0 &&
                       summary.appliedOffer && (
                         <div className="flex justify-between text-emerald-700">
                           <span>Offer ({summary.appliedOffer.title})</span>
@@ -663,14 +663,18 @@ export default function CartDeliveryClient({
                       )}
                     <div className="flex justify-between">
                       <span>Final Price</span>
-                      <span>₹{summary.finalPrice.toFixed(2)}</span>
+                      <span>
+                        {notice ? "—" : "₹" + summary.finalPrice.toFixed(2)}
+                      </span>
                     </div>
                     <div className="flex justify-between">
                       <span>Delivery charge</span>
                       <span>
-                        {summary.deliveryCharge === 0
-                          ? "FREE"
-                          : `₹${summary.deliveryCharge.toFixed(2)}`}
+                        {notice
+                          ? "—"
+                          : summary.deliveryCharge === 0
+                            ? "FREE"
+                            : `₹${summary.deliveryCharge.toFixed(2)}`}
                       </span>
                     </div>
                   </div>
@@ -721,12 +725,10 @@ export default function CartDeliveryClient({
                     </>
                   )}
                 </button>
-                <Link
-                  href="/cart"
+                <StudioBack
+                  project={selection}
                   className="inline-flex w-full items-center justify-center rounded-[18px] border border-[#6d28d9]/10 bg-white/[0.03] px-4 py-3 text-sm font-medium text-[#070b1d] transition-colors hover:bg-white/[0.07]"
-                >
-                  Back to cart
-                </Link>
+                />
               </div>
             </motion.aside>
           </div>

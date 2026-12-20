@@ -10,17 +10,23 @@ export function useStudioSummary(
   base: CartSummary,
   state = "",
   pincode = "",
+  requireDestination = false,
 ) {
   const active = items.some((i) => i.studio);
-  const key = active
-    ? JSON.stringify({
-        quoteVersionIds: items.map((i) => i.quoteVersionId),
-        couponCode: base.appliedCoupon?.code,
-        offerId: base.appliedOffer?.id,
-        state,
-        pincode,
-      })
-    : "";
+  const pendingAddress =
+    active &&
+    requireDestination &&
+    (!state.trim() || !/^\d{6}$/.test(pincode.trim()));
+  const key =
+    active && !pendingAddress
+      ? JSON.stringify({
+          quoteVersionIds: items.map((i) => i.quoteVersionId),
+          couponCode: base.appliedCoupon?.code,
+          offerId: base.appliedOffer?.id,
+          state,
+          pincode,
+        })
+      : "";
   const [response, setResponse] = useState<{ key: string; result: Result }>();
   useEffect(() => {
     if (!key) return;
@@ -70,6 +76,10 @@ export function useStudioSummary(
   return {
     summary,
     verified: q,
-    notice: active && !q ? (result?.error ?? "Checking your total…") : "",
+    notice: pendingAddress
+      ? "Enter your state and 6-digit pincode to see delivery and total."
+      : active && !q
+        ? (result?.error ?? "Checking your total…")
+        : "",
   };
 }
