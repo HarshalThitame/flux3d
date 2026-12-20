@@ -3,7 +3,7 @@ import * as T from "three";
 // Bambu Studio 02.09.02.62, stock 0.4 mm profiles. Lips are outside the printable envelope.
 // World axes: +Y is height, +Z faces the operator, one unit is one mm.
 export const BEDS = {
-  X1C: { width: 256, depth: 256, height: 250 },
+  X2D: { width: 256, depth: 256, height: 261 },
   A1: { width: 256, depth: 256, height: 256 },
   A2L: { width: 330, depth: 320, height: 325 },
 };
@@ -24,7 +24,7 @@ export function placeOnBed(object) {
   return box.getSize(new T.Vector3());
 }
 
-/** @param {'A1'|'A2L'|'X1C'} printer */
+/** @param {'A1'|'A2L'|'X2D'} printer */
 export function createPlate(printer) {
   const { width, depth } = BEDS[printer];
   const large = printer === "A2L";
@@ -134,19 +134,6 @@ export function createPlate(printer) {
     for (let n = 50; n < width; n += 50) {
       ctx.fillText(n, n - 3, depth - 3);
       ctx.fillText(n, 2, depth + 1 - n);
-    }
-    if (printer === "X1C") {
-      ctx.fillStyle = "#773e34";
-      ctx.fillRect(0, depth - 28, 18, 28);
-      ctx.strokeStyle = "#ffb349";
-      ctx.lineWidth = 0.8;
-      for (let x = 0; x < 18; x += 4) {
-        ctx.beginPath();
-        ctx.moveTo(x, depth);
-        ctx.lineTo(x + 3, depth - 28);
-        ctx.stroke();
-      }
-      ctx.fillStyle = "#e5e4da";
     }
     ctx.font = "bold 6px Arial";
     ctx.fillText(printer + "   /   " + width + " × " + depth + " mm", 6, 10);

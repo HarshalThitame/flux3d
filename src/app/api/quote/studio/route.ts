@@ -217,6 +217,7 @@ export async function GET(req: Request) {
         {
           ...(await jobs.status()),
           signedIn: !!owner,
+          draftOwner: owner ?? "guest",
           formats:
             process.env.FLUX_STUDIO_FORMATS === "1" &&
             !!controls?.formats.length &&

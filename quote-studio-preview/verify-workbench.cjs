@@ -100,7 +100,7 @@ const assert = require("node:assert/strict");
     await p.click("#reset");
     assert.equal(await p.inputValue("#supports"), "auto");
     await p.selectOption("#mat", "ASA");
-    assert.equal(await p.textContent("#machineName"), "Bambu Lab X1 Carbon");
+    assert.equal(await p.textContent("#machineName"), "Bambu Lab X2D");
     assert.match(await p.textContent("#rateSummary"), /₹7.00/);
     assert.deepEqual(errors, []);
     console.log(

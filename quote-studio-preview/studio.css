@@ -1421,3 +1421,13 @@ footer:has(#checkoutActions:not([hidden])) {
     bottom: calc(83px + env(safe-area-inset-bottom));
   }
 }
+#draftInfo {
+  font-size: 11px;
+  color: #655e53;
+  margin: 6px 0;
+}
+#clearDraft {
+  font-size: inherit;
+  text-decoration: underline;
+  padding: 4px;
+}

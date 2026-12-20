@@ -1501,6 +1501,16 @@ footer:has(#checkoutActions:not([hidden])) {
     bottom: calc(83px + env(safe-area-inset-bottom));
   }
 }
+#draftInfo {
+  font-size: 11px;
+  color: #655e53;
+  margin: 6px 0;
+}
+#clearDraft {
+  font-size: inherit;
+  text-decoration: underline;
+  padding: 4px;
+}
 
     </style>
   </head>
@@ -1565,7 +1575,7 @@ footer:has(#checkoutActions:not([hidden])) {
       <div class="bedPicker">
         <div id="machines" role="group" aria-label="Select Bambu Lab printer">
           <button value="A1">A1</button><button value="A2L">A2L</button
-          ><button value="X1C">X1C</button>
+          ><button value="X2D">X2D</button>
         </div>
         <div>
           <strong id="machineName"></strong>
@@ -1604,6 +1614,7 @@ footer:has(#checkoutActions:not([hidden])) {
         </div>
         <div id="plates"></div>
         <div id="objects"></div>
+        <div id="draftInfo" hidden><span id="draftStatus" role="status"></span> <button id="clearDraft">Clear draft</button></div>
         <div class="actions">
           <button id="add"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg> STL</button
           ><button id="auto"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-wand-sparkles" aria-hidden="true"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"></path><path d="m14 7 3 3"></path><path d="M5 6v4"></path><path d="M19 14v4"></path><path d="M10 2v2"></path><path d="M7 8H3"></path><path d="M21 16h-4"></path><path d="M11 3H9"></path></svg> Auto orient</button>
@@ -54596,7 +54607,7 @@ void main() {
 	// Bambu Studio 02.09.02.62, stock 0.4 mm profiles. Lips are outside the printable envelope.
 	// World axes: +Y is height, +Z faces the operator, one unit is one mm.
 	const BEDS = {
-	  X1C: { width: 256, depth: 256, height: 250 },
+	  X2D: { width: 256, depth: 256, height: 261 },
 	  A1: { width: 256, depth: 256, height: 256 },
 	  A2L: { width: 330, depth: 320, height: 325 },
 	};
@@ -54617,7 +54628,7 @@ void main() {
 	  return box.getSize(new Vector3());
 	}
 
-	/** @param {'A1'|'A2L'|'X1C'} printer */
+	/** @param {'A1'|'A2L'|'X2D'} printer */
 	function createPlate(printer) {
 	  const { width, depth } = BEDS[printer];
 	  const large = printer === "A2L";
@@ -54727,19 +54738,6 @@ void main() {
 	    for (let n = 50; n < width; n += 50) {
 	      ctx.fillText(n, n - 3, depth - 3);
 	      ctx.fillText(n, 2, depth + 1 - n);
-	    }
-	    if (printer === "X1C") {
-	      ctx.fillStyle = "#773e34";
-	      ctx.fillRect(0, depth - 28, 18, 28);
-	      ctx.strokeStyle = "#ffb349";
-	      ctx.lineWidth = 0.8;
-	      for (let x = 0; x < 18; x += 4) {
-	        ctx.beginPath();
-	        ctx.moveTo(x, depth);
-	        ctx.lineTo(x + 3, depth - 28);
-	        ctx.stroke();
-	      }
-	      ctx.fillStyle = "#e5e4da";
 	    }
 	    ctx.font = "bold 6px Arial";
 	    ctx.fillText(printer + "   /   " + width + " × " + depth + " mm", 6, 10);
@@ -57644,24 +57642,34 @@ void main() {
 	// signed worker output and independently verifies the entire project.
 	function projectPricing($, enabled) {
 	  let sources = [];
-	  let prepared, saved, warmTimer, navigating = false;
+	  let prepared,
+	    saved,
+	    warmTimer,
+	    navigating = false;
 	  // Request upload URLs only. Originals stay local until the customer commits.
 	  function prepare(key, approval, originals) {
-	    if (prepared?.approval === approval && Date.now() < prepared.until) return prepared.promise;
+	    if (prepared?.approval === approval && Date.now() < prepared.until)
+	      return prepared.promise;
 	    const promise = request(key, approval, originals, true);
-	    prepared = {approval, promise, until: Date.now() + 15 * 60_000};
+	    prepared = { approval, promise, until: Date.now() + 15 * 60_000 };
 	    promise.catch(() => {
 	      if (prepared?.promise === promise) prepared = null;
 	    });
 	    return promise;
 	  }
-	  function go(buy, {ids,guest}) {
+	  function go(buy, { ids, guest }) {
 	    const url = buy
-	      ? (guest ? "/cart/guest?project=" : "/cart/delivery?project=") + ids.join(",")
+	      ? (guest ? "/cart/guest?project=" : "/cart/delivery?project=") +
+	        ids.join(",")
 	      : "/cart";
 	    navigating = true;
 	    $("saveStage").textContent = buy ? "Opening delivery…" : "Opening cart…";
-	    if (window.top === window || window.top.dispatchEvent(new CustomEvent("flux:checkout", { detail: url, cancelable:true })))
+	    if (
+	      window.top === window ||
+	      window.top.dispatchEvent(
+	        new CustomEvent("flux:checkout", { detail: url, cancelable: true }),
+	      )
+	    )
 	      window.top.location.href = url;
 	  }
 	  let current = "",
@@ -57769,10 +57777,18 @@ void main() {
 	        response = q;
 	        render(q);
 	        lock(saving);
-	        if (q.cartAvailable !== false && !q.guest && saved?.approval !== q.key) {
+	        if (
+	          q.cartAvailable !== false &&
+	          !q.guest &&
+	          saved?.approval !== q.key
+	        ) {
 	          warmTimer = setTimeout(() => {
 	            if (key === current && !saving && response === q)
-	              prepare(key, q.key, sources.map(plate => plate.manifest));
+	              prepare(
+	                key,
+	                q.key,
+	                sources.map((plate) => plate.manifest),
+	              );
 	          }, 400);
 	        }
 	      } catch (e) {
@@ -57793,9 +57809,16 @@ void main() {
 	    response = null;
 	    $("retryPrice").click();
 	  }
-	  window.addEventListener("pageshow", event => { if (event.persisted) resume(); });
-	  window.addEventListener("message", event => {
-	    if (event.origin === location.origin && event.source === window.parent && event.data === "flux:resume") resume();
+	  window.addEventListener("pageshow", (event) => {
+	    if (event.persisted) resume();
+	  });
+	  window.addEventListener("message", (event) => {
+	    if (
+	      event.origin === location.origin &&
+	      event.source === window.parent &&
+	      event.data === "flux:resume"
+	    )
+	      resume();
 	  });
 	  buttons.forEach(
 	    (btn, i) =>
@@ -57867,6 +57890,78 @@ void main() {
 	      }),
 	  );
 	  return refresh;
+	}
+
+	// The browser stores the source files once. Slider changes only write metadata.
+	// Replace both atomically when the user adds, removes or replaces a model.
+	async function openDraft(owner) {
+	  const db = await new Promise((resolve, reject) => {
+	    const request = indexedDB.open("flux3d-studio", 1);
+	    request.onupgradeneeded = () => request.result.createObjectStore("drafts");
+	    request.onsuccess = () => resolve(request.result);
+	    request.onerror = request.onblocked = () =>
+	      reject(Error("Draft unavailable"));
+	  });
+	  db.onversionchange = () => db.close();
+	  const filesKey = "files/" + owner;
+	  const revisionKey = "revision/" + owner;
+	  const store = db.transaction("drafts").objectStore("drafts");
+	  const revision = store.get(revisionKey);
+	  const metadata = store.get(owner);
+	  const models = store.get(filesKey);
+	  const done = (tx) =>
+	    new Promise((resolve, reject) => {
+	      tx.oncomplete = () => resolve();
+	      tx.onabort = () => reject(tx.error);
+	    });
+	  await done(store.transaction);
+	  let version = revision.result;
+	  let previous = models.result || [];
+	  let last = JSON.stringify(metadata.result);
+	  return {
+	    data: metadata.result,
+	    files: previous,
+	    async save(data, files) {
+	      const next = JSON.stringify(data);
+	      const changed =
+	        files.length !== previous.length ||
+	        files.some((item, i) => item !== previous[i]);
+	      if (!changed && last === next) return;
+	      const tx = db.transaction("drafts", "readwrite");
+	      const drafts = tx.objectStore("drafts");
+	      if (data) {
+	        // Another tab may have replaced the files since this tab opened.
+	        const expected = version;
+	        if (changed) {
+	          version = crypto.randomUUID();
+	          drafts.put(files, filesKey);
+	          drafts.put(version, revisionKey);
+	        } else {
+	          const check = drafts.get(revisionKey);
+	          check.onsuccess = () => {
+	            if (check.result !== expected) {
+	              drafts.put(files, filesKey);
+	              drafts.put(expected, revisionKey);
+	            }
+	          };
+	        }
+	        drafts.put(data, owner);
+	      } else {
+	        drafts.delete(revisionKey);
+	        drafts.delete(owner);
+	        drafts.delete(filesKey);
+	      }
+	      previous = files;
+	      last = next;
+	      try {
+	        await done(tx);
+	      } catch (error) {
+	        previous = [];
+	        last = null;
+	        throw error;
+	      }
+	    },
+	  };
 	}
 
 	const decode = (hex) =>
@@ -58129,6 +58224,7 @@ void main() {
 	model.name = "Helix vase.stl";
 	model.userData.demo = true;
 	const pages = [];
+	let draft, workerReady;
 	let currentPage,
 	  adding = false,
 	  batch = false;
@@ -58394,7 +58490,7 @@ void main() {
 	      catalog.find((m) => m.name === "PLA") ??
 	      catalog[0];
 	    $("mat").value = pick.name;
-	    if (needsEnclosure(pick.name) && printer !== "X1C") selectBed("X1C");
+	    if (needsEnclosure(pick.name) && printer !== "X2D") selectBed("X2D");
 	    renderColors(previous?.id === pick.id ? previousColor : undefined);
 	    if (
 	      previous &&
@@ -58437,6 +58533,7 @@ void main() {
 	  $("retryPrice").onclick =
 	    () => pricing();
 	function pricing() {
+	  if (draft) queueMicrotask(saveDraft);
 	  const material = selectedMaterial();
 	  const complete = pages.filter((p) => p.result);
 	  $("estimate").textContent = metrics ? rupees(cost(metrics)) : "₹ —";
@@ -58529,7 +58626,7 @@ void main() {
 	  classic.style.cssText =
 	    "font-size:13px;letter-spacing:0;text-decoration:underline";
 	  $("help").before(classic);
-	  checkWorker();
+	  workerReady = checkWorker();
 	  setInterval(() => {
 	    if (!document.hidden && !running) checkWorker();
 	  }, 45000);
@@ -58553,8 +58650,7 @@ void main() {
 	  pricing();
 	  projectList();
 	  $("height").textContent =
-	    [printer === "A2L" ? "0.24" : "0.28", "0.20", "0.12", "0.08"][layer] +
-	    " mm";
+	    [printer === "A1" ? "0.28" : "0.24", "0.20", "0.12", "0.08"][layer] + " mm";
 	  $("quality").textContent = [
 	    "Quick print with visible layers.",
 	    "Balanced speed and surface detail.",
@@ -58566,7 +58662,7 @@ void main() {
 	    ? [
 	        selected.summary,
 	        selected.density ? selected.density + " g/cm³" : "",
-	        needsEnclosure(selected.name) ? "X1 Carbon profile" : "",
+	        needsEnclosure(selected.name) ? "X2D profile" : "",
 	        compatible(selected.name) ? "" : "Slicer profile unavailable",
 	      ]
 	        .filter(Boolean)
@@ -58620,11 +58716,7 @@ void main() {
 	  const full = arrange(currentPage.parts, bed);
 	  valid = fitsBed(full, bed);
 	  $("fit").textContent = valid
-	    ? "✓ Fits " +
-	      printer +
-	      (printer === "X1C" && full.x > 220 && full.z > 200
-	        ? " · Check exclusion zone"
-	        : "")
+	    ? "✓ Fits " + printer
 	    : fitsBed(full, BEDS.A2L)
 	      ? "Too large for " + printer + " · Fits A2L"
 	      : "Outside build volume";
@@ -58633,7 +58725,7 @@ void main() {
 	  draw();
 	}
 	function selectBed(id) {
-	  if (id !== "X1C" && needsEnclosure($("mat").value)) {
+	  if (id !== "X2D" && needsEnclosure($("mat").value)) {
 	    const allowed = catalog.find(
 	      (m) => !needsEnclosure(m.name) && compatible(m.name),
 	    );
@@ -58658,15 +58750,14 @@ void main() {
 	  }
 	  for (const button of $("machines").children)
 	    button.setAttribute("aria-pressed", String(button.value === id));
-	  $("machineName").textContent =
-	    id === "X1C" ? "Bambu Lab X1 Carbon" : "Bambu Lab " + id;
+	  $("machineName").textContent = "Bambu Lab " + id;
 	  $("volume").textContent =
 	    bed.width + " × " + bed.depth + " × " + bed.height + " mm";
 	  resetView();
 	  measure();
 	}
 	for (const button of $("machines").children) {
-	  if (!context && button.value === "X1C") button.disabled = true;
+	  if (!context && button.value === "X2D") button.disabled = true;
 	  button.onclick = () => selectBed(button.value);
 	}
 	selectBed("A1");
@@ -58812,6 +58903,35 @@ void main() {
 	$("upload").onclick = () => pick("replace");
 	$("newPlate").onclick = () => pick("plate");
 	$("add").onclick = () => pick("add");
+	function makePart(asset, mesh) {
+	  const file = asset.file;
+	  // Reject truncated binary headers before STLLoader allocates by face count.
+
+	  if (mesh.byteLength < 84) throw Error();
+	  if (84 + new DataView(mesh).getUint32(80, true) * 50 !== mesh.byteLength) {
+	    const decoder = new TextDecoder();
+	    if (
+	      !/^solid\b/.test(decoder.decode(mesh.slice(0, 64))) ||
+	      !/\bendsolid\b/.test(decoder.decode(mesh.slice(-1024)))
+	    )
+	      throw Error();
+	  }
+	  const geo = new STLLoader().parse(mesh);
+	  geo.rotateX(-Math.PI / 2);
+	  geo.center();
+	  geo.computeBoundingBox();
+	  const dims = geo.boundingBox.getSize(new Vector3());
+	  if (!dims.toArray().every((d) => Number.isFinite(d) && d > 0)) throw Error();
+	  geo.translate(0, dims.y / 2, 0);
+	  geo.computeVertexNormals();
+	  const part = new Mesh(geo, model.material.clone());
+	  part.name = file.name;
+	  part.sourceFile = file;
+	  part.asset = asset;
+	  part.conversion = asset.conversion;
+	  part.castShadow = true;
+	  return part;
+	}
 	$("picker").onchange = async (e) => {
 	  const files = Array.from(e.target.files);
 	  e.target.value = "";
@@ -58880,34 +59000,12 @@ void main() {
 	        throw Error(
 	          "Open fewer models at a time to keep the preview responsive.",
 	        );
-	      // Reject truncated binary headers before STLLoader allocates by face count.
-	      const mesh = source.stl;
-	      if (mesh.byteLength < 84) throw Error();
-	      if (
-	        84 + new DataView(mesh).getUint32(80, true) * 50 !==
-	        mesh.byteLength
-	      ) {
-	        const decoder = new TextDecoder();
-	        if (
-	          !/^solid\b/.test(decoder.decode(mesh.slice(0, 64))) ||
-	          !/\bendsolid\b/.test(decoder.decode(mesh.slice(-1024)))
-	        )
-	          throw Error();
-	      }
-	      const geo = new STLLoader().parse(mesh);
-	      geo.rotateX(-Math.PI / 2);
-	      geo.center();
-	      geo.computeBoundingBox();
-	      const dims = geo.boundingBox.getSize(new Vector3());
-	      if (!dims.toArray().every((d) => Number.isFinite(d) && d > 0))
-	        throw Error();
-	      geo.translate(0, dims.y / 2, 0);
-	      geo.computeVertexNormals();
-	      const part = new Mesh(geo, model.material.clone());
-	      part.name = file.name;
-	      part.sourceFile = file;
-	      part.conversion = source.receipt;
-	      part.castShadow = true;
+	      const asset = {
+	        file,
+	        conversion: source.receipt,
+	        preview: convert ? new Blob([source.stl]) : null,
+	      };
+	      const part = makePart(asset, source.stl);
 	      parts.push(part);
 	    }
 	    if (importing) modal.close();
@@ -58922,7 +59020,8 @@ void main() {
 	      importing && error.message ? error.message : message;
 	    return;
 	  }
-	  const target = adding === "plate" ? newPage() : currentPage;
+	  const target =
+	    adding === "plate" && !model.userData.demo ? newPage() : currentPage;
 	  if ((adding !== "add" || model.userData.demo) && target === currentPage)
 	    removePart(target, model);
 	  target.parts.add(...parts);
@@ -58956,7 +59055,7 @@ void main() {
 	  invalidate();
 	};
 	$("mat").onchange = () => {
-	  if (needsEnclosure($("mat").value)) selectBed("X1C");
+	  if (needsEnclosure($("mat").value)) selectBed("X2D");
 	  renderColors();
 	  invalidate();
 	};
@@ -59436,6 +59535,7 @@ void main() {
 	        }
 	        if (advancedPrice) {
 	          result.receipt = id;
+	          result.slicedAt = Date.now();
 	          result.sources = sources;
 	        }
 	        metrics = currentPage.result = result;
@@ -59587,21 +59687,186 @@ void main() {
 	        ? "Open a model and slice every plate. Review the results, choose a finish and quantity, then use the checkout buttons next to View results."
 	        : "Open a model. Add parts with + or start another plate with + Plate. Offline jobs wait up to 24 hours. View your latest request in Saved slices. For checkout, open Classic and upload there."
 	      : live
-	        ? "Open replaces the selected part. + adds parts to this plate. + Plate opens files on a new plate. Select a file in Pricing to orient or scale it. Auto supports are on by default. Turning them off runs a Bambu check. Drag below the plate to inspect it. Teal lines show generated supports after slicing. Rates and available colours come from Flux3D Materials. ABS and ASA select X1 Carbon."
+	        ? "Open replaces the selected part. + adds parts to this plate. + Plate opens files on a new plate. Select a file in Pricing to orient or scale it. Auto supports are on by default. Turning them off runs a Bambu check. Drag below the plate to inspect it. Teal lines show generated supports after slicing. Rates and available colours come from Flux3D Materials. ABS and ASA select X2D."
 	        : "Drag to orbit. Pinch or scroll to zoom. Use the file name to preview an STL locally in millimetres. No files are uploaded.<br><br>Open the local studio to load current material prices and slice your model.",
 	  );
 	for (const btn of document.querySelectorAll("button[title]"))
 	  btn.setAttribute("aria-label", btn.title);
 
 	if (live) {
-	  loadCatalog();
+	  const materialsReady = loadCatalog();
+	  if (remote) startDraft(materialsReady);
 	  if (!remote) window.addEventListener("focus", loadCatalog);
 	} else {
 	  $("mat").replaceChildren(new Option("Open local studio", ""));
 	  $("rates").hidden = true;
 	}
 
-	$("studioStart").remove();
+	if (!remote) $("studioStart").remove();
+	else $("studioStart").style.display = "none";
+
+	function draftFields() {
+	  return document.querySelectorAll(
+	    "#supports, #density, #repeats, #finishing, #advanced [data-field]",
+	  );
+	}
+
+	function draftNotice(message) {
+	  $("draftInfo").hidden = false;
+	  $("draftStatus").textContent = message;
+	  $("clearDraft").hidden = !draft;
+	}
+
+	async function saveDraft() {
+	  if (!draft || loading || !selectedMaterial()) return;
+	  const files = [];
+	  const data = {
+	    printer,
+	    layer,
+	    material: selectedMaterial().id,
+	    color: $("colour").textContent,
+	    active: pages.indexOf(currentPage),
+	    fields: Object.fromEntries(
+	      [...draftFields()].map((el) => [el.id || el.dataset.field, el.value]),
+	    ),
+	    plates: pages.map((p) => ({
+	      selected: p.parts.children.indexOf(p.selected),
+	      parts: p.parts.children.map((part) => ({
+	        asset: part.asset ? files.push(part.asset) - 1 : null,
+	        scale: part.scale.x,
+	        rotation: part.quaternion.toArray(),
+	        placement: part.userData.placement,
+	      })),
+	      result: p.result?.sources
+	        ? { ...p.result, sources: { ...p.result.sources, files: undefined } }
+	        : null,
+	    })),
+	  };
+	  try {
+	    if (!files.length && !draft.hasModels) return;
+	    draft.hasModels = !!files.length;
+	    await draft.save(files.length ? data : null, files);
+	    if (files.length) draftNotice("Saved on this browser");
+	    else $("draftInfo").hidden = true;
+	  } catch {
+	    draftNotice("Draft not saved. Check browser storage.");
+	  }
+	}
+
+	async function restoreDraft(data, files) {
+	  const restored = [];
+	  for (const plateData of data.plates) {
+	    const parts = new Group();
+	    for (const item of plateData.parts) {
+	      const asset = files[item.asset];
+	      if (!asset) throw Error("Missing model");
+	      const part = makePart(
+	        asset,
+	        await (asset.preview || asset.file).arrayBuffer(),
+	      );
+	      part.quaternion.fromArray(item.rotation);
+	      part.scale.setScalar(item.scale);
+	      part.userData.placement = item.placement;
+	      parts.add(part);
+	    }
+	    restored.push({
+	      parts,
+	      selected: parts.children[plateData.selected],
+	      paths: null,
+	      result: null,
+	    });
+	  }
+	  const mat = catalog.find((m) => m.id === data.material);
+	  if (mat) $("mat").value = mat.name;
+	  selectBed(needsEnclosure($("mat").value) ? "X2D" : data.printer);
+	  for (const el of draftFields()) {
+	    const value = data.fields[el.id || el.dataset.field];
+	    if (
+	      value !== undefined &&
+	      (!el.options || [...el.options].some((o) => o.value === value))
+	    )
+	      el.value = value;
+	  }
+	  layer = data.layer;
+	  choose("levels", layer);
+	  $("percent").textContent = $("density").value + "%";
+	  syncSupports();
+	  scene.remove(currentPage.parts);
+	  removePart(currentPage, model);
+	  pages.splice(0, pages.length, ...restored);
+	  for (const [i, p] of pages.entries()) {
+	    arrange(p.parts, bed);
+	    const result = data.plates[i].result;
+	    if (
+	      mat &&
+	      advancedPrice &&
+	      result?.printer === printer &&
+	      Date.now() - result.slicedAt < 86400000
+	    ) {
+	      result.sources.files = p.parts.children.map((part) => part.sourceFile);
+	      p.result = result;
+	    }
+	  }
+	  renderColors(data.color);
+	  switchPage(pages[data.active]);
+	}
+
+	async function startDraft(materialsReady) {
+	  let storage;
+	  try {
+	    const info = await workerReady;
+	    if (!info) throw Error();
+	    storage = await openDraft(info.draftOwner || "guest");
+	    const { data, files } = storage;
+	    delete storage.data;
+	    delete storage.files;
+	    if (
+	      data &&
+	      pages.length === 1 &&
+	      model.userData.demo &&
+	      !running &&
+	      !modal.open
+	    ) {
+	      $("studioStart").style.display = "grid";
+	      $("studioStart").style.pointerEvents = "auto";
+	      await materialsReady;
+	      await restoreDraft(data, files);
+	      storage.hasModels = true;
+	      draft = storage;
+	      draftNotice("Restored from this browser");
+	    } else {
+	      draft = storage;
+	      saveDraft();
+	    }
+	  } catch {
+	    draft = storage;
+	    draftNotice(
+	      storage ? "Could not restore draft" : "Browser draft unavailable",
+	    );
+	  } finally {
+	    $("studioStart").remove();
+	  }
+	}
+
+	$("clearDraft").onclick = () => {
+	  if (!draft || running || batch) return;
+	  show(
+	    "Clear saved draft?",
+	    "<p>Remove these models and settings from this browser?</p><button class='primary' id='confirmClear'>Clear draft</button>",
+	  );
+	  $("confirmClear").onclick = async () => {
+	    const storage = draft;
+	    draft = null;
+	    try {
+	      await storage.save(null, []);
+	      location.replace(location.href);
+	    } catch {
+	      draft = storage;
+	      modal.close();
+	      draftNotice("Could not clear draft");
+	    }
+	  };
+	};
 
 })();
 ;

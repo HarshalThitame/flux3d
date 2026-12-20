@@ -48,7 +48,7 @@ export default function ViewerSection({
   const platePicker = (
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <span>Plate preview</span>
-      {(["A1", "A2L", "X1C"] as const).map((id) => (
+      {(["A1", "A2L", "X2D"] as const).map((id) => (
         <button
           key={id}
           type="button"

@@ -3,7 +3,9 @@ import { getHighestCartDiscountTier } from "./pricing-waterfall";
 
 const amount = z.number().finite().min(0).max(1_000_000);
 const percent = z.number().min(0).max(100);
-export const printers = ["A1", "A2L", "X1C"] as const;
+export const printers = ["A1", "A2L", "X2D"] as const;
+// Keep existing signed X1C plates and historical pricing overrides readable.
+const storedPrinter = z.enum([...printers, "X1C"] as const);
 export const finishes = ["none", "sanded", "sanded-painted"] as const;
 export const optionsSchema = z
   .object({
@@ -14,7 +16,7 @@ export const optionsSchema = z
     overrides: z
       .array(
         z.object({
-          printer: z.enum(printers),
+          printer: storedPrinter,
           material: z.string().max(80),
           rate: amount,
         }),
@@ -91,7 +93,7 @@ export const settingsSchema = z
   });
 export type StudioSettings = z.infer<typeof settingsSchema>;
 export const plateSchema = z.object({
-  printer: z.enum(printers),
+  printer: storedPrinter,
   grams: z.number().positive().max(100000),
   seconds: z.number().int().positive().max(100000000),
   materialId: z.string().min(1),

@@ -15,6 +15,7 @@ import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { projectPricing, prepareSources } from "./pricing.js";
+import { openDraft } from "./draft.js";
 import { convertedModel } from "./import-model.js";
 const $ = (s) => document.getElementById(s),
   view = $("view"),
@@ -204,6 +205,7 @@ model.castShadow = true;
 model.name = "Helix vase.stl";
 model.userData.demo = true;
 const pages = [];
+let draft, workerReady;
 let currentPage,
   adding = false,
   batch = false;
@@ -469,7 +471,7 @@ async function loadCatalog() {
       catalog.find((m) => m.name === "PLA") ??
       catalog[0];
     $("mat").value = pick.name;
-    if (needsEnclosure(pick.name) && printer !== "X1C") selectBed("X1C");
+    if (needsEnclosure(pick.name) && printer !== "X2D") selectBed("X2D");
     renderColors(previous?.id === pick.id ? previousColor : undefined);
     if (
       previous &&
@@ -512,6 +514,7 @@ $("finishing").onchange =
   $("retryPrice").onclick =
     () => pricing();
 function pricing() {
+  if (draft) queueMicrotask(saveDraft);
   const material = selectedMaterial();
   const complete = pages.filter((p) => p.result);
   $("estimate").textContent = metrics ? rupees(cost(metrics)) : "₹ —";
@@ -604,7 +607,7 @@ if (remote) {
   classic.style.cssText =
     "font-size:13px;letter-spacing:0;text-decoration:underline";
   $("help").before(classic);
-  checkWorker();
+  workerReady = checkWorker();
   setInterval(() => {
     if (!document.hidden && !running) checkWorker();
   }, 45000);
@@ -628,8 +631,7 @@ function refresh() {
   pricing();
   projectList();
   $("height").textContent =
-    [printer === "A2L" ? "0.24" : "0.28", "0.20", "0.12", "0.08"][layer] +
-    " mm";
+    [printer === "A1" ? "0.28" : "0.24", "0.20", "0.12", "0.08"][layer] + " mm";
   $("quality").textContent = [
     "Quick print with visible layers.",
     "Balanced speed and surface detail.",
@@ -641,7 +643,7 @@ function refresh() {
     ? [
         selected.summary,
         selected.density ? selected.density + " g/cm³" : "",
-        needsEnclosure(selected.name) ? "X1 Carbon profile" : "",
+        needsEnclosure(selected.name) ? "X2D profile" : "",
         compatible(selected.name) ? "" : "Slicer profile unavailable",
       ]
         .filter(Boolean)
@@ -695,11 +697,7 @@ function measure() {
   const full = arrange(currentPage.parts, bed);
   valid = fitsBed(full, bed);
   $("fit").textContent = valid
-    ? "✓ Fits " +
-      printer +
-      (printer === "X1C" && full.x > 220 && full.z > 200
-        ? " · Check exclusion zone"
-        : "")
+    ? "✓ Fits " + printer
     : fitsBed(full, BEDS.A2L)
       ? "Too large for " + printer + " · Fits A2L"
       : "Outside build volume";
@@ -708,7 +706,7 @@ function measure() {
   draw();
 }
 function selectBed(id) {
-  if (id !== "X1C" && needsEnclosure($("mat").value)) {
+  if (id !== "X2D" && needsEnclosure($("mat").value)) {
     const allowed = catalog.find(
       (m) => !needsEnclosure(m.name) && compatible(m.name),
     );
@@ -733,15 +731,14 @@ function selectBed(id) {
   }
   for (const button of $("machines").children)
     button.setAttribute("aria-pressed", String(button.value === id));
-  $("machineName").textContent =
-    id === "X1C" ? "Bambu Lab X1 Carbon" : "Bambu Lab " + id;
+  $("machineName").textContent = "Bambu Lab " + id;
   $("volume").textContent =
     bed.width + " × " + bed.depth + " × " + bed.height + " mm";
   resetView();
   measure();
 }
 for (const button of $("machines").children) {
-  if (!context && button.value === "X1C") button.disabled = true;
+  if (!context && button.value === "X2D") button.disabled = true;
   button.onclick = () => selectBed(button.value);
 }
 selectBed("A1");
@@ -887,6 +884,35 @@ function pick(mode) {
 $("upload").onclick = () => pick("replace");
 $("newPlate").onclick = () => pick("plate");
 $("add").onclick = () => pick("add");
+function makePart(asset, mesh) {
+  const file = asset.file;
+  // Reject truncated binary headers before STLLoader allocates by face count.
+
+  if (mesh.byteLength < 84) throw Error();
+  if (84 + new DataView(mesh).getUint32(80, true) * 50 !== mesh.byteLength) {
+    const decoder = new TextDecoder();
+    if (
+      !/^solid\b/.test(decoder.decode(mesh.slice(0, 64))) ||
+      !/\bendsolid\b/.test(decoder.decode(mesh.slice(-1024)))
+    )
+      throw Error();
+  }
+  const geo = new STLLoader().parse(mesh);
+  geo.rotateX(-Math.PI / 2);
+  geo.center();
+  geo.computeBoundingBox();
+  const dims = geo.boundingBox.getSize(new T.Vector3());
+  if (!dims.toArray().every((d) => Number.isFinite(d) && d > 0)) throw Error();
+  geo.translate(0, dims.y / 2, 0);
+  geo.computeVertexNormals();
+  const part = new T.Mesh(geo, model.material.clone());
+  part.name = file.name;
+  part.sourceFile = file;
+  part.asset = asset;
+  part.conversion = asset.conversion;
+  part.castShadow = true;
+  return part;
+}
 $("picker").onchange = async (e) => {
   const files = Array.from(e.target.files);
   e.target.value = "";
@@ -955,34 +981,12 @@ $("picker").onchange = async (e) => {
         throw Error(
           "Open fewer models at a time to keep the preview responsive.",
         );
-      // Reject truncated binary headers before STLLoader allocates by face count.
-      const mesh = source.stl;
-      if (mesh.byteLength < 84) throw Error();
-      if (
-        84 + new DataView(mesh).getUint32(80, true) * 50 !==
-        mesh.byteLength
-      ) {
-        const decoder = new TextDecoder();
-        if (
-          !/^solid\b/.test(decoder.decode(mesh.slice(0, 64))) ||
-          !/\bendsolid\b/.test(decoder.decode(mesh.slice(-1024)))
-        )
-          throw Error();
-      }
-      const geo = new STLLoader().parse(mesh);
-      geo.rotateX(-Math.PI / 2);
-      geo.center();
-      geo.computeBoundingBox();
-      const dims = geo.boundingBox.getSize(new T.Vector3());
-      if (!dims.toArray().every((d) => Number.isFinite(d) && d > 0))
-        throw Error();
-      geo.translate(0, dims.y / 2, 0);
-      geo.computeVertexNormals();
-      const part = new T.Mesh(geo, model.material.clone());
-      part.name = file.name;
-      part.sourceFile = file;
-      part.conversion = source.receipt;
-      part.castShadow = true;
+      const asset = {
+        file,
+        conversion: source.receipt,
+        preview: convert ? new Blob([source.stl]) : null,
+      };
+      const part = makePart(asset, source.stl);
       parts.push(part);
     }
     if (importing) modal.close();
@@ -997,7 +1001,8 @@ $("picker").onchange = async (e) => {
       importing && error.message ? error.message : message;
     return;
   }
-  const target = adding === "plate" ? newPage() : currentPage;
+  const target =
+    adding === "plate" && !model.userData.demo ? newPage() : currentPage;
   if ((adding !== "add" || model.userData.demo) && target === currentPage)
     removePart(target, model);
   target.parts.add(...parts);
@@ -1031,7 +1036,7 @@ $("density").oninput = () => {
   invalidate();
 };
 $("mat").onchange = () => {
-  if (needsEnclosure($("mat").value)) selectBed("X1C");
+  if (needsEnclosure($("mat").value)) selectBed("X2D");
   renderColors();
   invalidate();
 };
@@ -1511,6 +1516,7 @@ async function slice(mode = "single") {
         }
         if (advancedPrice) {
           result.receipt = id;
+          result.slicedAt = Date.now();
           result.sources = sources;
         }
         metrics = currentPage.result = result;
@@ -1662,18 +1668,183 @@ $("help").onclick = () =>
         ? "Open a model and slice every plate. Review the results, choose a finish and quantity, then use the checkout buttons next to View results."
         : "Open a model. Add parts with + or start another plate with + Plate. Offline jobs wait up to 24 hours. View your latest request in Saved slices. For checkout, open Classic and upload there."
       : live
-        ? "Open replaces the selected part. + adds parts to this plate. + Plate opens files on a new plate. Select a file in Pricing to orient or scale it. Auto supports are on by default. Turning them off runs a Bambu check. Drag below the plate to inspect it. Teal lines show generated supports after slicing. Rates and available colours come from Flux3D Materials. ABS and ASA select X1 Carbon."
+        ? "Open replaces the selected part. + adds parts to this plate. + Plate opens files on a new plate. Select a file in Pricing to orient or scale it. Auto supports are on by default. Turning them off runs a Bambu check. Drag below the plate to inspect it. Teal lines show generated supports after slicing. Rates and available colours come from Flux3D Materials. ABS and ASA select X2D."
         : "Drag to orbit. Pinch or scroll to zoom. Use the file name to preview an STL locally in millimetres. No files are uploaded.<br><br>Open the local studio to load current material prices and slice your model.",
   );
 for (const btn of document.querySelectorAll("button[title]"))
   btn.setAttribute("aria-label", btn.title);
 
 if (live) {
-  loadCatalog();
+  const materialsReady = loadCatalog();
+  if (remote) startDraft(materialsReady);
   if (!remote) window.addEventListener("focus", loadCatalog);
 } else {
   $("mat").replaceChildren(new Option("Open local studio", ""));
   $("rates").hidden = true;
 }
 
-$("studioStart").remove();
+if (!remote) $("studioStart").remove();
+else $("studioStart").style.display = "none";
+
+function draftFields() {
+  return document.querySelectorAll(
+    "#supports, #density, #repeats, #finishing, #advanced [data-field]",
+  );
+}
+
+function draftNotice(message) {
+  $("draftInfo").hidden = false;
+  $("draftStatus").textContent = message;
+  $("clearDraft").hidden = !draft;
+}
+
+async function saveDraft() {
+  if (!draft || loading || !selectedMaterial()) return;
+  const files = [];
+  const data = {
+    printer,
+    layer,
+    material: selectedMaterial().id,
+    color: $("colour").textContent,
+    active: pages.indexOf(currentPage),
+    fields: Object.fromEntries(
+      [...draftFields()].map((el) => [el.id || el.dataset.field, el.value]),
+    ),
+    plates: pages.map((p) => ({
+      selected: p.parts.children.indexOf(p.selected),
+      parts: p.parts.children.map((part) => ({
+        asset: part.asset ? files.push(part.asset) - 1 : null,
+        scale: part.scale.x,
+        rotation: part.quaternion.toArray(),
+        placement: part.userData.placement,
+      })),
+      result: p.result?.sources
+        ? { ...p.result, sources: { ...p.result.sources, files: undefined } }
+        : null,
+    })),
+  };
+  try {
+    if (!files.length && !draft.hasModels) return;
+    draft.hasModels = !!files.length;
+    await draft.save(files.length ? data : null, files);
+    if (files.length) draftNotice("Saved on this browser");
+    else $("draftInfo").hidden = true;
+  } catch {
+    draftNotice("Draft not saved. Check browser storage.");
+  }
+}
+
+async function restoreDraft(data, files) {
+  const restored = [];
+  for (const plateData of data.plates) {
+    const parts = new T.Group();
+    for (const item of plateData.parts) {
+      const asset = files[item.asset];
+      if (!asset) throw Error("Missing model");
+      const part = makePart(
+        asset,
+        await (asset.preview || asset.file).arrayBuffer(),
+      );
+      part.quaternion.fromArray(item.rotation);
+      part.scale.setScalar(item.scale);
+      part.userData.placement = item.placement;
+      parts.add(part);
+    }
+    restored.push({
+      parts,
+      selected: parts.children[plateData.selected],
+      paths: null,
+      result: null,
+    });
+  }
+  const mat = catalog.find((m) => m.id === data.material);
+  if (mat) $("mat").value = mat.name;
+  selectBed(needsEnclosure($("mat").value) ? "X2D" : data.printer);
+  for (const el of draftFields()) {
+    const value = data.fields[el.id || el.dataset.field];
+    if (
+      value !== undefined &&
+      (!el.options || [...el.options].some((o) => o.value === value))
+    )
+      el.value = value;
+  }
+  layer = data.layer;
+  choose("levels", layer);
+  $("percent").textContent = $("density").value + "%";
+  syncSupports();
+  scene.remove(currentPage.parts);
+  removePart(currentPage, model);
+  pages.splice(0, pages.length, ...restored);
+  for (const [i, p] of pages.entries()) {
+    arrange(p.parts, bed);
+    const result = data.plates[i].result;
+    if (
+      mat &&
+      advancedPrice &&
+      result?.printer === printer &&
+      Date.now() - result.slicedAt < 86400000
+    ) {
+      result.sources.files = p.parts.children.map((part) => part.sourceFile);
+      p.result = result;
+    }
+  }
+  renderColors(data.color);
+  switchPage(pages[data.active]);
+}
+
+async function startDraft(materialsReady) {
+  let storage;
+  try {
+    const info = await workerReady;
+    if (!info) throw Error();
+    storage = await openDraft(info.draftOwner || "guest");
+    const { data, files } = storage;
+    delete storage.data;
+    delete storage.files;
+    if (
+      data &&
+      pages.length === 1 &&
+      model.userData.demo &&
+      !running &&
+      !modal.open
+    ) {
+      $("studioStart").style.display = "grid";
+      $("studioStart").style.pointerEvents = "auto";
+      await materialsReady;
+      await restoreDraft(data, files);
+      storage.hasModels = true;
+      draft = storage;
+      draftNotice("Restored from this browser");
+    } else {
+      draft = storage;
+      saveDraft();
+    }
+  } catch {
+    draft = storage;
+    draftNotice(
+      storage ? "Could not restore draft" : "Browser draft unavailable",
+    );
+  } finally {
+    $("studioStart").remove();
+  }
+}
+
+$("clearDraft").onclick = () => {
+  if (!draft || running || batch) return;
+  show(
+    "Clear saved draft?",
+    "<p>Remove these models and settings from this browser?</p><button class='primary' id='confirmClear'>Clear draft</button>",
+  );
+  $("confirmClear").onclick = async () => {
+    const storage = draft;
+    draft = null;
+    try {
+      await storage.save(null, []);
+      location.replace(location.href);
+    } catch {
+      draft = storage;
+      modal.close();
+      draftNotice("Could not clear draft");
+    }
+  };
+};

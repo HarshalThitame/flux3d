@@ -20,7 +20,9 @@ PROCESSES = {
     'A1': LAYERS, 'X1C': LAYERS,
     'A2L': {'0.24': 'Standard', '0.20': 'Standard', '0.12': 'High Quality', '0.08': 'High Quality'},
 }
-VOLUME = {'X1C':(256,256,250),'A1': (256,256,256), 'A2L': (330,320,325)}
+# Both printers offer these layer labels. Each loads its own machine-specific JSON.
+PROCESSES['X2D'] = PROCESSES['A2L']
+VOLUME = {'X2D':(256,256,261),'X1C':(256,256,250),'A1': (256,256,256), 'A2L': (330,320,325)}
 MATERIALS = {'ABS':'Generic ABS','ASA':'Generic ASA','PLA':'Bambu PLA Basic', 'PETG':'Generic PETG', 'TPU':'Generic TPU', 'PLA Matte':'Bambu PLA Matte', 'PLA Basic':'Bambu PLA Basic'}
 
 def machine_name(printer):
@@ -41,14 +43,14 @@ def profile(group, name):
 def slice_stl(work, layer='0.20', material='PLA', options=None, printer='A1'):
     if printer not in PROCESSES or material not in MATERIALS:
         raise ValueError
-    if material in ('ABS','ASA') and printer!='X1C':
+    if material in ('ABS','ASA') and printer not in ('X1C','X2D'):
         raise ValueError
     machine = profile('machine', machine_name(printer)+' 0.4 nozzle')
     process = profile('process', layer+'mm '+PROCESSES[printer][layer]+' @BBL '+printer)
     label = MATERIALS[material] + ' @BBL ' + printer
     if printer=='X1C' and label.startswith('Generic '):
         label=MATERIALS[material]
-    if printer=='A2L' and label.startswith('Bambu PLA'):
+    if printer=='X2D' or (printer=='A2L' and label.startswith('Bambu PLA')):
         label+=' 0.4 nozzle'
     filament = profile('filament', label)
     # X1C also carries high-flow values. Keep the second channel intact.

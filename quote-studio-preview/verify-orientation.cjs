@@ -16,7 +16,7 @@ const path = require("node:path");
     await p.goto("http://127.0.0.1:8791/");
     if (process.argv[2]) {
       const file = process.argv[2];
-      await p.click('[value="X1C"]');
+      await p.click('[value="X2D"]');
       await p.selectOption("#mat", "ABS");
       await p.setInputFiles("#picker", file);
       await p.waitForFunction(
@@ -24,7 +24,7 @@ const path = require("node:path");
         path.basename(file),
       );
       for (const [printer, mode, weight, layers] of [
-        ["X1C", "off", 35.77, 88],
+        ["X2D", "off", 35.77, 88],
         ["A1", "normal", 45.7, 119],
         ["A1", "off", 44.44, 88],
       ]) {
