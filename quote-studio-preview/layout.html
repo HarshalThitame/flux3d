@@ -80,7 +80,7 @@
         </div>
       </div>
       <nav id="mobile">
-        <button class="active">01 Price</button><button>02 Finish</button
+        <button class="active">01 Price</button><button>02 Material</button
         ><button>03 Tune</button>
       </nav>
       <article id="purpose">
@@ -105,10 +105,6 @@
           Project total <b></b><strong id="total">—</strong>
         </div>
         <section id="projectOrder" hidden>
-          <div class="projectOptions">
-            <label>Finish<select id="finishing"><option value="none">Standard</option><option value="sanded">Sanded</option><option value="sanded-painted">Sanded + painted</option></select></label>
-            <label>Sets<input type="number" min="1" max="100" value="1" id="repeats" /></label>
-          </div>
           <details><summary>Price details</summary><div id="costLines"></div></details>
 
         </section>
@@ -124,11 +120,11 @@
           ><button id="auto">@WandSparkles Auto orient</button>
         </div>
         <button id="all">Slice all plates @Layers</button>
-        <button class="next">Choose finish @ArrowRight</button>
+        <button class="next">Choose material @ArrowRight</button>
       </article>
       <aside id="settings">
         <div id="heading">
-          <div class="eyebrow">02 &nbsp; / &nbsp; Finish</div>
+          <div class="eyebrow">02 &nbsp; / &nbsp; Material</div>
           <b></b><button id="reset">@RotateCcw Reset</button>
         </div>
         <div id="scroll">
@@ -187,7 +183,13 @@
         </div>
         @ChevronUp</button
       ><button id="action"><span class="flux-spinner" aria-hidden="true"></span><span id="actionLabel"></span></button>
-          <div class="projectActions" id="checkoutActions" hidden><button id="addProject" disabled>Add to cart</button><button id="buyProject" disabled>Buy now</button></div>
+          <div class="projectActions" id="checkoutActions" hidden>
+            <label class="projectQty" title="Number of complete sets">Qty
+              <input type="number" inputmode="numeric" min="1" max="100" step="1" value="1" required id="repeats" />
+            </label>
+            <button id="addProject" disabled>Add to cart</button>
+            <button id="buyProject" disabled>Buy now</button>
+          </div>
     </footer>
     <div id="savingProject" hidden role="status">
       <div><span class="flux-spinner"></span><strong id="saveTitle"></strong><p id="saveStage"></p></div>

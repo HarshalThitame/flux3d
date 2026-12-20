@@ -1205,34 +1205,31 @@ h1 span {
   margin: 14px 0;
   color: #413c31;
 }
-.projectOptions,
-.projectActions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 68px;
-  gap: 8px;
+.projectQty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
 }
-#projectOrder label {
-  display: block;
-  font-size: 12px;
-}
-#projectOrder select,
-#projectOrder input {
-  width: 100%;
-  padding: 8px 6px;
-  margin-top: 5px;
-  border-radius: 10px;
-  border: 1px solid #29251b33;
-  background: #ffffff70;
+#repeats {
+  width: 66px;
+  height: 44px;
+  padding: 0 4px;
+  text-align: center;
   font: inherit;
+  font-size: 16px;
   color: inherit;
+  background: #ffffff70;
+  border: 1px solid #29251b44;
+  border-radius: 12px;
+}
+#repeats:invalid {
+  border-color: #ae3721;
 }
 #projectOrder summary {
   cursor: pointer;
   padding: 12px 0;
-}
-.projectActions {
-  grid-template-columns: 1fr 1fr;
-  margin-top: 6px;
 }
 .projectActions button,
 #retryPrice {
@@ -1363,8 +1360,14 @@ footer:has(#checkoutActions:not([hidden])) {
   }
   #checkoutActions {
     width: 100%;
+    gap: 5px;
+  }
+  #repeats {
+    width: 52px;
+    height: 42px;
   }
   #checkoutActions button {
+    padding-inline: 6px;
     height: 42px;
     flex: 1;
   }

@@ -140,7 +140,7 @@ export function projectPricing($, enabled) {
       ? JSON.stringify({
           receipts,
           color: $("colour").textContent,
-          finish: $("finishing").value,
+          finish: "none",
           quantity: Number($("repeats").value),
         })
       : "";

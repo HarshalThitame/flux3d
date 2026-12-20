@@ -57,10 +57,10 @@ const req = require,
       if (u.pathname === "/api/quote/studio/pricing") {
         const b = r.postDataJSON();
         price++;
+        assert.equal(b.finish, "none");
         if (b.commit) {
-          assert.equal(b.commit, "a".repeat(64));
-          assert.equal(b.quantity, 2);
-          assert.equal(b.finish, "sanded");
+          assert.equal(b.commit, String(b.quantity).repeat(64));
+          if (!b.prepareUploads) assert.equal(b.quantity, 2);
           const file = b.originals[0][0];
           assert.equal(file.name, "test.stl");
           assert.equal(
@@ -83,7 +83,7 @@ const req = require,
             finishing: 0,
             hours: 24,
             delivery: 0,
-            key: "a".repeat(64),
+            key: String(b.quantity).repeat(64),
           },
         });
       }
@@ -137,21 +137,37 @@ const req = require,
     );
     await page.waitForSelector("#buyProject:enabled", { state: "attached" });
     if (await page.locator("dialog[open]").count()) await page.click("#close");
+    assert.equal(await page.inputValue("#repeats"), "1");
     await page.fill("#repeats", "2");
     await page.waitForFunction(() =>
       document.querySelector("#total").textContent.includes("1,155.60"),
     );
-    await page.selectOption("#finishing", "sanded");
+    assert.equal(
+      await page.locator('#finishing, a[href*="classic=1"]').count(),
+      0,
+    );
+    assert.equal(await page.locator("#checkoutActions #repeats").count(), 1);
     await page.waitForSelector("#buyProject:enabled");
     await page.click("#projectOrder summary");
     assert.equal(await page.locator("#buyProject").isVisible(), true);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(400);
-    await page.locator("#buyProject").scrollIntoViewIfNeeded();
-    assert.equal(
-      await page.evaluate(() => document.body.scrollWidth > innerWidth),
-      false,
-    );
+    for (const width of [1024, 320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.waitForTimeout(350);
+      const qty = await page.locator("#repeats").boundingBox();
+      const add = await page.locator("#addProject").boundingBox();
+      const buy = await page.locator("#buyProject").boundingBox();
+      assert.ok(
+        qty.x >= 0 &&
+          qty.x + qty.width <= add.x &&
+          add.x + add.width <= buy.x &&
+          buy.x + buy.width <= width,
+        "Checkout controls at " + width,
+      );
+      assert.equal(
+        await page.evaluate(() => document.body.scrollWidth > innerWidth),
+        false,
+      );
+    }
     const cart = process.argv.includes("--cart");
     await page.click(cart ? "#addProject" : "#buyProject");
     await page.waitForSelector("#savingProject:visible");

@@ -17,13 +17,7 @@ import {
 import { studioOwner, guestOwner } from "@/lib/quote/studio-access";
 import { relay } from "@/lib/quote/studio-relay.mjs";
 import { studioSettings } from "@/lib/quote/studio-settings";
-import {
-  bulk,
-  settle,
-  pricePlate,
-  printers,
-  finishes,
-} from "@/lib/quote/studio-pricing";
+import { bulk, settle, pricePlate, printers } from "@/lib/quote/studio-pricing";
 import { rateLimitCheck } from "@/lib/rate-limit";
 import { getPublicQuoteMaterials } from "@/lib/public-materials";
 
@@ -36,7 +30,7 @@ const schema = z
       .max(25)
       .refine((a) => new Set(a).size === a.length),
     quantity: z.number().int().min(1).max(100),
-    finish: z.enum(finishes),
+    finish: z.literal("none").default("none"),
     color: z.string().min(1).max(100),
     originals: z.array(sourceManifest).max(25).optional(),
     prepareUploads: z.boolean().optional(),
@@ -68,7 +62,7 @@ export async function POST(req: Request) {
     return new Response(null, { status: 403 });
   const body = schema.safeParse(await req.json().catch(() => null));
   if (!body.success)
-    return unavailable("Check your plate selection, quantity and finish.", 400);
+    return unavailable("Check your plate selection and quantity.", 400);
   const {
     receipts,
     quantity,

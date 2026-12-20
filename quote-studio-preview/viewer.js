@@ -510,10 +510,7 @@ function cost(r) {
 }
 const advancedPrice = document.body.dataset.pricing === "v2";
 const priceProject = projectPricing($, advancedPrice);
-$("finishing").onchange =
-  $("repeats").oninput =
-  $("retryPrice").onclick =
-    () => pricing();
+$("repeats").oninput = $("retryPrice").onclick = () => pricing();
 function pricing() {
   if (draft) queueMicrotask(saveDraft);
   const material = selectedMaterial();
@@ -616,16 +613,6 @@ async function readWorkerStatus() {
   }
 }
 if (remote) {
-  const classic = document.createElement("a");
-  classic.href =
-    "/instant-quote?classic=1&material=" +
-    encodeURIComponent(initialMaterial || "");
-  classic.target = "_top";
-  classic.textContent = "Classic";
-  classic.title = "Open the classic quote and checkout";
-  classic.style.cssText =
-    "font-size:13px;letter-spacing:0;text-decoration:underline";
-  $("help").before(classic);
   workerReady = checkWorker();
   document.addEventListener("visibilitychange", recheckWorker);
   window.addEventListener("online", recheckWorker);
@@ -1070,11 +1057,11 @@ function layout() {
   $("settings").hidden = mobile && page === 0;
   $("basic").hidden = mobile ? page === 2 : expanded;
   $("tabs").querySelector("span").textContent = expanded
-    ? "Back to finish"
+    ? "Back to material"
     : "Advanced settings";
   $("heading").querySelector(".eyebrow").textContent = expanded
     ? "03 / Advanced"
-    : "02 / Finish";
+    : "02 / Material";
   $("advanced").hidden = mobile ? page !== 2 : !expanded;
   $("tabs").firstElementChild.setAttribute("aria-expanded", String(expanded));
   choose("mobile", page);
@@ -1769,8 +1756,8 @@ $("help").onclick = () =>
     "Quote Studio",
     remote
       ? advancedPrice
-        ? "Open a model and slice every plate. Review the results, choose a finish and quantity, then use the checkout buttons next to View results."
-        : "Open a model. Add parts with + or start another plate with + Plate. Offline jobs wait up to 24 hours. View your latest request in Saved slices. For checkout, open Classic and upload there."
+        ? "Open a model and slice every plate. Review the results, set Qty for the number of complete sets, then use the checkout buttons next to View results."
+        : "Open a model. Add parts with + or start another plate with + Plate. Offline jobs wait up to 24 hours. View your latest request in Saved slices."
       : live
         ? "Open replaces the selected part. + adds parts to this plate. + Plate opens files on a new plate. Select a file in Pricing to orient or scale it. Auto supports are on by default. Turning them off runs a Bambu check. Drag below the plate to inspect it. Teal lines show generated supports after slicing. Rates and available colours come from Flux3D Materials. ABS and ASA select X2D."
         : "Drag to orbit. Pinch or scroll to zoom. Use the file name to preview an STL locally in millimetres. No files are uploaded.<br><br>Open the local studio to load current material prices and slice your model.",
@@ -1792,7 +1779,7 @@ else $("studioStart").style.display = "none";
 
 function draftFields() {
   return document.querySelectorAll(
-    "#supports, #density, #repeats, #finishing, #advanced [data-field]",
+    "#supports, #density, #repeats, #advanced [data-field]",
   );
 }
 

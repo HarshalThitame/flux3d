@@ -1285,34 +1285,31 @@ h1 span {
   margin: 14px 0;
   color: #413c31;
 }
-.projectOptions,
-.projectActions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 68px;
-  gap: 8px;
+.projectQty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
 }
-#projectOrder label {
-  display: block;
-  font-size: 12px;
-}
-#projectOrder select,
-#projectOrder input {
-  width: 100%;
-  padding: 8px 6px;
-  margin-top: 5px;
-  border-radius: 10px;
-  border: 1px solid #29251b33;
-  background: #ffffff70;
+#repeats {
+  width: 66px;
+  height: 44px;
+  padding: 0 4px;
+  text-align: center;
   font: inherit;
+  font-size: 16px;
   color: inherit;
+  background: #ffffff70;
+  border: 1px solid #29251b44;
+  border-radius: 12px;
+}
+#repeats:invalid {
+  border-color: #ae3721;
 }
 #projectOrder summary {
   cursor: pointer;
   padding: 12px 0;
-}
-.projectActions {
-  grid-template-columns: 1fr 1fr;
-  margin-top: 6px;
 }
 .projectActions button,
 #retryPrice {
@@ -1443,8 +1440,14 @@ footer:has(#checkoutActions:not([hidden])) {
   }
   #checkoutActions {
     width: 100%;
+    gap: 5px;
+  }
+  #repeats {
+    width: 52px;
+    height: 42px;
   }
   #checkoutActions button {
+    padding-inline: 6px;
     height: 42px;
     flex: 1;
   }
@@ -1632,7 +1635,7 @@ footer:has(#checkoutActions:not([hidden])) {
         </div>
       </div>
       <nav id="mobile">
-        <button class="active">01 Price</button><button>02 Finish</button
+        <button class="active">01 Price</button><button>02 Material</button
         ><button>03 Tune</button>
       </nav>
       <article id="purpose">
@@ -1657,10 +1660,6 @@ footer:has(#checkoutActions:not([hidden])) {
           Project total <b></b><strong id="total">—</strong>
         </div>
         <section id="projectOrder" hidden>
-          <div class="projectOptions">
-            <label>Finish<select id="finishing"><option value="none">Standard</option><option value="sanded">Sanded</option><option value="sanded-painted">Sanded + painted</option></select></label>
-            <label>Sets<input type="number" min="1" max="100" value="1" id="repeats" /></label>
-          </div>
           <details><summary>Price details</summary><div id="costLines"></div></details>
 
         </section>
@@ -1676,11 +1675,11 @@ footer:has(#checkoutActions:not([hidden])) {
           ><button id="auto"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-wand-sparkles" aria-hidden="true"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"></path><path d="m14 7 3 3"></path><path d="M5 6v4"></path><path d="M19 14v4"></path><path d="M10 2v2"></path><path d="M7 8H3"></path><path d="M21 16h-4"></path><path d="M11 3H9"></path></svg> Auto orient</button>
         </div>
         <button id="all">Slice all plates <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layers" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path></svg></button>
-        <button class="next">Choose finish <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
+        <button class="next">Choose material <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
       </article>
       <aside id="settings">
         <div id="heading">
-          <div class="eyebrow">02 &nbsp; / &nbsp; Finish</div>
+          <div class="eyebrow">02 &nbsp; / &nbsp; Material</div>
           <b></b><button id="reset"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-rotate-ccw" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg> Reset</button>
         </div>
         <div id="scroll">
@@ -1739,7 +1738,13 @@ footer:has(#checkoutActions:not([hidden])) {
         </div>
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-up" aria-hidden="true"><path d="m18 15-6-6-6 6"></path></svg></button
       ><button id="action"><span class="flux-spinner" aria-hidden="true"></span><span id="actionLabel"></span></button>
-          <div class="projectActions" id="checkoutActions" hidden><button id="addProject" disabled>Add to cart</button><button id="buyProject" disabled>Buy now</button></div>
+          <div class="projectActions" id="checkoutActions" hidden>
+            <label class="projectQty" title="Number of complete sets">Qty
+              <input type="number" inputmode="numeric" min="1" max="100" step="1" value="1" required id="repeats" />
+            </label>
+            <button id="addProject" disabled>Add to cart</button>
+            <button id="buyProject" disabled>Buy now</button>
+          </div>
     </footer>
     <div id="savingProject" hidden role="status">
       <div><span class="flux-spinner"></span><strong id="saveTitle"></strong><p id="saveStage"></p></div>
@@ -1755,15 +1760,21 @@ footer:has(#checkoutActions:not([hidden])) {
 
   // Browser events are hints only. Never send local file names or model bytes.
   const enabled = document.body.hasAttribute("data-activity");
-  const journeyHeaders = enabled && globalThis.crypto?.randomUUID
-    ? { "x-iq-journey": crypto.randomUUID() } : {};
+  const journeyHeaders =
+    enabled && globalThis.crypto?.randomUUID
+      ? { "x-iq-journey": crypto.randomUUID() }
+      : {};
   function activity(kind, count = 0) {
     if (!journeyHeaders["x-iq-journey"]) return;
     void fetch("/api/quote/studio/activity", {
       method: "POST",
       headers: { ...journeyHeaders, "Content-Type": "application/json" },
-      body: JSON.stringify({kind,count,device:innerWidth<768?"Mobile":"Desktop"}),
-    }).catch(()=>{});
+      body: JSON.stringify({
+        kind,
+        count,
+        device: innerWidth < 768 ? "Mobile" : "Desktop",
+      }),
+    }).catch(() => {});
   }
 
 	/**
@@ -57822,7 +57833,7 @@ void main() {
 	      ? JSON.stringify({
 	          receipts,
 	          color: $("colour").textContent,
-	          finish: $("finishing").value,
+            finish: "none",
 	          quantity: Number($("repeats").value),
 	        })
 	      : "";
@@ -58599,10 +58610,7 @@ void main() {
 	}
 	const advancedPrice = document.body.dataset.pricing === "v2";
 	const priceProject = projectPricing($, advancedPrice);
-	$("finishing").onchange =
-	  $("repeats").oninput =
-	  $("retryPrice").onclick =
-	    () => pricing();
+  $("repeats").oninput = $("retryPrice").onclick = () => pricing();
 	function pricing() {
 	  if (draft) queueMicrotask(saveDraft);
 	  const material = selectedMaterial();
@@ -58705,16 +58713,6 @@ void main() {
 	  }
 	}
 	if (remote) {
-	  const classic = document.createElement("a");
-	  classic.href =
-	    "/instant-quote?classic=1&material=" +
-	    encodeURIComponent(initialMaterial || "");
-	  classic.target = "_top";
-	  classic.textContent = "Classic";
-	  classic.title = "Open the classic quote and checkout";
-	  classic.style.cssText =
-	    "font-size:13px;letter-spacing:0;text-decoration:underline";
-	  $("help").before(classic);
 	  workerReady = checkWorker();
 	  document.addEventListener("visibilitychange", recheckWorker);
 	  window.addEventListener("online", recheckWorker);
@@ -59159,11 +59157,11 @@ void main() {
 	  $("settings").hidden = mobile && page === 0;
 	  $("basic").hidden = mobile ? page === 2 : expanded;
 	  $("tabs").querySelector("span").textContent = expanded
-	    ? "Back to finish"
+      ? "Back to material"
 	    : "Advanced settings";
 	  $("heading").querySelector(".eyebrow").textContent = expanded
 	    ? "03 / Advanced"
-	    : "02 / Finish";
+      : "02 / Material";
 	  $("advanced").hidden = mobile ? page !== 2 : !expanded;
 	  $("tabs").firstElementChild.setAttribute("aria-expanded", String(expanded));
 	  choose("mobile", page);
@@ -59413,7 +59411,10 @@ void main() {
 	let guestUpload = false;
 	async function sendPlate(bytes, config, current, conversionProgress) {
 	  const url = endpoint + "?" + config;
-    const headers = { ...journeyHeaders, "Content-Type": "application/octet-stream" };
+    const headers = {
+      ...journeyHeaders,
+      "Content-Type": "application/octet-stream",
+    };
 	  if (
 	    !remote ||
 	    (!conversionProgress && !guestUpload && bytes.byteLength <= 4 * 1024 ** 2)
@@ -59855,8 +59856,8 @@ void main() {
 	    "Quote Studio",
 	    remote
 	      ? advancedPrice
-	        ? "Open a model and slice every plate. Review the results, choose a finish and quantity, then use the checkout buttons next to View results."
-	        : "Open a model. Add parts with + or start another plate with + Plate. Offline jobs wait up to 24 hours. View your latest request in Saved slices. For checkout, open Classic and upload there."
+          ? "Open a model and slice every plate. Review the results, set Qty for the number of complete sets, then use the checkout buttons next to View results."
+          : "Open a model. Add parts with + or start another plate with + Plate. Offline jobs wait up to 24 hours. View your latest request in Saved slices."
 	      : live
 	        ? "Open replaces the selected part. + adds parts to this plate. + Plate opens files on a new plate. Select a file in Pricing to orient or scale it. Auto supports are on by default. Turning them off runs a Bambu check. Drag below the plate to inspect it. Teal lines show generated supports after slicing. Rates and available colours come from Flux3D Materials. ABS and ASA select X2D."
 	        : "Drag to orbit. Pinch or scroll to zoom. Use the file name to preview an STL locally in millimetres. No files are uploaded.<br><br>Open the local studio to load current material prices and slice your model.",
@@ -59878,7 +59879,7 @@ void main() {
 
 	function draftFields() {
 	  return document.querySelectorAll(
-	    "#supports, #density, #repeats, #finishing, #advanced [data-field]",
+      "#supports, #density, #repeats, #advanced [data-field]",
 	  );
 	}
 

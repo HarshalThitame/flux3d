@@ -30,7 +30,7 @@ export default async function InstantQuotePage({
   const params = await searchParams;
   const modelFileId =
     typeof params.modelFile === "string" ? params.modelFile : undefined;
-  if (studioEnabled() && !modelFileId && params.classic !== "1") {
+  if (studioEnabled()) {
     const material = typeof params.material === "string" ? params.material : "";
     return (
       <StudioMount
