@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { POST } from "./route";
-const auth = vi.hoisted(() => vi.fn(async (): Promise<object> => ({})));
+const auth = vi.hoisted(() =>
+  vi.fn(async (): Promise<object> => ({ user: { id: "admin" } })),
+);
 vi.mock("@/lib/admin/request", () => ({ requireAdminRequest: auth }));
 afterEach(() => {
   vi.unstubAllGlobals();

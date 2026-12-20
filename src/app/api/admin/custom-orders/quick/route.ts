@@ -28,9 +28,9 @@ export type OrderPreview = z.infer<typeof schema>;
 const error = (error: string, status = 400) =>
   Response.json({ error }, { status });
 const limit = 4_000_000;
-export async function POST(request: Request) {
+export async function POST(request: Request): Promise<Response> {
   const auth = await requireAdminRequest();
-  if ("response" in auth) return auth.response;
+  if (!auth.user) return auth.response ?? error("Unauthorized", 401);
   if (Number(request.headers.get("content-length")) > limit + 20000)
     return error("Keep attachments under 4 MB.", 413);
   const data = await request.formData().catch(() => null);
