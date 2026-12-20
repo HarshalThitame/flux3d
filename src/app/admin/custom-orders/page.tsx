@@ -1,152 +1,348 @@
-/* eslint-disable */
-// @ts-nocheck
 "use client";
-
-import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import AdminShell from "@/components/admin/AdminShell";
-import DataTable from "@/components/admin/DataTable";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Search,
+  Sparkles,
+  PackageOpen,
+} from "lucide-react";
 import { OmsStatusBadge } from "@/components/admin/oms/OrderStatusBadges";
-import { Plus } from "lucide-react";
+import s from "./orders.module.css";
 
+type Order = {
+  id: string;
+  order_number: string;
+  order_date: string;
+  created_at: string;
+  source: string;
+  status: string;
+  payment_status: string;
+  total_amount: number;
+  amount_due: number;
+  customers: {
+    full_name: string;
+    phone: string | null;
+    email: string | null;
+  } | null;
+};
+const columns = [
+  "Order",
+  "Customer",
+  "Source",
+  "Total",
+  "Status",
+  "Order date",
+] as const;
+type Column = (typeof columns)[number];
+const groups = {
+  "All orders": () => true,
+  Drafts: (o: Order) => o.status === "DRAFT",
+  "In production": (o: Order) => o.status === "IN_PRODUCTION",
+  "Payment due": (o: Order) =>
+    Number(o.amount_due) > 0 &&
+    !["CANCELLED", "REFUNDED", "RETURNED"].includes(o.status),
+};
+const currency = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+});
+const date = (value: string, year = true) =>
+  new Date(value).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: year ? "numeric" : undefined,
+  });
+const pageSize = 10;
+function value(o: Order, key: Column) {
+  switch (key) {
+    case "Order":
+      return o.order_number;
+    case "Customer":
+      return o.customers?.full_name ?? "";
+    case "Total":
+      return Number(o.total_amount);
+    case "Source":
+      return o.source;
+    case "Status":
+      return o.status;
+    case "Order date":
+      return Date.parse(o.order_date);
+  }
+}
 export default function CustomOrdersPage() {
-  const router = useRouter();
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [total, setTotal] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const [retry, setRetry] = useState(0);
+  const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
-
+  const [group, setGroup] = useState<keyof typeof groups>("All orders");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const [sort, setSort] = useState<Column>("Order date");
+  const [desc, setDesc] = useState(true);
   useEffect(() => {
-    fetch("/api/admin/oms/orders?limit=100")
-      .then((r) => r.json())
-      .then((d) => {
-        setOrders(d.orders || []);
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
-  const columns = [
-    {
-      key: "order_number",
-      label: "Order",
-      sortable: true,
-      render: (row: any) => (
-        <span className="font-mono font-semibold text-gray-900 text-xs tracking-tight">
-          {row.order_number}
-        </span>
-      ),
-      sortValue: (row: any) => row.order_number,
-    },
-    {
-      key: "customer",
-      label: "Customer",
-      sortable: true,
-      render: (row: any) => (
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch(
+          "/api/admin/oms/orders?limit=100&offset=" + offset,
+          { signal: controller.signal },
+        );
+        if (!response.ok) throw new Error();
+        const data: { orders: Order[]; total: number } = await response.json();
+        if (!Array.isArray(data.orders)) throw new Error();
+        if (controller.signal.aborted) return;
+        setOrders((prev) =>
+          Array.from(
+            new Map([...prev, ...data.orders].map((o) => [o.id, o])).values(),
+          ),
+        );
+        setTotal(data.total);
+      } catch {
+        if (!controller.signal.aborted) setError(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [offset, retry]);
+  const search = query.trim().toLowerCase();
+  const digits = search.replace(/\D/g, "");
+  const matches = orders.filter(
+    (o) =>
+      [
+        o.order_number,
+        o.source?.replaceAll("_", " "),
+        o.customers?.full_name,
+        o.customers?.phone,
+        o.customers?.email,
+      ].some((v) => v?.toLowerCase().includes(search)) ||
+      (digits &&
+        /^[+\d() -]+$/.test(search) &&
+        o.customers?.phone?.replace(/\D/g, "").includes(digits)),
+  );
+  const filtered = matches.filter(groups[group]).sort((a, b) => {
+    const x = value(a, sort),
+      y = value(b, sort);
+    return (
+      (desc ? -1 : 1) *
+      (typeof x === "number" && typeof y === "number"
+        ? x - y
+        : String(x).localeCompare(String(y), "en", {
+            numeric: true,
+            sensitivity: "base",
+          }))
+    );
+  });
+  const start = page * pageSize;
+  const more = offset + 100 < total;
+  function orderBy(key: Column) {
+    setDesc(key === sort ? !desc : key === "Order date" || key === "Total");
+    setSort(key);
+    setPage(0);
+  }
+  return (
+    <div className={s.page}>
+      <header className={s.hero}>
         <div>
-          <div className="font-medium text-gray-900 text-sm">
-            {row.customers?.full_name || "—"}
-          </div>
-          <div className="text-gray-400 text-xs">
-            {row.customers?.phone || row.customers?.email || ""}
-          </div>
+          <span>Order management</span>
+          <h1>
+            Custom Orders<b>.</b>
+          </h1>
         </div>
-      ),
-      sortValue: (row: any) => row.customers?.full_name || "",
-    },
-    {
-      key: "source",
-      label: "Source",
-      sortable: true,
-      render: (row: any) => (
-        <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full capitalize">
-          {row.source?.replace(/_/g, " ")}
-        </span>
-      ),
-      sortValue: (row: any) => row.source,
-    },
-    {
-      key: "total_amount",
-      label: "Total",
-      sortable: true,
-      render: (row: any) => (
-        <div>
-          <div className="font-semibold text-gray-900">
-            ₹{Number(row.total_amount).toFixed(2)}
+        <nav>
+          <Link href="/admin/custom-orders/create">
+            <Plus size={18} />
+            Manual order
+          </Link>
+          <Link href="/admin/custom-orders/quick">
+            <Sparkles size={18} />
+            AI Quick Order
+          </Link>
+        </nav>
+      </header>
+      <section className={s.sheet} aria-label="Custom orders">
+        <div className={s.bar}>
+          <label>
+            <Search size={18} />
+            <input
+              type="search"
+              aria-label="Search orders"
+              placeholder="Order ID, name or phone"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(0);
+              }}
+            />
+          </label>
+          <div className={s.sort}>
+            <select
+              aria-label="Sort orders"
+              value={sort}
+              onChange={(e) => orderBy(e.target.value as Column)}
+            >
+              {columns.map((key) => (
+                <option key={key}>{key}</option>
+              ))}
+            </select>
+            <button
+              aria-label="Reverse sort direction"
+              onClick={() => orderBy(sort)}
+            >
+              {desc ? <ArrowDown /> : <ArrowUp />}
+            </button>
           </div>
-          {Number(row.amount_due) > 0 && (
-            <div className="text-xs text-red-500">
-              Due: ₹{Number(row.amount_due).toFixed(2)}
+          {(more || error || loading) && (
+            <div className={s.load} role="status">
+              {error
+                ? "Couldn’t load orders."
+                : loading
+                  ? "Loading orders…"
+                  : orders.length + " of " + total + " orders loaded"}
+              {!loading && (
+                <button
+                  onClick={() => {
+                    setLoading(true);
+                    setError(false);
+                    if (error) setRetry(retry + 1);
+                    else setOffset(offset + 100);
+                  }}
+                >
+                  {error ? "Retry" : "Load more"}
+                </button>
+              )}
             </div>
           )}
         </div>
-      ),
-      sortValue: (row: any) => Number(row.total_amount),
-    },
-    {
-      key: "status",
-      label: "Status",
-      sortable: true,
-      render: (row: any) => (
-        <div className="flex flex-col gap-1">
-          <OmsStatusBadge value={row.status} type="order" />
-          <OmsStatusBadge value={row.payment_status} type="payment" size="sm" />
-        </div>
-      ),
-      sortValue: (row: any) => row.status,
-    },
-    {
-      key: "order_date",
-      label: "Order Date",
-      sortable: true,
-      render: (row: any) => (
-        <div>
-          <div className="text-sm text-gray-900">
-            {new Date(row.order_date).toLocaleDateString("en-IN", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
-          </div>
-          <div className="text-xs text-gray-400">
-            Created{" "}
-            {new Date(row.created_at).toLocaleDateString("en-IN", {
-              day: "numeric",
-              month: "short",
-            })}
-          </div>
-        </div>
-      ),
-      sortValue: (row: any) => new Date(row.order_date).getTime(),
-    },
-  ];
-
-  return (
-    <AdminShell>
-      <DataTable
-        title="Manual Orders"
-        description="WhatsApp, walk-in, phone, and all offline orders."
-        data={orders}
-        columns={columns}
-        searchPlaceholder="Search by order number, customer name, phone..."
-        searchKeys={["order_number", "source"]}
-        onRowClick={(row) => router.push(`/admin/custom-orders/${row.id}`)}
-        action={
-          <div className="flex flex-wrap gap-2">
+        <div className={s.tabs}>
+          {(Object.keys(groups) as (keyof typeof groups)[]).map((key) => (
             <button
-              onClick={() => router.push("/admin/custom-orders/quick")}
-              className="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 text-sm font-medium"
+              key={key}
+              aria-pressed={group === key}
+              onClick={() => {
+                setGroup(key);
+                setPage(0);
+              }}
             >
-              ✦ AI Quick Order
+              {key}
+              <span>{matches.filter(groups[key]).length}</span>
+            </button>
+          ))}
+        </div>
+        <div className={s.head}>
+          {columns.map((key) => {
+            const Icon =
+              key !== sort ? ArrowUpDown : desc ? ArrowDown : ArrowUp;
+            return (
+              <button
+                key={key}
+                onClick={() => orderBy(key)}
+                aria-label={
+                  key +
+                  (key === sort ? (desc ? ", descending" : ", ascending") : "")
+                }
+              >
+                {key}
+                <Icon size={13} />
+              </button>
+            );
+          })}
+        </div>
+        {filtered.slice(start, start + pageSize).map((o) => (
+          <Link
+            key={o.id}
+            href={"/admin/custom-orders/" + o.id}
+            className={s.row}
+            prefetch={false}
+          >
+            <strong>{o.order_number}</strong>
+            <div>
+              {o.customers?.full_name || "—"}
+              <small>{o.customers?.phone || o.customers?.email}</small>
+            </div>
+            <span>
+              {o.source === "whatsapp"
+                ? "WhatsApp"
+                : o.source?.replaceAll("_", " ")}
+            </span>
+            <div>
+              <strong>{currency.format(o.total_amount)}</strong>
+              {o.amount_due > 0 && (
+                <small className={s.due}>
+                  Due {currency.format(o.amount_due)}
+                </small>
+              )}
+            </div>
+            <div className={s.badges}>
+              <OmsStatusBadge value={o.status} type="order" />
+              <OmsStatusBadge
+                value={o.payment_status}
+                type="payment"
+                size="sm"
+              />
+            </div>
+            <div>
+              {date(o.order_date)}
+              <small>Created {date(o.created_at, false)}</small>
+            </div>
+            <ChevronRight size={17} />
+          </Link>
+        ))}
+        {!filtered.length && !loading && !error && (
+          <div className={s.empty}>
+            <PackageOpen size={32} />
+            <strong>
+              {orders.length ? "No matching orders" : "No custom orders yet"}
+            </strong>
+            {orders.length ? (
+              <button
+                onClick={() => {
+                  setQuery("");
+                  setGroup("All orders");
+                  setPage(0);
+                }}
+              >
+                Clear search and filters
+              </button>
+            ) : (
+              <Link href="/admin/custom-orders/quick">
+                Create your first order
+              </Link>
+            )}
+          </div>
+        )}
+        {filtered.length > 0 && (
+          <footer>
+            <span aria-live="polite">
+              {start + 1}–{Math.min(start + pageSize, filtered.length)} of{" "}
+              {filtered.length} orders
+            </span>
+            <button
+              aria-label="Previous page"
+              disabled={!page}
+              onClick={() => setPage(page - 1)}
+            >
+              <ChevronLeft />
             </button>
             <button
-              onClick={() => router.push("/admin/custom-orders/create")}
-              className="flex items-center gap-2 bg-black text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition-colors text-sm font-medium"
+              aria-label="Next page"
+              disabled={start + pageSize >= filtered.length}
+              onClick={() => setPage(page + 1)}
             >
-              <Plus className="w-4 h-4" />
-              <span>Create Order</span>
+              <ChevronRight />
             </button>
-          </div>
-        }
-        emptyTitle="No manual orders yet"
-      />
-    </AdminShell>
+          </footer>
+        )}
+      </section>
+    </div>
   );
 }
