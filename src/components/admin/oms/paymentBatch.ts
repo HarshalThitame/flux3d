@@ -3,7 +3,7 @@ export interface PaymentPreview {
   method: string;
   date: string;
   last4: string;
-  match: "order" | "phone";
+  match: "order" | "phone" | "manual";
   amountPaise: number;
   due: number;
   orderNumber: string;

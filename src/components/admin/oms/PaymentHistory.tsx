@@ -248,7 +248,13 @@ export default function PaymentHistory({
                     })}{" "}
                     IST {preview.last4 && " · •••• " + preview.last4}
                   </p>
-                  {preview.match === "phone" ? (
+                  {preview.match === "manual" ? (
+                    <p className="rounded bg-amber-50 p-2 text-amber-900">
+                      Order reference or phone differs or is missing. Verify
+                      this payment belongs to {preview.orderNumber} before
+                      recording.
+                    </p>
+                  ) : preview.match === "phone" ? (
                     <p className="rounded bg-amber-50 p-2 text-amber-900">
                       Only the phone matches. Check that this payment belongs to
                       this order before confirming.
@@ -358,7 +364,9 @@ export default function PaymentHistory({
               ? loading
                 ? progress || "Verifying…"
                 : batch
-                  ? "Confirm & Record" +
+                  ? (batch.payments.some((p) => p.match === "manual")
+                      ? "Manually verify & record"
+                      : "Confirm & Record") +
                     (batch.payments.length > 1
                       ? " " + batch.payments.length + " payments"
                       : "")

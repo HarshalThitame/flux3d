@@ -56,7 +56,7 @@ const input = z.object({
   action: z.enum(["preview", "confirm"]).optional(),
   confirmation: z
     .object({
-      match: z.enum(["order", "phone"]),
+      match: z.enum(["order", "phone", "manual"]),
       due: z.number(),
       amountPaise: z.number(),
       id: z.string(),
@@ -137,6 +137,7 @@ export async function POST(
       const sources = [p.notes, order?.notes].filter(
         (n): n is Record<string, unknown> => !!n && !Array.isArray(n),
       );
+      let conflict = false;
       const numbers = new Set<string>();
       let orderId: string | null = null;
       for (const n of sources) {
@@ -145,11 +146,11 @@ export async function POST(
           (n.order_id && n.order_id !== id) ||
           (n.oms_order_id && n.oms_order_id !== id)
         )
-          return fail("Payment belongs to a different order.", 409);
+          conflict = true;
         if (n.order_id === id || n.oms_order_id === id) orderId = id;
         if (n.order_number) numbers.add(String(n.order_number));
       }
-      if (numbers.size > 1) return fail("Conflicting order references.", 409);
+
       const phone = p.contact?.replace(/\D/g, "") || "";
       const confirm = b.confirmation;
       if (
@@ -157,10 +158,11 @@ export async function POST(
         (!confirm || confirm.id !== ref || confirm.amountPaise !== p.amount)
       )
         return fail("Fetch and review the payment again.", 409);
-      if (confirm) numbers.add(confirm.orderNumber);
-      if (numbers.size > 1)
-        return fail("Order number changed. Fetch again.", 409);
+
       verified = {
+        allowManual: true,
+        conflict: conflict || numbers.size > 1,
+        confirmedOrderNumber: confirm?.orderNumber,
         gatewayOrder: p.order_id,
         phone: /^(91|0)?[6-9]\d{9}$/.test(phone) ? phone.slice(-10) : null,
         orderId,

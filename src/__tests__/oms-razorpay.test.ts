@@ -102,13 +102,50 @@ it.each([
   expect((await post()).status).toBe(422);
   expect(mock.rpc).not.toHaveBeenCalled();
 });
-it("rejects another order even if contact matches", async () => {
+it("previews conflicting references for manual review, then sends the confirmed target", async () => {
   mock.order.mockResolvedValue({
     id: "order_X",
-    notes: { order_id: "elsewhere" },
+    notes: { order_id: "elsewhere", order_number: "OTHER" },
   });
-  expect((await post()).status).toBe(409);
-  expect(mock.rpc).not.toHaveBeenCalled();
+  mock.rpc.mockResolvedValue({
+    data: { match: "manual", orderNumber: "OMS1", due: 500 },
+  });
+  const { preview } = await (await post()).json();
+  expect(preview.match).toBe("manual");
+  expect(mock.rpc).toHaveBeenCalledWith(
+    "oms_payment_entry",
+    expect.objectContaining({
+      p_preview: true,
+      p_verified: expect.objectContaining({
+        allowManual: true,
+        conflict: true,
+      }),
+    }),
+  );
+  expect(
+    (await post({ ...body, action: "confirm", confirmation: preview })).status,
+  ).toBe(201);
+  expect(mock.rpc).toHaveBeenLastCalledWith(
+    "oms_payment_entry",
+    expect.objectContaining({
+      p_preview: false,
+      p_verified: expect.objectContaining({
+        confirmedMatch: "manual",
+        confirmedOrderNumber: "OMS1",
+        orderNumber: "OTHER",
+      }),
+    }),
+  );
+});
+it("allows a phone mismatch to reach manual preview", async () => {
+  mock.order.mockResolvedValue({ id: "order_X" });
+  mock.payment.mockResolvedValue({ ...payment, contact: null });
+  mock.rpc.mockResolvedValue({
+    data: { match: "manual", orderNumber: "OMS1", due: 500 },
+  });
+  expect(await (await post()).json()).toMatchObject({
+    preview: { match: "manual", amountPaise: 25525 },
+  });
 });
 it("requires confirmation and blocks manual reference bypass", async () => {
   expect((await post({ ...body, action: "confirm" })).status).toBe(409);
