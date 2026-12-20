@@ -97,8 +97,13 @@ export function relay(storage, secret) {
       ? id
       : null;
   }
-  async function heartbeat(active = "", stages = []) {
-    await put(path("worker", "pulse"), { at: Date.now(), active, stages });
+  async function heartbeat(active = "", stages = [], other = []) {
+    await put(path("worker", "pulse"), {
+      at: Date.now(),
+      active,
+      stages,
+      other,
+    });
   }
   async function status(id = "") {
     const { data, error } = await bucket.list(root + "/worker", {
@@ -109,12 +114,18 @@ export function relay(storage, secret) {
       return { online: false, slicing: false };
     const [pulse] = await read(path("worker", "pulse"));
     const online = Date.now() - pulse.at < 90000;
-    const slicing = online && !!id && pulse.active === id;
+    // Match the verified job ID before returning any stage data.
+    const running = [pulse, ...(pulse.other ?? [])].filter(
+      (item) => item.active,
+    );
+    const current =
+      online && id ? running.find((item) => item.active === id) : undefined;
+    const slicing = !!current;
     return {
       online,
       slicing,
-      ...(online && pulse.active && !slicing ? { busy: true } : {}),
-      ...(slicing && pulse.stages?.length ? { stages: pulse.stages } : {}),
+      ...(online && running.length && !slicing ? { busy: true } : {}),
+      ...(current?.stages?.length ? { stages: current.stages } : {}),
     };
   }
   // The client receives only a per-upload key. A separate purpose-bound
@@ -248,9 +259,10 @@ export function relay(storage, secret) {
     const [header, body] = await read(path("out", id));
     return header.format === 2 ? JSON.parse(body.toString()) : header;
   }
-  // Retain only the current serialized answer if Storage is unavailable.
-  // A retry should not download another 50 MiB or repeat a completed slice.
-  let pendingResult;
+  // One relay process per namespace. Concurrent pulls share atomic in-memory
+  // claims, but each completed job has its own retry buffer.
+  const claimed = new Set();
+  const pendingResults = new Map();
   async function cleanup() {
     const cutoff = Date.now() - 86400000;
     for (const f of await list("uploads")) {
@@ -273,18 +285,29 @@ export function relay(storage, secret) {
   async function pull(execute, { clean = true, onComplete = null } = {}) {
     if (clean) await cleanup();
     const cutoff = Date.now() - 86400000;
-    const next = (await list("in"))[0];
+    const inputs = await list("in");
+    if (claimed.size >= 2) return false;
+    const next = inputs.find((item) => !claimed.has(item.name));
     if (!next) return false;
+    claimed.add(next.name);
+    try {
+      return await processInput(next, cutoff, execute, onComplete);
+    } finally {
+      claimed.delete(next.name);
+    }
+  }
+  async function processInput(next, cutoff, execute, onComplete) {
     const id = next.name;
     const [job, bytes] = await read(path("in", id));
     if (Date.parse(next.created_at) < cutoff) {
+      pendingResults.delete(id);
       if (job.upload) await remove("uploads", id);
       await remove("in", id);
       return true;
     }
     if ((await result(id)).state === "queued") {
       if (job.created >= cutoff) {
-        if (pendingResult?.id !== id) {
+        if (!pendingResults.has(id)) {
           const input = job.upload
             ? await downloadPlate(
                 id,
@@ -315,12 +338,12 @@ export function relay(storage, secret) {
             body = Buffer.from(JSON.stringify(answer));
           }
           if (body.length > max) body = Buffer.from('{"state":"failed"}');
-          pendingResult = { id, body };
+          pendingResults.set(id, body);
         }
-        await put(path("out", id), { format: 2 }, pendingResult.body);
+        await put(path("out", id), { format: 2 }, pendingResults.get(id));
       }
     }
-    pendingResult = undefined;
+    pendingResults.delete(id);
     onComplete?.(id);
     if (job.upload) await remove("uploads", id);
     await remove("in", id);

@@ -266,3 +266,40 @@ test("overlapping wakes drain once and a wake during the last read is preserved"
   assert.equal(jobs.length, 2);
   assert.deepEqual(completed, jobs);
 });
+
+test("two jobs keep distinct inputs, stages and results even when the second finishes first", async () => {
+  const { q, stl } = fixture();
+  const second = Buffer.from(stl);
+  second[0] = 2;
+  const a = await q.enqueue({ printer: "A1" }, stl);
+  const b = await q.enqueue({ printer: "X2D" }, second);
+  const c = await q.enqueue({ printer: "A2L" }, stl);
+  const release = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const first = q.pull(async (params, bytes, id) => {
+    assert.equal(id, a);
+    assert.equal(params.printer, "A1");
+    assert.deepEqual(bytes, stl);
+    started.resolve();
+    await release.promise;
+    return { state: "ready", result: { grams: 11 } };
+  });
+  await started.promise;
+  await q.pull(async (params, bytes, id) => {
+    assert.equal(id, b);
+    assert.equal(params.printer, "X2D");
+    assert.deepEqual(bytes, second);
+    await q.heartbeat(a, ["layers"], [{ active: b, stages: ["walls"] }]);
+    assert.deepEqual((await q.status(a)).stages, ["layers"]);
+    assert.deepEqual((await q.status(b)).stages, ["walls"]);
+    assert.equal((await q.status(c)).stages, undefined);
+    assert.equal(await q.pull(() => assert.fail("third job started")), false);
+    return { state: "ready", result: { grams: 22 } };
+  });
+  assert.equal((await q.result(a)).state, "queued");
+  release.resolve();
+  await first;
+  assert.equal((await q.result(a)).result.grams, 11);
+  assert.equal((await q.result(b)).result.grams, 22);
+  assert.equal((await q.result(c)).state, "queued");
+});

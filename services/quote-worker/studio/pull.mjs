@@ -1,4 +1,4 @@
-// The local SQLite queue serializes all Bambu jobs, including remote ones.
+// Both relay slots share a single durable queue and a private channel.
 import { drainOnWake } from "./listen.mjs";
 import { convert } from "./conversion.mjs";
 import { createClient } from "@supabase/supabase-js";
@@ -35,8 +35,7 @@ async function health() {
   if (!response.ok || !(await response.json()).isolated)
     throw Error("Update slicer service");
 }
-let active = "",
-  stages = [];
+const running = new Map();
 let channel;
 function progress(id, payload) {
   if (channel?.state === "joined")
@@ -59,7 +58,11 @@ async function pulse() {
     while (dirty) {
       dirty = false;
       await health();
-      await queue.heartbeat(active, stages);
+      const [first, ...other] = [...running].map(([active, stages]) => ({
+        active,
+        stages,
+      }));
+      await queue.heartbeat(first?.active, first?.stages, other);
     }
   } catch {
     console.error("Slicer heartbeat unavailable. Retrying.");
@@ -69,10 +72,7 @@ async function pulse() {
   }
 }
 async function execute(params, bytes, remoteId) {
-  active = remoteId;
-  stages = [];
-  void pulse();
-  progress(remoteId, { stages });
+  let stages = [];
   if (params.convert === "geometry")
     return convert(
       bytes,
@@ -96,9 +96,11 @@ async function execute(params, bytes, remoteId) {
     const res = await fetch(origin + "/slice/" + id);
     if (!res.ok) throw Error("Worker unavailable");
     const answer = await res.json();
-    const latest = answer.stages ?? answer.result?.stages;
-    if (latest?.length > stages.length) {
+    if (answer.state === "queued") continue;
+    const latest = answer.stages ?? answer.result?.stages ?? [];
+    if (!running.has(remoteId) || latest.length > stages.length) {
       stages = latest;
+      running.set(remoteId, stages);
       progress(remoteId, { stages });
       void pulse();
     }
@@ -150,21 +152,30 @@ if (process.argv.includes("--test")) {
     console.log("Test objects removed");
   }
 } else {
-  const wake = drainOnWake(async () => {
+  async function pullOne() {
     await health();
+    let current;
     try {
-      return await queue.pull(execute, {
-        clean: false,
-        onComplete: (id) => progress(id, { done: true }),
-      });
+      return await queue.pull(
+        (params, bytes, id) => {
+          current = id;
+          if (params.convert === "geometry") {
+            running.set(id, []);
+            void pulse();
+          }
+          return execute(params, bytes, id);
+        },
+        {
+          clean: false,
+          onComplete: (id) => progress(id, { done: true }),
+        },
+      );
     } finally {
-      if (active) {
-        active = "";
-        stages = [];
-        void pulse();
-      }
+      if (current && running.delete(current)) void pulse();
     }
-  });
+  }
+  const slots = [drainOnWake(pullOne), drainOnWake(pullOne)];
+  const wake = () => Promise.all(slots.map((start) => start()));
   channel = supabase.channel(queue.topic, { config: { private: true } });
   channel
     .on("broadcast", { event: "wake" }, () => void wake())

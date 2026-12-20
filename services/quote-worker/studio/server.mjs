@@ -33,7 +33,18 @@ const eligible = db.prepare(
 const finish = db.prepare(
   "UPDATE jobs SET state=?,result=?,stl=NULL WHERE id=?",
 );
-const stages = [];
+const running = new Map();
+const parallelSize = 8 * 1024 ** 2;
+function hasHeadroom() {
+  try {
+    const available = readFileSync("/proc/meminfo", "utf8").match(
+      /MemAvailable:\s+(\d+)/,
+    );
+    return Number(available?.[1]) >= 1280 * 1024;
+  } catch {
+    return false;
+  }
+}
 const status = db.prepare("SELECT state,result FROM jobs WHERE id=?");
 const count = db.prepare(
   "SELECT count(*) AS n FROM jobs WHERE stl IS NOT NULL",
@@ -45,14 +56,22 @@ function cleanup() {
 }
 cleanup();
 setInterval(cleanup, 3600000).unref();
-let busy = false;
 async function run() {
-  if (busy) return;
+  if (running.size >= 2) return;
   const job = eligible.get();
   if (!job) return;
-  busy = true;
-  stages.length = 0;
+  // Check before claiming the row. Large models run alone on this 8 GB host.
+  if (
+    running.size &&
+    (job.stl.length > parallelSize ||
+      running.values().next().value.large ||
+      !hasHeadroom())
+  )
+    return;
+  const stages = [];
   db.prepare("UPDATE jobs SET state='slicing' WHERE id=?").run(job.id);
+  running.set(job.id, { stages, large: job.stl.length > parallelSize });
+  if (running.size < 2) setImmediate(run);
   try {
     const stl = job.stl;
     const output = await new Promise((resolve, reject) => {
@@ -119,7 +138,7 @@ async function run() {
       job.id,
     );
   } finally {
-    busy = false;
+    running.delete(job.id);
     setImmediate(run);
   }
 }
@@ -154,7 +173,7 @@ const server = createServer(async (req, res) => {
       return row
         ? send(200, {
             state: row.state,
-            stages: row.state === "slicing" ? stages : undefined,
+            stages: running.get(url.pathname.slice(7))?.stages,
             result: JSON.parse(row.result),
           })
         : send(404, {});
