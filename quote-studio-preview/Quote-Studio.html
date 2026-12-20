@@ -1753,6 +1753,19 @@ footer:has(#checkoutActions:not([hidden])) {
       (function () {
 	'use strict';
 
+  // Browser events are hints only. Never send local file names or model bytes.
+  const enabled = document.body.hasAttribute("data-activity");
+  const journeyHeaders = enabled && globalThis.crypto?.randomUUID
+    ? { "x-iq-journey": crypto.randomUUID() } : {};
+  function activity(kind, count = 0) {
+    if (!journeyHeaders["x-iq-journey"]) return;
+    void fetch("/api/quote/studio/activity", {
+      method: "POST",
+      headers: { ...journeyHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify({kind,count,device:innerWidth<768?"Mobile":"Desktop"}),
+    }).catch(()=>{});
+  }
+
 	/**
 	 * @license
 	 * Copyright 2010-2026 Three.js Authors
@@ -57744,7 +57757,7 @@ void main() {
 	  async function request(key, commit, originals, prepareUploads) {
 	    const res = await fetch("/api/quote/studio/pricing", {
 	      method: "POST",
-	      headers: { "Content-Type": "application/json" },
+        headers: { ...journeyHeaders, "Content-Type": "application/json" },
 	      body: JSON.stringify({
 	        ...JSON.parse(key),
 	        commit,
@@ -57937,6 +57950,7 @@ void main() {
 	          saved = { approval, ids, guest, until: Date.now() + 15 * 60_000 };
 	          go(i, saved);
 	        } catch (e) {
+            activity("Cart save failed");
 	          unlockProject();
 	          response = null;
 	          failure(e);
@@ -58041,6 +58055,7 @@ void main() {
 	    await new Promise((resolve) => setTimeout(resolve, 2500));
 	    if (!active()) break;
 	    const poll = await fetch(statusUrl(id), {
+        headers: journeyHeaders,
 	      cache: "no-store",
 	      signal: AbortSignal.timeout(10000),
 	    }).catch(() => null);
@@ -58618,6 +58633,7 @@ void main() {
 	    ? "Bambu detected unsupported regions. Enable supports or reorient before printing. You can keep Off."
 	    : "";
 	}
+  activity("Opened");
 	const remote = document.body.dataset.relay === "true";
 	const initialMaterial = new URLSearchParams(location.search).get("material");
 	const endpoint = remote ? "/api/quote/studio" : "/slice";
@@ -59008,6 +59024,7 @@ void main() {
 	  const files = Array.from(e.target.files);
 	  e.target.value = "";
 	  if (!files.length) return;
+    activity("Selected", files.length);
 	  const parts = [];
 	  const importing = files.some((file) => !/\.stl$/i.test(file.name));
 	  const current = ticket;
@@ -59080,8 +59097,10 @@ void main() {
 	      const part = makePart(asset, source.stl);
 	      parts.push(part);
 	    }
+      activity("Imported", files.length);
 	    if (importing) modal.close();
 	  } catch (error) {
+      activity("Import failed", files.length);
 	    for (const p of parts) {
 	      p.geometry.dispose();
 	      p.material.dispose();
@@ -59394,7 +59413,7 @@ void main() {
 	let guestUpload = false;
 	async function sendPlate(bytes, config, current, conversionProgress) {
 	  const url = endpoint + "?" + config;
-	  const headers = { "Content-Type": "application/octet-stream" };
+    const headers = { ...journeyHeaders, "Content-Type": "application/octet-stream" };
 	  if (
 	    !remote ||
 	    (!conversionProgress && !guestUpload && bytes.byteLength <= 4 * 1024 ** 2)
@@ -59621,6 +59640,7 @@ void main() {
 	    phase = "Uploading model…";
 	    refresh();
 	    const req = await sendPlate(bytes, config, current);
+      if (!req.ok) activity("Upload failed");
 	    if (req.status === 401) {
 	      allowedUpload = false;
 	      throw Error("Reopen the upload dialog to start a new session.");
@@ -59653,7 +59673,7 @@ void main() {
 	      if (current !== ticket) return;
 	      let res;
 	      try {
-	        res = await fetch(statusUrl(id));
+          res = await fetch(statusUrl(id), { headers: journeyHeaders });
 	      } catch {
 	        if (current === ticket) {
 	          phase = "Reconnecting…";

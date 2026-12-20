@@ -1,3 +1,4 @@
+import { recordStudio } from "@/lib/quote/studio-activity";
 import { guestCheckoutEnabled } from "@/lib/quote/guest-controls";
 import {
   type Manifest,
@@ -173,6 +174,27 @@ export async function POST(req: Request) {
       (a, l) => a + l.price.postProcessingPaise,
       0,
     );
+    if (!commit)
+      recordStudio(req, owner, "Quoted", {
+        quantity,
+        finish,
+        color,
+        subtotal,
+        discount: tier.discount,
+        ...money,
+        plates: lines.map(({ id, m, input, price, params, r }) => ({
+          job: id,
+          material: m.name,
+          grams: input.grams,
+          seconds: input.seconds,
+          printer: input.printer,
+          price,
+          infill: params.infill,
+          layer: r.layer,
+          supports: params.support,
+          dimensions: r.dimensions,
+        })),
+      });
     if (!commit)
       return Response.json(
         {
@@ -394,6 +416,19 @@ export async function POST(req: Request) {
       },
     );
     if (error) throw Error("Could not save project");
+    recordStudio(
+      req,
+      owner,
+      "Cart saved",
+      {
+        expires,
+        versions: plates.map(({ version: v }) => ({
+          id: v.id,
+          model: v.model_metadata,
+        })),
+      },
+      createHash("sha256").update(key).digest("hex"),
+    );
     return Response.json({
       saved: true,
       guest,

@@ -1,3 +1,4 @@
+import { recordCheckout } from "@/lib/quote/studio-activity";
 import "server-only";
 import { studioPaymentMode } from "@/lib/payments/studio-mode";
 
@@ -1193,6 +1194,8 @@ export async function prepareAuthoritativeCartPayment(
     },
   });
 
+  if (paymentMode)
+    recordCheckout(quoteVersionIds, providerOrder.id, paymentMode);
   return {
     reference: capture.reference,
     session: {

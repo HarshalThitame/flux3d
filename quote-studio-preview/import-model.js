@@ -1,3 +1,4 @@
+import { journeyHeaders } from "./activity.js";
 const decode = (hex) =>
   Uint8Array.from(hex.match(/../g), (pair) => parseInt(pair, 16));
 
@@ -19,6 +20,7 @@ export async function convertedModel(file, send, statusUrl, progress, active) {
     await new Promise((resolve) => setTimeout(resolve, 2500));
     if (!active()) break;
     const poll = await fetch(statusUrl(id), {
+      headers: journeyHeaders,
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
     }).catch(() => null);

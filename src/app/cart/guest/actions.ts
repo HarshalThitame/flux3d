@@ -1,4 +1,5 @@
 "use server";
+import { recordCheckout } from "@/lib/quote/studio-activity";
 import { guestCheckoutEnabled } from "@/lib/quote/guest-controls";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -128,6 +129,7 @@ export async function reviewGuest(
       },
     );
     if (error) throw Error();
+    recordCheckout(ids, remote.id, mode);
     return { purchase: id };
   } catch {
     return {

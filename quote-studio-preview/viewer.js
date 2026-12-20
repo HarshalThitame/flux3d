@@ -1,3 +1,4 @@
+import { journeyHeaders, activity } from "./activity.js";
 import { arrange, scan, decodePaths, ghostPlate } from "./workbench.js";
 import {
   exportPart,
@@ -543,6 +544,7 @@ function pricing() {
     ? "Bambu detected unsupported regions. Enable supports or reorient before printing. You can keep Off."
     : "";
 }
+activity("Opened");
 const remote = document.body.dataset.relay === "true";
 const initialMaterial = new URLSearchParams(location.search).get("material");
 const endpoint = remote ? "/api/quote/studio" : "/slice";
@@ -933,6 +935,7 @@ $("picker").onchange = async (e) => {
   const files = Array.from(e.target.files);
   e.target.value = "";
   if (!files.length) return;
+  activity("Selected", files.length);
   const parts = [];
   const importing = files.some((file) => !/\.stl$/i.test(file.name));
   const current = ticket;
@@ -1005,8 +1008,10 @@ $("picker").onchange = async (e) => {
       const part = makePart(asset, source.stl);
       parts.push(part);
     }
+    activity("Imported", files.length);
     if (importing) modal.close();
   } catch (error) {
+    activity("Import failed", files.length);
     for (const p of parts) {
       p.geometry.dispose();
       p.material.dispose();
@@ -1319,7 +1324,10 @@ function showMetrics() {
 let guestUpload = false;
 async function sendPlate(bytes, config, current, conversionProgress) {
   const url = endpoint + "?" + config;
-  const headers = { "Content-Type": "application/octet-stream" };
+  const headers = {
+    ...journeyHeaders,
+    "Content-Type": "application/octet-stream",
+  };
   if (
     !remote ||
     (!conversionProgress && !guestUpload && bytes.byteLength <= 4 * 1024 ** 2)
@@ -1546,6 +1554,7 @@ async function slice(mode = "single") {
     phase = "Uploading model…";
     refresh();
     const req = await sendPlate(bytes, config, current);
+    if (!req.ok) activity("Upload failed");
     if (req.status === 401) {
       allowedUpload = false;
       throw Error("Reopen the upload dialog to start a new session.");
@@ -1578,7 +1587,7 @@ async function slice(mode = "single") {
       if (current !== ticket) return;
       let res;
       try {
-        res = await fetch(statusUrl(id));
+        res = await fetch(statusUrl(id), { headers: journeyHeaders });
       } catch {
         if (current === ticket) {
           phase = "Reconnecting…";

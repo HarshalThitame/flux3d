@@ -1,3 +1,4 @@
+import { journeyHeaders, activity } from "./activity.js";
 async function sha256(bytes) {
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(hash), (x) =>
@@ -74,7 +75,7 @@ export function projectPricing($, enabled) {
   async function request(key, commit, originals, prepareUploads) {
     const res = await fetch("/api/quote/studio/pricing", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...journeyHeaders, "Content-Type": "application/json" },
       body: JSON.stringify({
         ...JSON.parse(key),
         commit,
@@ -267,6 +268,7 @@ export function projectPricing($, enabled) {
           saved = { approval, ids, guest, until: Date.now() + 15 * 60_000 };
           go(i, saved);
         } catch (e) {
+          activity("Cart save failed");
           unlockProject();
           response = null;
           failure(e);

@@ -1,3 +1,4 @@
+import { recordStudio } from "@/lib/quote/studio-activity";
 import { notifySlicer, streamStages } from "@/lib/quote/studio-events";
 import { randomUUID } from "node:crypto";
 import { guestControls } from "@/lib/quote/guest-controls";
@@ -172,6 +173,17 @@ async function submit(req: Request) {
     );
     if (!id) await studioSlot(owner, "release", job);
     else notifySlicer(jobs.topic);
+    recordStudio(
+      req,
+      owner,
+      id
+        ? converting
+          ? "Conversion queued"
+          : "Slice queued"
+        : "Upload failed",
+      { job, size },
+      job,
+    );
     return id
       ? Response.json({ id }, { status: 202 })
       : new Response(null, { status: 422 });
@@ -183,6 +195,7 @@ async function submit(req: Request) {
   if (!(await studioSlot(owner, "direct", job))) return limited();
   const id = jobs.receipt(await jobs.enqueue(params, bytes, job), owner);
   notifySlicer(jobs.topic);
+  recordStudio(req, owner, "Slice queued", { job, size: length }, job);
   return Response.json({ id }, { status: 202 });
 }
 
@@ -238,6 +251,14 @@ export async function GET(req: Request) {
     const answer = await jobs.result(id);
     if (answer.state !== "queued" && owner)
       await studioSlot(owner, "release", id);
+    if (answer.state !== "queued" && owner)
+      recordStudio(
+        req,
+        owner,
+        answer.state === "ready" ? "Job ready" : "Job failed",
+        { job: id },
+        id,
+      );
     if (answer.state !== "queued")
       return Response.json(
         {

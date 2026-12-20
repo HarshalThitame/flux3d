@@ -15,8 +15,12 @@ export async function GET() {
       .replace(
         "<body>",
         process.env.FLUX_STUDIO_PRICING === "1"
-          ? '<body data-relay="true" data-pricing="v2">'
-          : '<body data-relay="true">',
+          ? '<body data-activity data-relay="true" data-pricing="v2">'
+          : '<body data-activity data-relay="true">',
+      )
+      .replace(
+        " data-activity",
+        process.env.FLUX_STUDIO_OWNER_ID ? " data-activity" : "",
       )
       .replace("<script>", '<script nonce="' + nonce + '">'),
     {
