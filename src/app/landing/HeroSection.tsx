@@ -93,8 +93,7 @@ export default function HeroSection() {
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     const reduced = () =>
       reducedMotion.matches && !(desktop.matches && fullMotion);
-    const active = () =>
-      cinematicMotion.matches && (desktop.matches || !reduced());
+    const active = () => cinematicMotion.matches && desktop.matches;
     let frame = 0;
     let filmVisible = false;
     let previousTime = 0;
@@ -106,19 +105,16 @@ export default function HeroSection() {
       const origin = element.getBoundingClientRect().top;
       const height = stage.offsetHeight;
       const row = intro.getBoundingClientRect();
-      const stacked = !desktop.matches;
       const scale = Math.min(
         1,
-        (stage.offsetWidth * (stacked ? 0.48 : 0.225)) / assembly.offsetWidth,
-        (stacked ? height * 0.28 : row.height * 0.85) / assembly.offsetHeight,
+        (stage.offsetWidth * 0.225) / assembly.offsetWidth,
+        (row.height * 0.85) / assembly.offsetHeight,
       );
       return {
         height,
         rowTop: row.top - origin,
         qualityTop: finalSection.getBoundingClientRect().top - origin,
-        center: stacked
-          ? (-assembly.offsetHeight * scale) / 2 - 8
-          : row.height / 2,
+        center: row.height / 2,
         scale,
       };
     };
@@ -160,7 +156,7 @@ export default function HeroSection() {
         velocity = 0;
       } else {
         // Critically damped spring, integrated in milliseconds across refresh rates.
-        const omega = 1 / (desktop.matches ? 40 : 32);
+        const omega = 1 / 40;
         const decay = Math.exp(-omega * dt);
         if (velocity * delta < 0) velocity = 0;
         const change = velocity - omega * delta;
@@ -204,6 +200,7 @@ export default function HeroSection() {
     function refresh() {
       resting = false;
       lastOffset = NaN;
+      if (!active()) return;
       layout = measure();
       schedule();
     }
@@ -212,6 +209,12 @@ export default function HeroSection() {
       cancelAnimationFrame(frame);
       frame = 0;
       element.toggleAttribute("data-motion", active());
+      window.removeEventListener("scroll", schedule);
+      if (!active()) {
+        updatePlayback();
+        return;
+      }
+      window.addEventListener("scroll", schedule, { passive: true });
       position = 54 - element.getBoundingClientRect().top;
       resting = false;
       lastOffset = NaN;
@@ -224,10 +227,12 @@ export default function HeroSection() {
         ? null
         : new IntersectionObserver(
             ([entry]) => {
-              filmVisible = entry.isIntersecting;
+              filmVisible =
+                entry.isIntersecting &&
+                (desktop.matches || entry.intersectionRatio >= 0.45);
               updatePlayback();
             },
-            { threshold: 0.45 },
+            { threshold: [0, 0.45] },
           );
     observer?.observe(film);
     const resize = new ResizeObserver(refresh);
@@ -238,7 +243,6 @@ export default function HeroSection() {
     resize.observe(assembly);
     cinematicMotion.addEventListener("change", configure);
     reducedMotion.addEventListener("change", configure);
-    window.addEventListener("scroll", schedule, { passive: true });
     desktop.addEventListener("change", configure);
     window.addEventListener("resize", refresh);
     configure();

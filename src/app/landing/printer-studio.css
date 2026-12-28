@@ -813,8 +813,7 @@ body:has(.studio-home) {
 }
 
 /* Keep the same geometry before hydration and during reverse scrolling. */
-@media (min-height: 460px) and (prefers-reduced-motion: no-preference),
-  (min-height: 460px) and (min-width: 800px) {
+@media (min-height: 460px) and (min-width: 800px) {
   .studio-stage {
     position: sticky;
     top: 54px;
@@ -1003,16 +1002,51 @@ body:has(.studio-home) {
   }
 }
 
-@media (max-width: 799px) and (min-height: 460px) and (prefers-reduced-motion: no-preference) {
-  .studio-assembly {
-    transform: translate3d(0, var(--lift), 0) scale(var(--scale));
+/* Mobile keeps the printer handoff on the native scroll timeline.
+   Browsers without view timelines show both printers in normal flow. */
+@keyframes studio-mobile-exit {
+  to {
+    transform: translate3d(100%, 0, 0);
   }
-  .studio-quality {
-    padding: 0;
-    gap: 0;
+}
+@keyframes studio-mobile-enter {
+  from {
+    transform: translate3d(-100%, 0, 0);
   }
-  .studio-quality-copy {
-    padding: 40px var(--studio-pad);
+}
+@media (max-width: 799px) {
+  .studio-stage .studio-outcome {
+    visibility: visible;
+  }
+  .studio-carriage {
+    animation: none;
+    transform: translateX(-86px);
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (max-width: 799px) and (min-height: 460px) and (prefers-reduced-motion: no-preference) {
+    .studio-stage {
+      display: grid;
+      grid-template: 1fr / 100%;
+      align-items: start;
+      height: calc(190svh - 54px);
+      overflow: clip;
+      view-timeline: --printers block;
+      view-timeline-inset: 54px 0;
+    }
+    .studio-stage :is(.studio-outcome, .studio-reveal) {
+      grid-area: 1 / 1;
+      position: sticky;
+      top: 54px;
+      height: calc(100svh - 54px);
+      min-height: 0;
+      animation: studio-mobile-enter linear both;
+      animation-timeline: --printers;
+      animation-range: contain 0% contain 85%;
+    }
+    .studio-stage .studio-outcome {
+      animation-name: studio-mobile-exit;
+    }
   }
 }
 
