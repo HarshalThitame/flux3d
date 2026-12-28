@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import StudioPicks from "./StudioPicks";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -122,6 +123,9 @@ export default function HeroSection() {
       };
     };
     let layout = measure();
+    let lastOffset = NaN;
+    // Skip the long static stretch between the printer and the quality film.
+    let resting = false;
 
     const draw = (time: number) => {
       frame = 0;
@@ -131,12 +135,23 @@ export default function HeroSection() {
         qualityTop + 54,
         54 - element.getBoundingClientRect().top,
       );
+      if (offset === lastOffset && position === offset) return;
+      lastOffset = offset;
+      const betweenScenes =
+        offset > rowTop + center + height &&
+        offset < qualityTop + 54 - window.innerHeight;
+      if (betweenScenes && resting) {
+        position = offset;
+        return;
+      }
+      resting = betweenScenes;
       // Ease wheel steps and touch flings without intercepting native scrolling.
       const elapsed = time - previousTime;
       const dt = elapsed > 50 ? 16 : Math.max(1, elapsed);
       previousTime = time;
       const delta = offset - position;
       if (
+        betweenScenes ||
         reduced() ||
         Math.abs(delta) < 0.5 ||
         Math.abs(delta) > height * 1.5
@@ -166,7 +181,7 @@ export default function HeroSection() {
         "--outcome-visibility",
         progress >= 0.78 ? "hidden" : "visible",
       );
-      element.style.setProperty("--exit", String(ramp(progress, 0.02, 0.78)));
+      stage.style.setProperty("--exit", String(ramp(progress, 0.02, 0.78)));
       stage.style.setProperty("--compact", String(compact));
       stage.style.setProperty("--lift", lift + "px");
       stage.style.setProperty("--scale", String(1 - (1 - scale) * compact));
@@ -187,6 +202,8 @@ export default function HeroSection() {
       else void film.play().catch(() => {});
     }
     function refresh() {
+      resting = false;
+      lastOffset = NaN;
       layout = measure();
       schedule();
     }
@@ -196,6 +213,8 @@ export default function HeroSection() {
       frame = 0;
       element.toggleAttribute("data-motion", active());
       position = 54 - element.getBoundingClientRect().top;
+      resting = false;
+      lastOffset = NaN;
       layout = measure();
       draw(performance.now());
       updatePlayback();
@@ -215,6 +234,7 @@ export default function HeroSection() {
     resize.observe(element);
     resize.observe(stage);
     resize.observe(intro);
+    resize.observe(element.querySelector(".studio-runway")!);
     resize.observe(assembly);
     cinematicMotion.addEventListener("change", configure);
     reducedMotion.addEventListener("change", configure);
@@ -556,6 +576,7 @@ export default function HeroSection() {
           </div>
         </section>
       </div>
+      <StudioPicks />
       <section
         ref={quality}
         className="studio-quality"
